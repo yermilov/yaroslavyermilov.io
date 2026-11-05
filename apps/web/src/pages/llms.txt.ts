@@ -38,6 +38,7 @@ export const GET: APIRoute = async ({ site }) => {
     '> Writes and speaks on AI-first software engineering, developer productivity, and building',
     '> with LLM agents. Bilingual — English and Ukrainian. This site is his field journal:',
     '> posts, conference talks, interactive lab experiments, and his bookshelf.',
+    "> Member of the program committee of the AI fwdays'26 conference (https://fwdays.com/en/event/ai-fwdays-26).",
     '',
     `Site: ${abs('/en/')} · Українською: ${abs('/ua/')}`,
     '',
