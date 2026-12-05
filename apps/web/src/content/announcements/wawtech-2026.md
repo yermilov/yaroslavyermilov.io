@@ -103,4 +103,5 @@ announcementUrl: 'https://lnkd.in/p/d9y7f3Be'
 cover: '/announcements/wawtech-2026.png'
 coverAlt: 'WAW TECH by DOU poster: 26–27 November 2026, Warsaw Expo XXI, 5000+ IT professionals, 50+ speakers. Among the first announced — Yaroslav Yermilov (Superhuman), Dima Maleev (Agoda), Ivan Lapa (Netflix).'
 coverAltUk: 'Постер WAW TECH by DOU: 26–27 листопада 2026, Warsaw Expo XXI, 5000+ IT-професіоналів, 50+ спікерів. Серед перших оголошених — Yaroslav Yermilov (Superhuman), Dima Maleev (Agoda), Ivan Lapa (Netflix).'
+talkSlug: 'wawtech-2026'
 ---

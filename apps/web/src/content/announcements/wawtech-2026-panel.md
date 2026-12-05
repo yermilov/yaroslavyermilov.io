@@ -57,4 +57,5 @@ abstractUk: >-
 eventUrl: 'https://wawtech.io/'
 ticketsUrl: 'https://wawtech.io/#tickets'
 announcementUrl: 'https://wawtech.io/2026/agenda'
+talkSlug: 'wawtech-2026-panel'
 ---
