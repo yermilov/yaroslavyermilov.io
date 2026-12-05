@@ -227,6 +227,34 @@ splits `abstract` on `/\n\n+/`, but YAML folding turns a single blank line into 
 error anywhere. Copy the spacing from an existing announcement, and check the built
 page rather than the source.
 
+## How to turn a delivered announcement into a talk page
+
+```
+apps/web/src/content/talks/<same-slug>.md   # + talkSlug in the announcement
+apps/web/public/talks/<slug>/NN.jpg         # photos; feedback/<name>.jpg avatars
+```
+
+Copy the shape of `talks/dou-day-2026.md`. `abstract` is REQUIRED on a talk even
+though an announcement may omit it, so write one if there is nothing to carry
+over. A new deck also needs its line in `config/presentations.ts`. Where the
+material comes from:
+
+- **Photos**: look in the owner's mail for the organisers' post-event letter; it
+  usually links an official Drive gallery. A publicly shared file downloads with
+  `curl -L "https://drive.google.com/thumbnail?id=<ID>&sz=w1600"`. A reachable
+  link is not permission. If the organisers' terms restrict reuse, do not
+  publish. Unless they explicitly allow republication on this site, that is the
+  owner's call: quote what the terms or the invitation actually say in your
+  report, publish only on the owner's request for these photos, and keep the
+  organisers' watermark. Confirm who is in a
+  shot from context (slides, name banner, badge, session screen).
+- **Feedback**: search LinkedIn posts for the conference name plus the speaker's
+  surname (read-only). Quote verbatim and link the post.
+- **`photoBursts`** is a hand-written list of groups, each holding paths copied
+  verbatim from `photos`; every group becomes one carousel tile on `/personal`
+  and an unlisted photo gets its own. Nothing inspects the images, so open them
+  and group only near-identical shots (leave wide or slide-backed ones out).
+
 ## Files NEVER edit by hand
 
 - `apps/web/public/pagefind/` — Pagefind index (rebuilt every build).
