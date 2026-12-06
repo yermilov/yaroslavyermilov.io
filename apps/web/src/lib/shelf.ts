@@ -14,7 +14,7 @@
  * renders its "unavailable" state instead of a 500. A failure is not retried
  * for a minute, so an outage does not make every request wait out the timeout.
  */
-import { marked } from 'marked';
+import { marked, type Token, type Tokens, type TokensList } from 'marked';
 
 export interface ShelfReadingBook {
   id: string;
@@ -48,7 +48,102 @@ export interface Shelf {
  *  rendered defensively all the same: raw HTML comes out as visible text rather
  *  than markup, and only http(s) links survive. */
 export function feedbackHtml(markdown: string): string {
-  return marked.parse(markdown, { async: false, gfm: true, breaks: false, renderer: feedbackRenderer });
+  const lexer = new marked.Lexer({ gfm: true, breaks: false });
+  const tokens = withTemplateLabels(lexer.lex(markdown), lexer);
+  return marked.parser(tokens, { gfm: true, breaks: false, renderer: feedbackRenderer });
+}
+
+/** The #WhatsInTheBooks template (Yarik, 16.10.2026; task f403dcb2):
+ *  «Кому? / Плюси? / Мінуси? / Мудрі думки:». A feedback is usually the
+ *  LinkedIn post pasted as-is. Only TOP-LEVEL paragraphs are looked at (code
+ *  blocks, headings and lists — loose list items included — are left alone):
+ *   - the post's header (`#WhatsInTheBooks`, then `<Title> by <Author> ⭐… / 5`)
+ *     is dropped — the shelf row already shows the title, author and stars;
+ *   - every line of such a paragraph that opens with a section label is split
+ *     off as a small mono label; the text after it (same line or the lines
+ *     under it) stays an ordinary paragraph. Inline tokens are lexed by the
+ *     document's own lexer, so reference-style links keep resolving.
+ *  Older free-form feedback has none of these lines and renders unchanged. */
+const TEMPLATE_LABEL =
+  /^\s*(?:\*\*)?(Кому\?|Плюси\?|Мінуси\?|Мудрі думки:?|Who\?|Pros\?|Cons\?|Wise thoughts:?)(?:\*\*)?(?:\s+(.*))?$/i;
+const POST_HASHTAG = /^\s*#whatsinthebooks\s*$/i;
+const RATING_LINE = /\/\s*5\s*$/;
+
+type LabelToken = Tokens.Heading & { feedbackLabel?: true };
+
+export function withTemplateLabels(tokens: TokensList, lexer: InstanceType<typeof marked.Lexer>): TokensList {
+  const firstBlock = tokens.findIndex((t) => t.type !== 'space');
+  const out: Token[] = [];
+  tokens.forEach((token, i) => {
+    if (token.type !== 'paragraph') {
+      out.push(token);
+      return;
+    }
+    // Split only at a line start that falls BETWEEN inline tokens (or inside
+    // plain text): a code span, emphasis or link that crosses the line keeps
+    // its line, so markup is never cut in half. If the inline tokens do not
+    // add up to the paragraph's text, leave the paragraph exactly as lexed.
+    const src = token.text;
+    const spans: [number, number][] = [];
+    let pos = 0;
+    for (const t of token.tokens ?? []) {
+      if (t.type !== 'text' && t.type !== 'escape' && t.type !== 'br') spans.push([pos, pos + t.raw.length]);
+      pos += t.raw.length;
+    }
+    if (pos !== src.length) {
+      out.push(token);
+      return;
+    }
+    const splittable = (offset: number) => !spans.some(([from, to]) => from < offset && offset < to);
+    const lines: string[] = [];
+    const starts: number[] = [];
+    let offset = 0;
+    for (const line of src.split('\n')) {
+      lines.push(line);
+      starts.push(offset);
+      offset += line.length + 1;
+    }
+    let changed = false;
+    let from = 0;
+    if (i === firstBlock && POST_HASHTAG.test(lines[0] ?? '')) {
+      from = RATING_LINE.test(lines[1] ?? '') && splittable(starts[2] ?? src.length) ? 2 : 1;
+      if (!splittable(starts[from] ?? src.length)) from = 0;
+      else changed = true;
+    }
+    const pieces: { label: string | null; text: string[] }[] = [{ label: null, text: [] }];
+    for (let n = from; n < lines.length; n++) {
+      const line = lines[n] ?? '';
+      const start = starts[n] ?? 0;
+      const m = splittable(start) ? TEMPLATE_LABEL.exec(line) : null;
+      // The label's END is a cut too: `**Pros? Useful.**` is one bold run, not a label.
+      if (m?.[1] && splittable(start + line.length - (m[2]?.length ?? 0))) {
+        pieces.push({ label: m[1], text: m[2]?.trim() ? [m[2]] : [] }); // untrimmed: a trailing '  ' is a hard break
+        changed = true;
+      } else {
+        pieces[pieces.length - 1]!.text.push(line);
+      }
+    }
+    if (!changed) {
+      out.push(token);
+      return;
+    }
+    for (const piece of pieces) {
+      if (piece.label) {
+        const label: LabelToken = {
+          type: 'heading',
+          raw: piece.label,
+          depth: 6,
+          text: piece.label,
+          tokens: lexer.inlineTokens(piece.label),
+          feedbackLabel: true,
+        };
+        out.push(label);
+      }
+      const text = piece.text.join('\n').trim();
+      if (text) out.push({ type: 'paragraph', raw: text, text, tokens: lexer.inlineTokens(text) });
+    }
+  });
+  return Object.assign(out, { links: tokens.links });
 }
 
 const escapeHtml = (s: string) =>
@@ -56,6 +151,7 @@ const escapeHtml = (s: string) =>
 
 const feedbackRenderer = new marked.Renderer();
 const renderLink = feedbackRenderer.link.bind(feedbackRenderer);
+const renderHeading = feedbackRenderer.heading.bind(feedbackRenderer);
 // Block and inline HTML alike reach this hook; print it, never inject it.
 feedbackRenderer.html = (token) => escapeHtml(token.text);
 // A link with any other scheme keeps its words and loses the href; an image
@@ -63,6 +159,13 @@ feedbackRenderer.html = (token) => escapeHtml(token.text);
 feedbackRenderer.link = (token) =>
   /^https?:\/\//i.test(token.href) ? renderLink(token) : feedbackRenderer.parser.parseInline(token.tokens);
 feedbackRenderer.image = (token) => token.text;
+// A section label of the template (see withTemplateLabels) is a level-6
+// heading token flagged `feedbackLabel`: one small mono label, outside the
+// page's h1/h2 outline. A real heading he typed keeps rendering as a heading.
+feedbackRenderer.heading = (token) =>
+  (token as LabelToken).feedbackLabel
+    ? `<p class="feedback-label">${feedbackRenderer.parser.parseInline(token.tokens)}</p>\n`
+    : renderHeading(token);
 
 const FRESH_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 5000;

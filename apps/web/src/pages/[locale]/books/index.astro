@@ -293,6 +293,19 @@ const coverSrc = (url: string | null) =>
   .feedback-body :global(p:last-child) {
     margin-bottom: 0;
   }
+  /* The #WhatsInTheBooks sections (Кому? / Плюси? / Мінуси? / Мудрі думки:),
+   * set like the page's own mono workbench labels. See withTemplateLabels in @lib/shelf. */
+  .feedback-body :global(.feedback-label) {
+    margin: 1.1em 0 0.3em;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .feedback-body :global(.feedback-label:first-child) {
+    margin-top: 0;
+  }
   .feedback-body :global(blockquote) {
     margin: 0 0 0.75em;
     padding-left: var(--space-2);
