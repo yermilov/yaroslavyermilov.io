@@ -1,0 +1,34 @@
+---
+title: 'Offline Llama'
+canonicalSlug: 'offline-llama'
+publishedAt: 2026-12-09
+language: 'en'
+summary: 'A small endless runner whose code was written entirely by a local model on my laptop: a llama escaping cloud APIs.'
+cover: '/lab/offline-llama-cover.png'
+draft: true
+---
+
+<iframe
+  src="/lab/offline-llama/index.html?lang=en"
+  title="Offline Llama"
+  sandbox="allow-scripts"
+  loading="lazy"
+  style="display:block;width:100%;aspect-ratio:5/2;min-height:200px;border:0;margin-bottom:1.5rem"
+></iframe>
+
+<div class="prose-column">
+
+Click the game, then use space, the up arrow or a tap. Jump over the "API key" gate, the "rate limit" sign, the stack of invoices and the ink blot. Do not jump into the "429" cloud: run under it. The letter π is worth 314 tokens.
+
+The score is counted in tokens. When the 65,536-token context window fills up, it gets compacted and the world changes its palette.
+
+## How it was made
+
+All of the game code was written by a local model, Inkling-2-Mini with an adapter for the pi coding agent. It runs on my laptop through llama.cpp at about 15 tokens per second. Claude wrote the prompts and checked the results, but did not touch the code.
+
+- Seven prompts: one for the prototype, five for changes and one for a fix found in review.
+- About 70 minutes of generation in total, 7 to 21 minutes per step.
+- One 650-line file with no libraries, images or network requests. Everything is drawn with rectangles on a canvas.
+- An automated bot played the game after every step. After the second step it first ran three minutes without a collision: before that, top speed could produce obstacles that were impossible to clear back to back.
+
+</div>
