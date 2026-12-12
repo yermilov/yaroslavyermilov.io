@@ -1,0 +1,4 @@
+Done. Summary:
+- Score is now tokens: `getScore()` returns `Math.floor(distance * 4) + bonusScore`; HUD shows raw `"N tok"` / `"best N tok"` top-right, speed as `Math.round(speed * 4) + " tok/s"` top-left, and game-over shows `"SCORE N tok   BEST N tok"`.
+- Added a context window: `CONTEXT = 65536`, `ctxUsed`/`compactions`/`compactionT` reset in `startGame`, `ctxUsed` grows by the same amount the score grows (distance part and bonus part), bar drawn at x250/y12 (300×10, 1px outline, 10px mono label "context N / 65536"), and on fill it resets to 0, counts a compaction, and fires a 1.2s white fade flash with `"COMPACTING CONTEXT..."` (game keeps running).
+- Speed now starts at `BASE_SPEED = 260` growing `+ distance * 0.004` (capped by MAX_SPEED), and the world/HUD colors come from `PALETTES[compactions % 4]` (cream/dusk/navy/mint). `node -e` syntax check passes.

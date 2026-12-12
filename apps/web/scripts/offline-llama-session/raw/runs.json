@@ -1,0 +1,49 @@
+{
+ "pi": "1.7.0",
+ "model": "inkling-pi",
+ "ctxWindow": 65536,
+ "steps": [
+  {
+   "start": 1796820681,
+   "secs": 1244,
+   "cwd": "/private/tmp/claude-501/s/182700849327/scratchpad/probe",
+   "serverRun": 1
+  },
+  {
+   "start": 1796826306,
+   "secs": 433,
+   "cwd": "/private/tmp/claude-501/s/583587787273/scratchpad/game",
+   "serverRun": 2
+  },
+  {
+   "start": 1796826753,
+   "secs": 525,
+   "cwd": "/private/tmp/claude-501/s/583587787273/scratchpad/game",
+   "serverRun": 2
+  },
+  {
+   "start": 1796827296,
+   "secs": 644,
+   "cwd": "/private/tmp/claude-501/s/583587787273/scratchpad/game",
+   "serverRun": 2
+  },
+  {
+   "start": 1796827958,
+   "secs": 536,
+   "cwd": "/private/tmp/claude-501/s/583587787273/scratchpad/game",
+   "serverRun": 2
+  },
+  {
+   "start": 1796828519,
+   "secs": 706,
+   "cwd": "/private/tmp/claude-501/s/583587787273/scratchpad/game",
+   "serverRun": 2
+  },
+  {
+   "start": 1796829442,
+   "secs": 35,
+   "cwd": "/private/tmp/claude-501/s/583587787273/scratchpad/game",
+   "serverRun": 2
+  }
+ ]
+}

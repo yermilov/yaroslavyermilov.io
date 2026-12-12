@@ -1,0 +1,20 @@
+You are editing index.html in the current directory: a working single-file endless-runner game "Offline Llama" (plain JavaScript + <canvas>, no libraries). Read the file first. Make the changes below with small targeted edits; do not rewrite the whole file and do not change anything else.
+
+The joke of the game: the llama is a language model that runs locally. So the score is counted in TOKENS, the speed is shown in tokens per second, and instead of a day/night cycle the game has a CONTEXT WINDOW that fills up and gets compacted.
+
+A. Score in tokens.
+   - getScore() now returns Math.floor(distance * 4) + bonusScore. This number is "tokens".
+   - Top right HUD: the score without zero padding followed by " tok" (for example "1284 tok"); under it the best score as "best 5120 tok".
+   - Top left HUD (bold 12px monospace, at x 14, y 12): the current speed as tokens per second: Math.round(speed * 4) followed by " tok/s" (for example "1040 tok/s").
+   - Game over screen: "SCORE 1284 tok   BEST 5120 tok".
+
+B. Context window.
+   - Constant CONTEXT = 65536. Module-level variables ctxUsed (tokens since the last compaction, reset to 0 in startGame) and compactions (count, reset to 0 in startGame). While playing, ctxUsed grows by exactly the same amount as the score grows (distance part and bonus part).
+   - Draw a context bar at the top center of the canvas: x 250, y 12, width 300, height 10: a 1px outline, a fill proportional to ctxUsed / CONTEXT, and under it the label "context " + ctxUsed + " / 65536" in 10px monospace, centered at x 400.
+   - When ctxUsed reaches CONTEXT: set ctxUsed to 0, increment compactions, and start a 1.2 second "compaction" effect: a white full-canvas flash that fades out, and the text "COMPACTING CONTEXT..." in bold 16px monospace centered at y 70. The game does not pause and obstacles keep coming.
+   - Each compaction switches the color palette, so the world visibly changes. Define an array PALETTES of 4 palettes; each palette is an object with the keys sky, sun, ground, groundLine, text. Palette 0 keeps the current colors (cream sky). Palette 1 is a dusk look (soft pink sky), palette 2 is a night look (dark navy sky, light text), palette 3 is a dawn look (pale mint sky). Use PALETTES[compactions % 4] for the background, sun, ground strip, ground line and the HUD text colors in render(). The llama and the obstacles keep their own colors.
+   - To make the first compaction reachable in about one minute of play, change the speed formula so that BASE_SPEED is 260 and speed grows as BASE_SPEED + distance * 0.004, still capped by MAX_SPEED.
+
+When you are done, check the script for syntax errors with node:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
+and fix anything you find. Then reply with a three-line summary.

@@ -1,0 +1,1 @@
+Fixed: `ctxUsed = 0` → `ctxUsed -= CONTEXT` at index.html:290 (startGame reset untouched); syntax check passed (SYNTAX_OK).

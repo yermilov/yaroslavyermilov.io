@@ -628,6 +628,22 @@
       }
     }
     render(ts);
+    reportRun(dt);
+  }
+
+  // --- host bridge -------------------------------------------------------
+  // The only part of this file not written by the local model. It tells the page that embeds the
+  // game how long the current run has lasted, so the pi session beside it can play in step.
+  var runT = 0, sentState = '', sentAt = -1;
+  function reportRun(dt) {
+    if (state === 'playing' && sentState !== 'playing') runT = 0;
+    else if (state === 'playing' && !paused) runT += dt;
+    if (state === sentState && Math.abs(runT - sentAt) < 0.25) return;
+    sentState = state;
+    sentAt = runT;
+    if (window.parent !== window) {
+      window.parent.postMessage({ source: 'offline-llama', state: state, t: runT }, '*');
+    }
   }
 
   // --- input -------------------------------------------------------------

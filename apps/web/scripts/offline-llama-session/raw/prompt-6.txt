@@ -1,0 +1,8 @@
+You are editing index.html in the current directory: a working single-file game. Make ONE small fix with a targeted edit and change nothing else.
+
+Bug: when ctxUsed reaches CONTEXT the code sets ctxUsed to 0, so the tokens above the limit are lost (for example going from 65530 to 65844 should leave 308 in the new context window, but it shows 0).
+Fix: at that place subtract CONTEXT from ctxUsed instead of setting it to 0 (ctxUsed -= CONTEXT). The resets to 0 in startGame stay as they are.
+
+Then check the script for syntax errors with node:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
+Reply with a one-line summary.

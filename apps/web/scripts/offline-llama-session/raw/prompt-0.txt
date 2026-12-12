@@ -1,0 +1,12 @@
+Create a file index.html in the current directory: a complete, self-contained endless-runner game (like the Chrome offline dinosaur) in ONE file, plain JavaScript and a <canvas>, no libraries, no external assets, no network requests.
+
+Requirements:
+- Canvas 800x250 logical size, scaled with CSS to fit the window width, crisp pixel-art look (imageSmoothingEnabled = false).
+- The player is a small pixel-art llama drawn with fillRect calls (no images). It runs on a ground line and has a 2-frame leg animation.
+- Space, ArrowUp, mouse click or touch = jump. Gravity-based jump; holding is not needed.
+- Obstacles (cacti drawn with fillRect, 3 different sizes) spawn at random intervals from the right and move left. Speed increases slowly over time.
+- Axis-aligned rectangle collision. On collision: game over screen with the text "GAME OVER" and "press space to restart"; the same inputs restart.
+- Score = distance, shown top right, padded to 5 digits. High score kept in localStorage, wrapped in try/catch.
+- Use requestAnimationFrame with a delta-time capped at 50 ms so the speed does not depend on the refresh rate.
+- Before the first input show a "press space to start" title screen.
+After writing the file, run `node --check` on the extracted script or otherwise verify there is no syntax error, and fix anything you find.

@@ -1,0 +1,5 @@
+All changes are in `index.html`; `node` parse check passed. Three-line summary:
+
+- **Cloud obstacle (A):** obstacles now carry an `y` field (ground types: `GROUND_Y - h`; clouds at `GROUND_Y - 100`). `drawObstacle`/`collides` use `o.y`, clouds render as overlapping grey rects with darker underside plus white bold 11px "429", and spawns are 25% cloud (never first in a run).
+- **Pi bonus (B):** new `bonuses` array (and `bonusScore`, `plus314T`) reset in `startGame`; 20% chance per non-cloud spawn spawns a 16×16 "π" (bold 18px serif, #7b3fe4, baseline "top") at `GROUND_Y - 78`; overlap removes it, adds 314 to the score (`getScore()` = distance/10 + bonusScore) and shows a "+314" label above the llama for 0.8s.
+- **Fair difficulty (C):** `MAX_SPEED` is now 520, and the post-spawn delay is `max(randGap(), speed * 0.95) / speed`, so consecutive obstacles stay ≥ `speed * 0.95` px apart.

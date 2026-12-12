@@ -4,6 +4,7 @@ canonicalSlug: 'offline-llama'
 publishedAt: 2026-12-09
 language: 'en'
 summary: 'A small endless runner whose code was written entirely by a local model on my laptop: a llama escaping cloud APIs.'
+islandComponent: 'OfflineLlama'
 cover: '/lab/offline-llama-cover.png'
 fullBleed: true
 hideTitle: true
@@ -11,9 +12,6 @@ hideLede: true
 draft: true
 ---
 
-<iframe
-  src="/lab/offline-llama/index.html?lang=en"
-  title="Offline Llama"
-  sandbox="allow-scripts"
-  style="display:block;width:100%;height:calc(100vh - 9rem);min-height:min(26.5rem, calc(34vw + 3.5rem));border:0;background:#24232b"
-></iframe>
+import OfflineLlama from '@components/lab/OfflineLlama.tsx';
+
+<OfflineLlama client:only="react" locale="en" />

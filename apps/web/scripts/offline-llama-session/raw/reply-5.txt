@@ -1,0 +1,4 @@
+All changes applied and syntax check passes.
+
+- A/B: Canvas is now 600×200 with `W=600, H=200`, `GROUND_Y=168`, context bar rebuilt as 240px wide from `(W-240)/2` with the label at `W/2`, all texts already derive positions from `W`, and title/game-over lines are within y 40–150; the sun now sits at x 70, y 40.
+- C/D/E: `drawLlama` draws a `#5a4030` silhouette (1px larger than the body, neck, head and each leg) before the light parts; the cloud is three overlapping-rectangle puffs on a flat dark-grey base with a three-rectangle `#ffd23f` bolt underneath (hitbox and centered "429" unchanged); new "ink" type (w 40, h 12, `GROUND_Y - 12`) drawn as a flat black puddle wider at the bottom with two white-square eyes/black pupils, picked 15% of the time with key/limit/bill sharing the rest (`node` syntax check: OK).

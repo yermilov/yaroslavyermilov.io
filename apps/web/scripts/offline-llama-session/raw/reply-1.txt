@@ -1,0 +1,2 @@
+1. Replaced cactus obstacles with three cloud-API obstacles (`key`, `limit`, `bill`) via `spawnObstacle()` / `drawObstacle(o)`; everything else (collision, update, render loop) is unchanged.
+2. Title now reads "OFFLINE LLAMA" / "Offline Llama"; extracted script passes `new Function` syntax check.

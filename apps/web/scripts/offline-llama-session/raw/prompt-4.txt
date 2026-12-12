@@ -1,0 +1,38 @@
+You are editing index.html in the current directory: a working single-file endless-runner game "Offline Llama" (plain JavaScript + <canvas>, no libraries). Read the file first. Make the changes below with small targeted edits; do not rewrite the whole file and do not change anything else.
+
+The game will be embedded in a web page inside an <iframe>, in English or in Ukrainian.
+
+A. Two languages.
+   - Read the language once at startup: var LANG = (new URLSearchParams(location.search).get('lang') === 'ua') ? 'ua' : 'en';
+   - Add an object STR with the keys 'en' and 'ua' holding every text the player sees, and a helper function t(key) that returns STR[LANG][key]. Replace every hard-coded visible text with t(...). Use exactly these strings:
+       title:      en "OFFLINE LLAMA"                      ua "ОФЛАЙН-ЛАМА"
+       tagline:    en "runs locally. escapes the cloud."   ua "працює локально. тікає від хмари."
+       credit:     en "coded by a local model at 15 tok/s" ua "код написала локальна модель на 15 ток/с"
+       start:      en "PRESS SPACE OR TAP TO START"        ua "ПРОБІЛ АБО ТАП — СТАРТ"
+       over:       en "CONNECTION RESTORED"                ua "ЗВ'ЯЗОК ВІДНОВЛЕНО"
+       overSub:    en "the cloud caught you"               ua "хмара тебе наздогнала"
+       restart:    en "press space or tap to restart"      ua "пробіл або тап — ще раз"
+       score:      en "SCORE"                              ua "РАХУНОК"
+       best:       en "best"                               ua "рекорд"
+       tok:        en "tok"                                ua "ток"
+       tokps:      en "tok/s"                              ua "ток/с"
+       context:    en "context"                            ua "контекст"
+       compacting: en "COMPACTING CONTEXT..."              ua "КОМПАКЦІЯ КОНТЕКСТУ..."
+       hint:       en "SPACE / ↑ / tap — jump. Do not jump into the 429 cloud. Catch π."
+                   ua "ПРОБІЛ / ↑ / тап — стрибок. Не стрибай у хмару 429. Лови π."
+   - Title screen: t('title') big, under it t('tagline') in 14px, under it t('credit') in 11px, then the blinking t('start'). Remove the old "hi 00000" line from the title screen.
+   - Game over screen: t('over') big, under it t('overSub') in 12px, then the score line built from t('score'), t('best') and t('tok'), then the blinking t('restart').
+   - The texts drawn ON obstacles ("LIMIT", "$", "429") and the bonus "π" stay the same in both languages.
+   - The <p class="hint"> under the canvas gets its text from t('hint') at startup (set textContent). Set document.documentElement.lang to 'uk' when LANG is 'ua'.
+
+B. Fit inside an iframe.
+   - CSS: html and body must not scroll (overflow: hidden) and the body padding becomes 8px. The canvas keeps its 800:250 aspect ratio and its width is min(100%, 1100px).
+
+C. Pause when hidden.
+   - When document.hidden becomes true (the 'visibilitychange' event), stop updating the game. When the page is visible again, reset lastTs to 0 so the first frame after the pause has a zero delta time.
+
+D. Do not jump on key auto-repeat: in the keydown handler ignore events where e.repeat is true.
+
+When you are done, check the script for syntax errors with node:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
+and fix anything you find. Then reply with a three-line summary.

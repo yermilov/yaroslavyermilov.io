@@ -1,0 +1,14 @@
+You are editing index.html in the current directory: a working single-file endless-runner game (plain JavaScript + <canvas>, no libraries). Read the file first. Make ONE change and keep everything else working: replace the cactus obstacles with three "cloud-world" obstacles. Use small targeted edits; do not rewrite the whole file.
+
+The theme of the game is "Offline Llama": a llama that runs locally and escapes from the cloud. The obstacles are things from cloud APIs.
+
+1. Remove SIZES, spawnCactus and drawCactus. Add an obstacle TYPE to each obstacle object: { type, x, w, h }. All three types stand on the ground line (GROUND_Y) and are drawn only with ctx.fillRect and ctx.fillText:
+   - type "key": an "API KEY" boom gate. w 20, h 30. A dark post with a red-and-white striped bar on top and a tiny yellow key shape on the post.
+   - type "limit": a "RATE LIMIT" road sign. w 26, h 42. A grey pole with an orange rectangular plate at the top; the plate shows the text "LIMIT" in a bold 8px monospace font, centered.
+   - type "bill": a stack of invoices. w 34, h 22. Three overlapping white paper sheets with grey text lines and a red "$" drawn in a bold 10px monospace font.
+2. A function spawnObstacle() picks one of the three types at random and pushes it at x = W + 20. Call it where spawnCactus was called.
+3. A function drawObstacle(o) switches on o.type. Call it where drawCactus was called.
+4. collides(o) must keep working for all three types using o.w and o.h (it already uses them).
+5. Change the title text "LLAMA RUNNER" to "OFFLINE LLAMA" and the <title> tag to "Offline Llama".
+
+When you are done, extract the script and check it for syntax errors with node (for example: node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"), and fix anything you find. Then reply with a two-line summary.

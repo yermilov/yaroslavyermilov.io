@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offline Llama</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; overflow: hidden; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #24232b;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    padding: 8px;
+  }
+  #wrap { width: 100%; max-width: 1100px; }
+  canvas {
+    display: block;
+    width: min(100%, 1100px);
+    height: auto;
+    background: #fbf3dd;
+    border: 3px solid #17161c;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
+  }
+  .hint {
+    text-align: center;
+    color: #8f8a7a;
+    font-size: 12px;
+    letter-spacing: 1px;
+    margin: 10px 0 0 0;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="800" height="250"></canvas>
+  <p class="hint">SPACE / ↑ / tap — jump. Do not jump into the 429 cloud. Catch π.</p>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  var LANG = (new URLSearchParams(location.search).get('lang') === 'ua') ? 'ua' : 'en';
+  var STR = {
+    en: {
+      title: 'OFFLINE LLAMA',
+      tagline: 'runs locally. escapes the cloud.',
+      credit: 'coded by a local model at 15 tok/s',
+      start: 'PRESS SPACE OR TAP TO START',
+      over: 'CONNECTION RESTORED',
+      overSub: 'the cloud caught you',
+      restart: 'press space or tap to restart',
+      score: 'SCORE',
+      best: 'best',
+      tok: 'tok',
+      tokps: 'tok/s',
+      context: 'context',
+      compacting: 'COMPACTING CONTEXT...',
+      hint: 'SPACE / ↑ / tap — jump. Do not jump into the 429 cloud. Catch π.'
+    },
+    ua: {
+      title: 'ОФЛАЙН-ЛАМА',
+      tagline: 'працює локально. тікає від хмари.',
+      credit: 'код написала локальна модель на 15 ток/с',
+      start: 'ПРОБІЛ АБО ТАП — СТАРТ',
+      over: "ЗВ'ЯЗОК ВІДНОВЛЕНО",
+      overSub: 'хмара тебе наздогнала',
+      restart: 'пробіл або тап — ще раз',
+      score: 'РАХУНОК',
+      best: 'рекорд',
+      tok: 'ток',
+      tokps: 'ток/с',
+      context: 'контекст',
+      compacting: 'КОМПАКЦІЯ КОНТЕКСТУ...',
+      hint: 'ПРОБІЛ / ↑ / тап — стрибок. Не стрибай у хмару 429. Лови π.'
+    }
+  };
+  function t(key) { return STR[LANG][key]; }
+
+  document.documentElement.lang = (LANG === 'ua') ? 'uk' : 'en';
+  document.querySelector('.hint').textContent = t('hint');
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // --- constants -------------------------------------------------------
+  var W = 800, H = 250;
+  var GROUND_Y = 218;               // y of the ground line
+  var SPR_W = 38, SPR_H = 36;       // llama sprite size (px)
+  var PLAYER_X = 64;
+  var GRAVITY = 2400;               // px/s^2
+  var JUMP_V = -820;                // px/s
+  var BASE_SPEED = 260;             // px/s
+  var MAX_SPEED = 520;              // px/s
+  var MIN_GAP = 260;                // min horizontal gap between obstacles (px)
+  var MAX_GAP = 620;                // max horizontal gap (px)
+  var HI_KEY = 'llamaRunnerHighScore';
+  var CONTEXT = 65536;              // tokens per context window
+  var PALETTES = [
+    { sky: '#fbf3dd', sun: '#ffe08a', ground: '#efe3c2', groundLine: '#8a7a5f', text: '#5b5142' },
+    { sky: '#f7dcd0', sun: '#ffb877', ground: '#eccbb4', groundLine: '#b98a6e', text: '#5c4238' },
+    { sky: '#161c33', sun: '#f4ead0', ground: '#222a45', groundLine: '#46527e', text: '#cfd8f5' },
+    { sky: '#d9f2e3', sun: '#ffd98a', ground: '#c4e5cd', groundLine: '#74a684', text: '#2e4a39' }
+  ];
+
+  // --- state -----------------------------------------------------------
+  var state = 'title';              // 'title' | 'playing' | 'gameover'
+  var distance = 0;
+  var speed = BASE_SPEED;
+  var obstacles = [];
+  var bonuses = [];
+  var bonusScore = 0;
+  var plus314T = 0;
+  var ctxUsed = 0;
+  var compactions = 0;
+  var compactionT = 0;
+  var obstacleCount = 0;
+  var spawnIn = 1.0;
+  var hi = loadHi();
+
+  var player = {
+    y: GROUND_Y - SPR_H,
+    vy: 0,
+    onGround: true,
+    frame: 0,
+    animT: 0
+  };
+
+  // --- storage ---------------------------------------------------------
+  function loadHi() {
+    try {
+      var v = parseInt(localStorage.getItem(HI_KEY), 10);
+      return isNaN(v) ? 0 : v;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function saveHi() {
+    try { localStorage.setItem(HI_KEY, String(hi)); } catch (e) { /* ignore */ }
+  }
+
+  // --- helpers ---------------------------------------------------------
+  function pad5(n) {
+    var s = String(Math.max(0, Math.floor(n)));
+    while (s.length < 5) s = '0' + s;
+    return s;
+  }
+  function getScore() { return Math.floor(distance * 4) + bonusScore; }
+
+  function randGap() { return MIN_GAP + Math.random() * (MAX_GAP - MIN_GAP); }
+
+  function startGame() {
+    distance = 0;
+    speed = BASE_SPEED;
+    obstacles = [];
+    bonuses = [];
+    bonusScore = 0;
+    plus314T = 0;
+    ctxUsed = 0;
+    compactions = 0;
+    compactionT = 0;
+    obstacleCount = 0;
+    spawnIn = 0.9;
+    player.y = GROUND_Y - SPR_H;
+    player.vy = 0;
+    player.onGround = true;
+    player.frame = 0;
+    player.animT = 0;
+    state = 'playing';
+  }
+
+  function jump() {
+    if (player.onGround) {
+      player.vy = JUMP_V;
+      player.onGround = false;
+    }
+  }
+
+  function gameOver() {
+    var s = getScore();
+    if (s > hi) { hi = s; saveHi(); }
+    state = 'gameover';
+  }
+
+  function press() {
+    if (state === 'title') startGame();
+    else if (state === 'playing') jump();
+    else startGame(); // gameover -> restart
+  }
+
+  // --- spawning ----------------------------------------------------------
+  var OBSTACLE_TYPES = [
+    { type: 'key', w: 20, h: 30 },
+    { type: 'limit', w: 26, h: 42 },
+    { type: 'bill', w: 34, h: 22 }
+  ];
+  var CLOUD_TYPE = { type: 'cloud', w: 46, h: 22 };
+  function spawnObstacle() {
+    var isCloud = Math.random() < 0.25 && obstacleCount > 0;
+    var t;
+    if (isCloud) {
+      t = CLOUD_TYPE;
+      obstacles.push({ type: t.type, x: W + 20, w: t.w, h: t.h, y: GROUND_Y - 100 });
+    } else {
+      t = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
+      obstacles.push({ type: t.type, x: W + 20, w: t.w, h: t.h, y: GROUND_Y - t.h });
+    }
+    obstacleCount++;
+    if (!isCloud && Math.random() < 0.2) {
+      bonuses.push({ x: W + 20 + 150, y: GROUND_Y - 78, w: 16, h: 16 });
+    }
+  }
+
+  // --- update ------------------------------------------------------------
+  function update(dt) {
+    var oldScore = getScore();
+    distance += speed * dt;
+    speed = Math.min(MAX_SPEED, BASE_SPEED + distance * 0.004);
+
+    // leg animation
+    player.animT += dt;
+    if (player.animT > 0.12) {
+      player.frame ^= 1;
+      player.animT = 0;
+    }
+
+    // vertical motion
+    if (!player.onGround) {
+      player.vy += GRAVITY * dt;
+      player.y += player.vy * dt;
+      if (player.y >= GROUND_Y - SPR_H) {
+        player.y = GROUND_Y - SPR_H;
+        player.vy = 0;
+        player.onGround = true;
+      }
+    }
+
+    // obstacles
+    for (var i = obstacles.length - 1; i >= 0; i--) {
+      var o = obstacles[i];
+      o.x -= speed * dt;
+      if (o.x + o.w < -30) { obstacles.splice(i, 1); continue; }
+      if (collides(o)) { ctxUsed += getScore() - oldScore; gameOver(); return; }
+    }
+
+    // bonuses
+    if (plus314T > 0) plus314T = Math.max(0, plus314T - dt);
+    for (var i = bonuses.length - 1; i >= 0; i--) {
+      var b = bonuses[i];
+      b.x -= speed * dt;
+      if (b.x + b.w < -30) { bonuses.splice(i, 1); continue; }
+      var px = PLAYER_X + 6, pw = SPR_W - 12;
+      var py = player.y + 5, ph = SPR_H - 7;
+      if (px < b.x + b.w && px + pw > b.x && py < b.y + b.h && py + ph > b.y) {
+        bonuses.splice(i, 1);
+        bonusScore += 314;
+        plus314T = 0.8;
+      }
+    }
+
+    // spawn timer
+    spawnIn -= dt;
+    if (spawnIn <= 0) {
+      spawnObstacle();
+      var gapPx = Math.max(randGap(), speed * 0.95);
+      spawnIn = gapPx / speed;
+    }
+
+    // context window bookkeeping
+    ctxUsed += getScore() - oldScore;
+    if (compactionT > 0) compactionT = Math.max(0, compactionT - dt);
+    if (ctxUsed >= CONTEXT) {
+      ctxUsed = 0;
+      compactions++;
+      compactionT = 1.2;
+    }
+  }
+
+  function collides(o) {
+    var px = PLAYER_X + 6, pw = SPR_W - 12;
+    var py = player.y + 5, ph = SPR_H - 7;
+    var ox = o.x + 3, ow = o.w - 6;
+    var oy = o.y + 3, oh = o.h - 3;
+    return px < ox + ow && px + pw > ox && py < oy + oh && py + ph > oy;
+  }
+
+  // --- drawing -----------------------------------------------------------
+  function drawObstacle(o) {
+    var top = o.y;
+    if (o.type === 'key') {
+      // dark post
+      ctx.fillStyle = '#3b3340';
+      ctx.fillRect(o.x + 7, top + 10, 6, o.h - 10);
+      ctx.fillStyle = '#241f29';
+      ctx.fillRect(o.x + 11, top + 10, 2, o.h - 10);
+      // red-and-white striped bar on top
+      for (var i = 0; i < 5; i++) {
+        ctx.fillStyle = (i % 2 === 0) ? '#d8443c' : '#f6efe2';
+        ctx.fillRect(o.x + i * 4, top, 4, 10);
+      }
+      // tiny yellow key on the post
+      ctx.fillStyle = '#ffd23c';
+      ctx.fillRect(o.x + 9, top + 14, 4, 4);
+      ctx.fillRect(o.x + 10, top + 18, 2, 6);
+      ctx.fillRect(o.x + 12, top + 21, 2, 2);
+      ctx.fillRect(o.x + 12, top + 23, 2, 2);
+    } else if (o.type === 'limit') {
+      // grey pole
+      ctx.fillStyle = '#8a8d91';
+      ctx.fillRect(o.x + 10, top + 14, 6, o.h - 14);
+      ctx.fillStyle = '#6e7176';
+      ctx.fillRect(o.x + 13, top + 14, 3, o.h - 14);
+      // orange rectangular plate
+      ctx.fillStyle = '#f08a24';
+      ctx.fillRect(o.x, top, o.w, 14);
+      ctx.fillStyle = '#b35a12';
+      ctx.fillRect(o.x, top, o.w, 2);
+      ctx.fillRect(o.x, top + 12, o.w, 2);
+      ctx.fillStyle = '#fff4e0';
+      ctx.font = 'bold 8px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('LIMIT', o.x + o.w / 2, top + 7.5);
+    } else if (o.type === 'bill') {
+      // three overlapping white paper sheets
+      var offs = [[0, 6], [3, 3], [6, 0]];
+      for (var j = 0; j < 3; j++) {
+        var sx = o.x + offs[j][0], sy = top + offs[j][1];
+        ctx.fillStyle = '#f7f3e8';
+        ctx.fillRect(sx, sy, o.w - 6, o.h - 6);
+        ctx.fillStyle = '#d8d2c2';
+        ctx.fillRect(sx, sy + o.h - 7, o.w - 6, 1);
+        // grey text lines
+        ctx.fillStyle = '#b9b3a4';
+        ctx.fillRect(sx + 3, sy + 4, o.w - 14, 2);
+        ctx.fillRect(sx + 3, sy + 8, o.w - 18, 2);
+        ctx.fillRect(sx + 3, sy + 12, o.w - 16, 2);
+      }
+      // red "$" on the top sheet
+      ctx.fillStyle = '#d8443c';
+      ctx.font = 'bold 10px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('$', o.x + 6 + (o.w - 6) / 2, top + (o.h - 6) / 2);
+    } else if (o.type === 'cloud') {
+      ctx.fillStyle = '#b7b2aa';
+      ctx.fillRect(o.x, top + 7, o.w, 15);
+      ctx.fillRect(o.x + 9, top + 2, 12, 10);
+      ctx.fillRect(o.x + 23, top + 3, 11, 9);
+      ctx.fillRect(o.x + 14, top + 0, 12, 9);
+      // darker underside
+      ctx.fillStyle = '#8d8880';
+      ctx.fillRect(o.x, top + o.h - 5, o.w, 5);
+      // "429"
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('429', o.x + o.w / 2, top + o.h / 2);
+    }
+  }
+
+  function drawLlama(x, y, frame, airborne) {
+    var body = '#efe3c8', belly = '#d8c6a0', top = '#f7edd8';
+    var leg = '#e2d0ac', hoof = '#463527', mane = '#7a4a2b';
+    var muzzle = '#c9b48a', eye = '#26221c';
+
+    // tail
+    ctx.fillStyle = belly;
+    ctx.fillRect(x + 0, y + 16, 3, 6);
+
+    // legs (2 frames / tucked when airborne)
+    ctx.fillStyle = leg;
+    if (airborne) {
+      ctx.fillRect(x + 4, y + 22, 4, 7);
+      ctx.fillRect(x + 22, y + 22, 4, 7);
+      ctx.fillStyle = hoof;
+      ctx.fillRect(x + 4, y + 27, 4, 3);
+      ctx.fillRect(x + 22, y + 27, 4, 3);
+    } else if (frame === 0) {
+      ctx.fillRect(x + 5, y + 22, 4, 10);
+      ctx.fillRect(x + 21, y + 22, 4, 10);
+      ctx.fillStyle = hoof;
+      ctx.fillRect(x + 5, y + 31, 4, 3);
+      ctx.fillRect(x + 21, y + 31, 4, 3);
+    } else {
+      ctx.fillRect(x + 4, y + 22, 4, 8);
+      ctx.fillRect(x + 22, y + 22, 4, 8);
+      ctx.fillStyle = hoof;
+      ctx.fillRect(x + 4, y + 29, 4, 3);
+      ctx.fillRect(x + 22, y + 29, 4, 3);
+    }
+
+    // body
+    ctx.fillStyle = body;
+    ctx.fillRect(x + 2, y + 14, 28, 10);
+    ctx.fillStyle = top;
+    ctx.fillRect(x + 2, y + 14, 28, 2);
+    ctx.fillStyle = belly;
+    ctx.fillRect(x + 2, y + 21, 28, 3);
+
+    // neck
+    ctx.fillStyle = body;
+    ctx.fillRect(x + 29, y + 3, 5, 13);
+    // mane
+    ctx.fillStyle = mane;
+    ctx.fillRect(x + 27, y + 3, 2, 12);
+    // head
+    ctx.fillStyle = body;
+    ctx.fillRect(x + 27, y + 2, 11, 7);
+    // ears
+    ctx.fillStyle = top;
+    ctx.fillRect(x + 29, y + 0, 2, 3);
+    ctx.fillRect(x + 34, y + 0, 2, 3);
+    // muzzle
+    ctx.fillStyle = muzzle;
+    ctx.fillRect(x + 33, y + 5, 5, 4);
+    // eye
+    ctx.fillStyle = eye;
+    ctx.fillRect(x + 32, y + 4, 2, 2);
+  }
+
+  function render(ts) {
+    var pal = PALETTES[compactions % 4];
+
+    // background
+    ctx.fillStyle = pal.sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // pixel sun (top-left)
+    ctx.fillStyle = pal.sun;
+    ctx.fillRect(58, 24, 28, 28);
+    ctx.fillRect(64, 30, 16, 16);
+
+    // ground strip
+    ctx.fillStyle = pal.ground;
+    ctx.fillRect(0, GROUND_Y + 2, W, H - GROUND_Y - 2);
+    ctx.fillStyle = pal.groundLine;
+    ctx.fillRect(0, GROUND_Y, W, 2);
+    ctx.fillStyle = '#d9cba6';
+    var off = distance % 90;
+    for (var x = -off; x < W; x += 90) ctx.fillRect(x, GROUND_Y + 14, 20, 2);
+    ctx.fillStyle = '#6f6350';
+    var off2 = distance % 26;
+    for (x = -off2; x < W; x += 26) ctx.fillRect(x, GROUND_Y + 2, 12, 1);
+
+    // obstacles + bonuses
+    for (var i = 0; i < obstacles.length; i++) drawObstacle(obstacles[i]);
+    for (var j = 0; j < bonuses.length; j++) {
+      var b = bonuses[j];
+      ctx.fillStyle = '#7b3fe4';
+      ctx.font = 'bold 18px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('π', b.x + b.w / 2, b.y);
+    }
+
+    drawLlama(PLAYER_X, player.y, player.frame, !player.onGround);
+
+    if (plus314T > 0) {
+      ctx.fillStyle = '#7b3fe4';
+      ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('+314', PLAYER_X + SPR_W / 2, player.y - 4);
+    }
+
+    // HUD speed (top left)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = pal.text;
+    ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(Math.round(speed * 4) + ' ' + t('tokps'), 14, 12);
+
+    // HUD score (top right)
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = pal.text;
+    ctx.font = 'bold 18px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(getScore() + ' ' + t('tok'), W - 14, 12);
+    ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillStyle = pal.text;
+    ctx.fillText(t('best') + ' ' + hi + ' ' + t('tok'), W - 14, 34);
+
+    // context window bar (top center)
+    ctx.strokeStyle = pal.text;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(250, 12, 300, 10);
+    ctx.fillStyle = pal.text;
+    ctx.fillRect(251, 13, 298 * Math.min(1, ctxUsed / CONTEXT), 8);
+    ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(t('context') + ' ' + Math.floor(ctxUsed) + ' / ' + CONTEXT, 400, 25);
+
+    var blink = (ts / 450) % 2 < 1;
+
+    if (state === 'title') {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = pal.text;
+      ctx.font = 'bold 32px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(t('title'), W / 2, 82);
+      ctx.font = '14px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillStyle = pal.text;
+      ctx.fillText(t('tagline'), W / 2, 112);
+      ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(t('credit'), W / 2, 132);
+      if (blink) {
+        ctx.fillStyle = pal.text;
+        ctx.font = 'bold 18px ui-monospace, Menlo, Consolas, monospace';
+        ctx.fillText(t('start'), W / 2, 172);
+      }
+      ctx.textAlign = 'left';
+    } else if (state === 'gameover') {
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = pal.sky;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = pal.text;
+      ctx.font = 'bold 34px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(t('over'), W / 2, 88);
+      ctx.font = '12px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillStyle = pal.text;
+      ctx.fillText(t('overSub'), W / 2, 116);
+      ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(t('score') + ' ' + getScore() + ' ' + t('tok') + '   ' + t('best') + ' ' + hi + ' ' + t('tok'), W / 2, 144);
+      if (blink) {
+        ctx.fillStyle = pal.text;
+        ctx.font = 'bold 15px ui-monospace, Menlo, Consolas, monospace';
+        ctx.fillText(t('restart'), W / 2, 180);
+      }
+      ctx.textAlign = 'left';
+    }
+    // compaction flash + label
+    if (compactionT > 0) {
+      ctx.globalAlpha = compactionT / 1.2;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = pal.text;
+      ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(t('compacting'), W / 2, 70);
+    }
+  }
+
+  // --- main loop ---------------------------------------------------------
+  var lastTs = 0;
+  var paused = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      paused = true;
+    } else {
+      paused = false;
+      lastTs = 0;
+    }
+  });
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!lastTs) lastTs = ts;
+    var dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (dt > 0.05) dt = 0.05;   // cap delta at 50 ms
+    if (!paused) {
+      if (state === 'playing') {
+        update(dt);
+      } else if (state === 'title') {
+        player.animT += dt;
+        if (player.animT > 0.12) { player.frame ^= 1; player.animT = 0; }
+      }
+    }
+    render(ts);
+  }
+
+  // --- input -------------------------------------------------------------
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      press();
+    }
+  });
+  window.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    press();
+  });
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

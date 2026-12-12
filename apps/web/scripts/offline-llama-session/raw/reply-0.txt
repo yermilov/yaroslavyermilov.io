@@ -1,0 +1,16 @@
+Both checks pass. The game runs without exceptions, the high score persists in localStorage (stored `94`, meaning a real collision happened and the high score was saved), and restart path executes.
+
+## Summary
+
+Created `index.html` — a self-contained endless-runner game ("Llama Runner"):
+
+- **Canvas** 800×250 logical pixels, scaled via CSS to fit viewport width (`max-width: 1100px`, `image-rendering: pixelated` / `crisp-edges`, `imageSmoothingEnabled = false`)
+- **Player**: pixel-art llama (~38×36 px) drawn entirely with `fillRect` — body, mane, neck, ears, muzzle, eye, tail, and 4-rectangle legs with a 2-frame run cycle (tucked legs in air)
+- **Input**: Space, ArrowUp, click, or tap (unified `pointerdown`) — gravity-based jump, no hold needed
+- **Obstacles**: 3 cactus sizes (12×24 / 18×34 / 24×46) drawn with `fillRect` (trunk highlights/shading, single or double arms, spine specks), spawned from the right with randomized gaps, moving left; speed grows from 230 px/s (cap 640) with distance
+- **Collision**: axis-aligned rectangles with a forgiving (slightly inset) player box; on hit → overlay with "GAME OVER" + "press space to restart", same inputs restart
+- **Score**: `Math.floor(distance/10)` shown top-right, zero-padded to 5 digits, plus HI below it; high score in `localStorage` under try/catch
+- **Loop**: `requestAnimationFrame` with delta capped at 50 ms
+- **Title screen**: "PRESS SPACE TO START" (blinking) before the first input, with the llama animating in place
+
+Verification done: `node --check` on the extracted script reports no syntax errors, and a headless stub-DOM smoke test ran the full loop (start → jump → collision → hi-score save → restart path) with no exceptions.

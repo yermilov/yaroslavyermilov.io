@@ -1,0 +1,32 @@
+/* Offline Llama lab: the game (a Tier-3 iframe) with the pi session replay beside it on a wide
+   screen and under it on a narrow one. The game keeps the height it had as the only element. */
+.offline-llama {
+  --game-h: min(26.5rem, calc(34vw + 3.5rem));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #24232b;
+}
+.offline-llama__game {
+  display: block;
+  width: 100%;
+  height: var(--game-h);
+  border: 0;
+  background: #24232b;
+}
+.offline-llama__pi {
+  min-width: 0;
+  height: max(20rem, calc(100vh - 9rem - var(--game-h)));
+  overflow: hidden;
+  background: #21252c;
+}
+@media (min-width: 64rem) {
+  .offline-llama {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    height: calc(100vh - 9rem);
+    min-height: 26.5rem;
+  }
+  .offline-llama__game,
+  .offline-llama__pi {
+    height: 100%;
+  }
+}

@@ -1,0 +1,22 @@
+You are editing index.html in the current directory: a working single-file endless-runner game "Offline Llama" (plain JavaScript + <canvas>, no libraries). Read the file first. Make the changes below with small targeted edits; do not rewrite the whole file and do not change anything else.
+
+A. A flying obstacle that you must NOT jump into.
+   - New obstacle type "cloud": a grey storm cloud carrying the HTTP error "429". w 46, h 22. It does NOT stand on the ground: give every obstacle object a new field y (the top edge). For the three ground types y = GROUND_Y - h. For "cloud" y = GROUND_Y - 100, so a llama that stays on the ground passes safely under it and a llama that jumps hits it.
+   - Draw the cloud with ctx.fillRect only (a few overlapping grey rectangles, darker underside) and the text "429" in white, bold 11px monospace, centered on it.
+   - Change collides(o) and all drawing code to use o.y as the top edge instead of GROUND_Y - o.h.
+   - spawnObstacle(): 25% chance of "cloud", otherwise one of the three ground types. Never spawn a cloud as the very first obstacle of a run.
+
+B. A bonus to collect: the letter pi.
+   - New array bonuses (module-level `var bonuses = [];`, reset in startGame). A bonus is { x, y, w: 16, h: 16 }. It moves left with the same speed as obstacles and is removed when off-screen.
+   - Every time an obstacle is spawned there is a 20% chance to also spawn one bonus at x = W + 20 + 150, y = GROUND_Y - 78 (reachable only by jumping). Do not spawn a bonus together with a "cloud".
+   - Draw it as the character "π" in bold 18px serif, color #7b3fe4, with textBaseline "top".
+   - When the player's rectangle overlaps a bonus: remove it and add 314 to a new module-level variable bonusScore (reset in startGame). getScore() must return Math.floor(distance / 10) + bonusScore.
+   - For 0.8 seconds after collecting, draw the text "+314" near the llama's head in bold 12px monospace, color #7b3fe4.
+
+C. Fair difficulty. Right now at top speed two obstacles can be too close to jump one after another.
+   - Change MAX_SPEED to 520.
+   - The horizontal gap between two consecutive obstacles must never be smaller than speed * 0.95 pixels (that is the distance the llama travels during one jump plus a reaction margin). Apply this where the next spawn time is computed.
+
+When you are done, check the script for syntax errors with node:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
+and fix anything you find. Then reply with a three-line summary.

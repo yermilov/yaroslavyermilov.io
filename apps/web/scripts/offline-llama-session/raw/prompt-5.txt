@@ -1,0 +1,15 @@
+You are editing index.html in the current directory: a working single-file endless-runner game "Offline Llama" (plain JavaScript + <canvas>, no libraries). Read the file first. Make the changes below with small targeted edits; do not rewrite the whole file and do not change anything else. This is a visual polish pass: the game logic must behave the same.
+
+A. Bigger picture. Everything looks too small. Change the logical canvas size from 800x250 to 600x200 (the <canvas> width/height attributes, W and H, and the CSS aspect ratio if one is set), and GROUND_Y to 168. Every position that was written for an 800-wide canvas must be derived from W instead of a number: centered texts use W / 2, right-aligned HUD uses W - 14, the context bar is 240 wide and starts at (W - 240) / 2 with its label centered at W / 2. Search the file for the literals 800, 400, 250 and 550 to find them all. Overlay texts on the title and game-over screens must fit inside 200 px of height: place their lines between y 40 and y 150.
+
+B. The sun must not sit under the HUD: draw it at x 70, y 40 (same size).
+
+C. The llama is hard to see on the light sky. Give it a dark outline: at the start of drawLlama, before the existing parts, draw the silhouette in color '#5a4030' as rectangles that are 1 px larger on every side than the body, the neck, the head and each leg. Keep the existing light parts on top.
+
+D. The "cloud" obstacle should read as a storm cloud: keep its hitbox (w 46, h 22) but draw three rounded-looking puffs from overlapping rectangles on top of a flat dark-grey base, and under the base a small yellow (#ffd23f) lightning bolt made of three small rectangles. The white "429" stays centered on it.
+
+E. One more ground obstacle, a nod to the model's name (Inkling): type "ink", an ink blot. w 40, h 12, y = GROUND_Y - 12. Draw it with fillRect: a flat black (#1b1b22) puddle that is wider at the bottom, with two small white square eyes with black pupils on top. Among the ground types it is picked 15% of the time; the other three share the rest equally.
+
+When you are done, check the script for syntax errors with node:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
+and fix anything you find. Then reply with a three-line summary.

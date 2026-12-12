@@ -1,0 +1,5 @@
+All changes applied and syntax check passes. Summary:
+
+- Added `LANG`/`STR`/`t()` i18n (en/ua) with all player-visible strings translated; title and game-over screens re-laid-out (tagline 14px, credit 11px, overSub 12px, score line from `score`/`best`/`tok`), `hi` line removed, hint `<p>` set from `t('hint')`, `document.documentElement.lang` set to `uk`/`en`.
+- CSS: `html, body` overflow hidden, body padding 8px, canvas width `min(100%, 1100px)` (800:250 kept).
+- `visibilitychange` pauses updates and resets `lastTs = 0` on resume; keydown now ignores `e.repeat`. `node -e` syntax check: SYNTAX_OK.
