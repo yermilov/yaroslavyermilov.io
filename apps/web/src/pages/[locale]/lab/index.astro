@@ -47,31 +47,39 @@ const labs = await getLabsByLocale(locale);
 
 <style>
   .lab-index {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: var(--space-5) var(--space-3) var(--space-6);
+    /* Width and side padding come from .page-frame, so the cards line up with the nav. */
+    padding-block: var(--space-5) var(--space-6);
   }
   .empty {
     color: var(--ink-muted);
     font-style: italic;
   }
 
-  /* Pinterest-style masonry: as many ~260px columns as fit, cards flow to
-     shortest column. No page header — the cards are the whole page. */
+  /* A row-by-row grid, 1 → 2 → 4 across. Not CSS columns: those fill top to bottom and balance by
+     height, so four equal cards became 2 + 2 + an empty third column. No page header — the cards
+     are the whole page. */
   .pins {
-    columns: 260px 3;
-    column-gap: var(--space-3);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
     list-style: none;
     padding: 0;
     margin: 0;
   }
-  .pins > li {
-    break-inside: avoid;
-    margin: 0 0 var(--space-3);
+  @media (min-width: 36rem) {
+    .pins {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 60rem) {
+    .pins {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 
   .pin {
     display: block;
+    height: 100%;
     border: 1px solid var(--rule);
     border-radius: 14px;
     overflow: hidden;
