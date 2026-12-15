@@ -196,12 +196,18 @@ import MyChart from "@components/post/MyChart.tsx";
 ## How to add a new lab entry (Tier 2)
 
 ```
-apps/web/src/content/labs/<slug>.mdx
+apps/web/src/content/labs/{en,ua}/<slug>.mdx
 ```
 
 Frontmatter must include `islandComponent` pointing to a path under
 `apps/web/src/components/lab/`. The body MDX renders inside the
 inverted-theme `LabLayout`.
+
+`cover` is shown on the lab index cropped to a centred 4:5 portrait, so draw it at
+that ratio: the subject of a wide screenshot is cut off.
+For `fullBleed` labs, `LabLayout` renders a visually hidden title and summary so
+Pagefind can index even client-only islands. Write a descriptive `summary` in both
+locales.
 
 ## How to announce an upcoming talk
 

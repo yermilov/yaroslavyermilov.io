@@ -69,6 +69,16 @@ const fmt = new Intl.DateTimeFormat(bcp47Locale(locale), { dateStyle: 'long' });
         </header>
       )
     }
+    {
+      /* A full-bleed lab shows no header, and a client-only island adds no text to the HTML, so
+         without this the page has no heading and Pagefind indexes nothing. Never visible. */
+      full && (
+        <div class="sr-only">
+          <h1>{title}</h1>
+          {description && <p>{description}</p>}
+        </div>
+      )
+    }
     <div class:list={['lab-body', { 'lab-body--full': full }]}>
       <slot />
     </div>
