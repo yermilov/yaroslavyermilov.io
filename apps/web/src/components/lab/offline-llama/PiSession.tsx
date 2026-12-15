@@ -2,8 +2,8 @@
  * Remotion composition: pi's terminal interface replaying the session that wrote the game.
  *
  * One frame = 1/fps of a second of the real session, so the composition is as long as the local
- * model took (about 69 minutes). Colours, the start-up header, the editor and the footer follow
- * pi 1.7.0's interactive mode with its `dark` theme.
+ * model took. Colours, the start-up header, the editor and the footer follow pi 1.7.0's
+ * interactive mode with its `dark` theme.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
@@ -27,7 +27,7 @@ export interface PiSessionProps extends Record<string, unknown> {
   rows: number;
   fontSize: number;
   lineHeight: number;
-  /** pi before the first prompt: shown until the first game starts */
+  /** pi before the first prompt: shown until the first game of the first visit starts */
   idle: boolean;
 }
 

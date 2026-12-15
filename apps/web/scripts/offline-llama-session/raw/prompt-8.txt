@@ -1,0 +1,11 @@
+Last change to index.html. Make ONE change and keep everything else working: the game is played on phones, where the canvas is shown only about 360 px wide, so the small texts cannot be read. Use small targeted edits; do not rewrite the whole file.
+
+1. HUD fonts. The tok/s text becomes bold 18px; the label under it becomes 14px and moves to y = 38; the 'context N / M' text becomes 13px and moves to y = 30; the tokens text becomes bold 22px; the run time becomes 15px and moves to y = 40; the shields text "π × N" becomes bold 16px and moves to y = 60. The context bar becomes 12 px high.
+2. The labels drawn on the obstacles (LIMIT, $200, ToS, 429, SAM, DARIO, LOGS) are drawn in a bold font at least 11px high; make an obstacle's body wider only if its label does not fit, and keep the collision box equal to the drawn body.
+3. The 429 storm cloud looks like a flat grey bar. Redraw it, with ctx.fillRect only, as a cloud: a wide flat base with three rounded bumps of different heights on top (each bump made of two or three stacked rectangles), dark grey '#5b6072' with a lighter top edge '#8a90a6', the white text 429 in the middle, and a yellow lightning bolt under it that is visible for 0.15 s once every 1.2 s. Its collision box stays the same size as before.
+4. The hint paragraph under the canvas uses a 14px font.
+
+Your context window is small, so work economically: do not print the whole file to the terminal, read only the parts you need (grep -n, or read with offset and limit), and keep your own verification short: the syntax check below and at most two small test scripts.
+
+After the edits, check the file for syntax errors with this command and fix anything it reports:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"

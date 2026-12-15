@@ -3,201 +3,214 @@
 
     python3 apps/web/scripts/offline-llama-session/build.py
 
-Reads raw/ (what was recorded while the local model wrote the game) and writes
-src/components/lab/offline-llama/session.json.
+Reads raw/ and writes src/components/lab/offline-llama/session.json.
 
-What is RECORDED, and replayed as is:
-  - every prompt given to pi (prompt-N.txt) and pi's final reply (reply-N.txt);
-  - the game file after each of the seven pi runs (after-N.html);
-  - the timing of every model request: prompt tokens, generated tokens and both
-    durations, from llama-server's own log (llama-server-timing.txt), plus the
-    wall-clock start and length of each run (runs.json).
+raw/ is the recording of the session in which a local model wrote the game: one pi session, one
+`pi -p --mode json --continue` process per prompt, each process's JSON event stream saved line by
+line with the wall-clock second it arrived (events-N.jsonl.gz, "<epoch>\t<record>"). Nothing in the
+replay is reconstructed: prompts, thinking, replies, tool calls with their arguments and results,
+token counts and compactions are pi's own records, and every block plays for as long as it took.
 
-What is NOT recorded: pi ran with --no-session, so the individual tool calls are
-gone. They are RECONSTRUCTED here, and only as far as the records allow:
-  - run 0 created the file, so its first request is shown as `write`, streaming
-    the file that run left behind;
-  - a ~40-token request followed by a prompt the size of the whole file is a
-    `read` of that file;
-  - a request followed by an 11-token tool result, in a run whose prompt dictates
-    the syntax-check command, is that `bash` command coming back clean;
-  - the difference between the file before and after a run is split, in order,
-    over the remaining long requests in proportion to the tokens each generated,
-    and shown as `edit` blocks (a run with no long request gives its change to the
-    request just before the syntax check);
-  - a request nothing can be said about is shown as "not recorded".
+Two things are left out, both on purpose:
+  - the time between two pi processes (the prompts were written and the result checked by hand
+    there) is cut down to PAUSE_S;
+  - long tool results and long multi-line shell commands are shortened the way pi's interface
+    folds them ("... (N more lines)").
+
+One stream is cut short and stays that way: events-4 ends in the middle of a request, because the
+laptop ran out of battery there. The request that never finished is not shown; the next prompt
+(prompt-5) is the one that tells the model what happened.
+
+raw/slim.py made the committed streams from the captured ones (it drops the repeated per-token
+usage counters and the end-of-run copies of messages that are already in the stream).
 """
 
 from __future__ import annotations
 
-import difflib
+import gzip
 import json
-import math
-import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RAW = HERE / "raw"
 OUT = HERE.parents[1] / "src" / "components" / "lab" / "offline-llama" / "session.json"
 
-PI_STARTUP_S = 1.5  # pi launch → first request; not recorded, measured on a later run
-CHECK_CMD = (
-    "node -e \"const s=require('fs').readFileSync('index.html','utf8');"
-    "new Function(s.split('<script>')[1].split('</script>')[0])\""
-)
-TIMING = re.compile(
-    r"^(\d+)\.(\d+)\.(\d+)\.\d+ I slot print_timing: id \d+ \| task \d+ \| "
-    r"(prompt eval|eval|total) time = ([\d.]+) ms / (\d+) tokens"
-)
-RELEASE = re.compile(r"I slot release: .*n_tokens = (\d+)")
+PAUSE_S = 1.0  # shown between two pi processes
+READ_LINES = 8  # lines of a tool result kept, as in pi's folded view
+BASH_LINES = 12
+COMMAND_LINES = 12  # lines of a multi-line shell command kept
 
 
-def server_runs() -> list[list[dict]]:
-    """One list of requests per llama-server start, times relative to that start."""
-    runs: list[list[dict]] = []
-    cur: dict = {}
-    for line in (RAW / "llama-server-timing.txt").read_text().splitlines():
-        if "llama_server: initializing" in line:
-            runs.append([])
-            continue
-        m = TIMING.match(line)
-        if m:
-            end = int(m[1]) * 60 + int(m[2]) + int(m[3]) / 1000
-            kind, ms, tok = m[4], float(m[5]) / 1000, int(m[6])
-            if kind == "prompt eval":
-                cur = {"pin": tok, "ps": ms}
-            elif kind == "eval":
-                cur.update(out=tok, gs=ms)
-            else:
-                cur.update(end=end, start=end - ms)
-            continue
-        m = RELEASE.search(line)
-        if m and "end" in cur:
-            cur["ctx"] = int(m[1])
-            runs[-1].append(cur)
-            cur = {}
-    return runs
+def records(n: int):
+    with gzip.open(RAW / f"events-{n}.jsonl.gz", "rt", encoding="utf-8") as f:
+        for line in f:
+            stamp, _, body = line.partition("\t")
+            yield float(stamp), json.loads(body)
 
 
-def diff_hunks(before: list[str], after: list[str]) -> list[list[list[str]]]:
-    """Unified-diff hunks as display lines [class, text], numbered like pi's edit view."""
-    width = len(str(max(len(before), len(after))))
-    hunks = []
-    for group in difflib.SequenceMatcher(None, before, after, autojunk=False).get_grouped_opcodes(2):
-        lines: list[list[str]] = []
-        for tag, i1, i2, j1, j2 in group:
-            if tag == "equal":
-                lines += [["ctx", f" {j1 + k + 1:>{width}} {after[j1 + k]}"] for k in range(j2 - j1)]
-                continue
-            if tag in ("replace", "delete"):
-                lines += [["del", f"-{i1 + k + 1:>{width}} {before[i1 + k]}"] for k in range(i2 - i1)]
-            if tag in ("replace", "insert"):
-                lines += [["add", f"+{j1 + k + 1:>{width}} {after[j1 + k]}"] for k in range(j2 - j1)]
-        hunks.append(lines)
-    return hunks
+def text_of(content) -> str:
+    if isinstance(content, str):
+        return content
+    return "".join(c.get("text", "") for c in content if c.get("type") == "text")
 
 
-def weight(hunk: list[list[str]]) -> int:
-    return sum(len(text) for cls, text in hunk if cls != "ctx") or 1
+def folded(text: str, keep: int, cls: str = "out") -> list[list[str]]:
+    lines = text.rstrip("\n").split("\n") if text.strip() else []
+    out = [[cls, line] for line in lines[:keep]]
+    if len(lines) > keep:
+        out.append(["dim", f"... ({len(lines) - keep} more lines)"])
+    return out
 
 
-def classify(step: int, reqs: list[dict], before: list[str], after: list[str]) -> None:
-    last = len(reqs) - 1
-    for i, r in enumerate(reqs):
-        nxt = reqs[i + 1] if i < last else None
-        if i == last:
-            r["kind"] = "text"
-            r["body"] = [["md", line] for line in (RAW / f"reply-{step}.txt").read_text().strip().splitlines()]
-        elif step == 0 and i == 0:
-            r["kind"], r["title"] = "write", "index.html"
-            r["body"] = [["code", line] for line in after]
-        elif step > 0 and r["out"] <= 64 and nxt and nxt["pin"] >= 3000:
-            r["kind"], r["title"] = "read", "index.html"
-            r["tail"] = [["out", line] for line in before[:6]] + [["dim", f"... ({len(before) - 6} more lines)"]]
-        elif step > 0 and nxt and nxt["pin"] == 11:
-            # Whatever the request's own length (it may think first), an 11-token result is the
-            # syntax check coming back clean.
-            r["kind"], r["title"] = "bash", CHECK_CMD
-        elif step > 0 and r["out"] >= 150:
-            r["kind"], r["title"], r["body"] = "edit", "index.html", []
-        else:
-            r["kind"] = "unknown"
-
-    edits = [r for r in reqs if r["kind"] == "edit"]
-    if step > 0 and not edits and before != after:
-        # A run whose only change was too small for a long request (run 6, a one-line fix): the
-        # edit has to precede the syntax check, so it is the request just before it.
-        checks = [i for i, r in enumerate(reqs) if r["kind"] == "bash"]
-        if checks and checks[0] > 0 and reqs[checks[0] - 1]["kind"] == "unknown":
-            r = reqs[checks[0] - 1]
-            r["kind"], r["title"], r["body"] = "edit", "index.html", []
-            edits = [r]
-    hunks = diff_hunks(before, after) if edits else []
-    total_tok = sum(r["out"] for r in edits)
-    total_w = sum(weight(h) for h in hunks)
-    done_tok, done_w, idx = 0, 0, 0
-    for n, r in enumerate(edits):
-        done_tok += r["out"]
-        final = n == len(edits) - 1
-        while idx < len(hunks) and (final or (done_w + weight(hunks[idx]) / 2) / total_w <= done_tok / total_tok):
-            if r["body"]:
-                r["body"].append(["dim", "     ..."])
-            r["body"] += hunks[idx]
-            done_w += weight(hunks[idx])
-            idx += 1
-        if not r["body"]:
-            r["kind"] = "unknown"
-            del r["body"], r["title"]
+def tool_view(name: str, args: dict) -> tuple[str, list[list[str]]]:
+    """Title and streamed body of a tool call, from its arguments."""
+    if name == "bash":
+        command = str(args.get("command", "")).rstrip("\n").split("\n")
+        if len(command) > COMMAND_LINES:
+            command = command[:COMMAND_LINES] + [f"... ({len(command) - COMMAND_LINES} more lines)"]
+        return "\n".join(command), []
+    path = str(args.get("path", ""))
+    if name == "write":
+        return path, [["code", line] for line in str(args.get("content", "")).split("\n")]
+    if name == "edit":
+        body: list[list[str]] = []
+        edits = args.get("edits")
+        if not isinstance(edits, list):
+            edits = [args]
+        for i, edit in enumerate(edits):
+            if i:
+                body.append(["dim", "..."])
+            body += [["del", f"- {line}"] for line in str(edit.get("oldText", "")).split("\n")]
+            body += [["add", f"+ {line}"] for line in str(edit.get("newText", "")).split("\n")]
+        return path, body
+    if name == "read":
+        extra = [f"{k}={args[k]}" for k in ("offset", "limit") if k in args]
+        return path + (f" ({', '.join(extra)})" if extra else ""), []
+    return json.dumps(args, ensure_ascii=False)[:200], []
 
 
 def main() -> None:
-    meta = json.loads((RAW / "runs.json").read_text())
-    runs = server_runs()
-    files = [(RAW / f"after-{n}.html").read_text().splitlines() for n in range(7)]
+    meta = json.loads((RAW / "meta.json").read_text())
+    items: list[dict] = []
+    msgs: list[dict] = []
+    prompts: list[float] = []
+    t = 0.0
+    cwd = ""
 
-    # Where each pi run starts on its llama-server's clock: the first request of the first run on
-    # that server fixes the offset, the recorded wall-clock starts place the others.
-    anchors: dict[int, float] = {}
-    steps, reqs_out, t = [], [], 0.0
-    for n, run in enumerate(meta["steps"]):
-        server = runs[run["serverRun"]]
-        if run["serverRun"] not in anchors:
-            anchors[run["serverRun"]] = server[0]["start"] - PI_STARTUP_S - run["start"]
-        begin = run["start"] + anchors[run["serverRun"]]
-        mine = [dict(r) for r in server if begin - 1 <= r["start"] < begin + run["secs"]]
-        # The recorded lengths are whole seconds, so the last request may end a moment "after" one.
-        assert mine and mine[-1]["end"] <= begin + run["secs"] + 3, (n, begin, mine[-1])
-        # ...and every run keeps its finished reply on screen for at least a second.
-        dur = max(run["secs"], math.ceil(mine[-1]["end"] - begin + 1))
-        classify(n, mine, files[n - 1] if n else [], files[n])
-        steps.append(
-            {"t": round(t, 2), "dur": dur, "cwd": run["cwd"], "prompt": (RAW / f"prompt-{n}.txt").read_text().strip()}
-        )
-        for r in mine:
-            item = {
-                "step": n,
-                "t0": round(t + r["start"] - begin, 2),
-                "tg": round(t + r["start"] - begin + r["ps"], 2),
-                "t1": round(t + r["end"] - begin, 2),
-                "pin": r["pin"],
-                "out": r["out"],
-                "ctx": r["ctx"],
-                "kind": r["kind"],
-            }
-            for key in ("title", "body", "tail"):
-                if key in r:
-                    item[key] = r[key]
-            reqs_out.append(item)
-        t += dur
+    for n in range(meta["prompts"]):
+        first = None
+        last = 0.0
+        blocks: dict[int, dict] = {}
+        msg: dict | None = None
+        tools: dict[str, dict] = {}
+        for stamp, e in records(n):
+            if first is None:
+                first = stamp
+            now = round(t + stamp - first, 2)
+            last = now
+            kind = e["type"]
+            if kind == "session":
+                cwd = e["cwd"]
+            elif kind == "message_start" and e["message"]["role"] == "assistant":
+                msg = {"t0": now, "tg": None, "t1": now}
+                blocks = {}
+            elif kind == "message_update" and msg is not None:
+                ev = e["assistantMessageEvent"]
+                if msg["tg"] is None:
+                    msg["tg"] = now
+                idx = ev.get("contentIndex")
+                what = ev["type"]
+                if what in ("thinking_start", "text_start"):
+                    blocks[idx] = {"k": "think" if what == "thinking_start" else "text", "t0": now, "t1": now, "text": ""}
+                    items.append(blocks[idx])
+                elif what in ("thinking_delta", "text_delta", "toolcall_delta"):
+                    # A block is over at its last token: pi sends the *_end records only when
+                    # the whole message is final, which can be minutes later.
+                    blocks[idx]["t1"] = now
+                elif what in ("thinking_end", "text_end"):
+                    blocks[idx]["text"] = ev["content"].strip("\n")
+                elif what == "toolcall_start":
+                    blocks[idx] = {"k": "tool", "name": ev["toolName"], "t0": now, "t1": now, "x1": now, "title": "", "body": []}
+                    items.append(blocks[idx])
+                elif what == "toolcall_end":
+                    call = ev["toolCall"]
+                    title, body = tool_view(call["name"], call.get("arguments") or {})
+                    blocks[idx].update(x1=now, title=title, body=body)
+                    if call["name"] == "bash":
+                        # The length of the whole command: the folded one is typed at that pace.
+                        blocks[idx]["len"] = len(str((call.get("arguments") or {}).get("command", "")))
+                    tools[call["id"]] = blocks[idx]
+            elif kind == "message_end":
+                m = e["message"]
+                if m["role"] == "user":
+                    prompts.append(now)
+                    items.append({"k": "user", "t0": now, "t1": now, "text": text_of(m["content"]).strip()})
+                elif m["role"] == "assistant" and msg is not None:
+                    u = m["usage"]
+                    msg.update(t1=now, inp=u["input"], cache=u["cacheRead"], out=u["output"], ctx=u["totalTokens"])
+                    if msg["tg"] is None:
+                        msg["tg"] = now
+                    if m.get("stopReason") == "error":
+                        items.append({"k": "error", "t0": now, "t1": now, "text": str(m.get("errorMessage", "error"))})
+                    msgs.append(msg)
+                    msg = None
+            elif kind == "tool_execution_end":
+                item = tools.get(e["toolCallId"])
+                if item is not None:
+                    result = text_of(e["result"].get("content", []))
+                    item["x1"] = now
+                    if e.get("isError"):
+                        item["err"] = True
+                        item["tail"] = folded(result, BASH_LINES)
+                    elif item["name"] == "read":
+                        item["tail"] = folded(result, READ_LINES)
+                    elif item["name"] == "bash":
+                        item["tail"] = folded(result, BASH_LINES) or [["dim", "(no output)"]]
+                    elif item["name"] == "edit":
+                        diff = (e["result"].get("details") or {}).get("diff")
+                        if isinstance(diff, str) and diff.strip():
+                            item["done"] = [
+                                [{"+": "add", "-": "del"}.get(line[:1], "ctx"), line] for line in diff.rstrip("\n").split("\n")
+                            ]
+            elif kind == "compaction_start":
+                items.append({"k": "compact", "t0": now, "t1": now, "reason": e.get("reason", "")})
+            elif kind == "compaction_end":
+                item = next(i for i in reversed(items) if i["k"] == "compact")
+                result = e.get("result") or {}
+                item.update(
+                    t1=now,
+                    before=result.get("tokensBefore", 0),
+                    after=result.get("estimatedTokensAfter", 0),
+                    text=str(result.get("summary", e.get("errorMessage", ""))).strip(),
+                )
+        assert first is not None, n
+        if msg is not None:
+            # The stream stops inside a request: its half-made blocks are not shown.
+            unfinished = {id(b) for b in blocks.values()}
+            items[:] = [i for i in items if id(i) not in unfinished]
+        t = round(last + PAUSE_S, 2)
 
-    session = {"pi": meta["pi"], "model": meta["model"], "ctxWindow": meta["ctxWindow"], "total": t, "steps": steps, "reqs": reqs_out}
+    items.sort(key=lambda i: i["t0"])
+    session = {
+        "pi": meta["pi"],
+        "model": meta["model"],
+        "ctxWindow": meta["ctxWindow"],
+        "cwd": cwd,
+        "total": t,
+        "pause": PAUSE_S,
+        "totalOut": sum(m["out"] for m in msgs),
+        "prompts": prompts,
+        "items": items,
+        "msgs": msgs,
+    }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(session, ensure_ascii=False, separators=(",", ":")) + "\n")
 
-    print(f"{OUT.relative_to(HERE.parents[2])}: {OUT.stat().st_size} bytes, {t:.0f} s, {len(reqs_out)} requests")
-    for n in range(len(steps)):
-        mine = [r for r in reqs_out if r["step"] == n]
-        print(f"  run {n}: " + " ".join(f"{r['kind']}({r['out']})" for r in mine))
+    print(f"{OUT.relative_to(HERE.parents[2])}: {OUT.stat().st_size} bytes, {t:.0f} s, {len(msgs)} requests, {session['totalOut']} tokens out")
+    for n, start in enumerate(prompts):
+        end = prompts[n + 1] if n + 1 < len(prompts) else t
+        mine = [i for i in items if start <= i["t0"] < end and i["k"] != "user"]
+        print(f"  prompt {n} ({end - start:.0f} s): " + " ".join(i.get("name", i["k"]) for i in mine))
 
 
 if __name__ == "__main__":

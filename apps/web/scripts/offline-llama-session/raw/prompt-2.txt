@@ -1,22 +1,12 @@
-You are editing index.html in the current directory: a working single-file endless-runner game "Offline Llama" (plain JavaScript + <canvas>, no libraries). Read the file first. Make the changes below with small targeted edits; do not rewrite the whole file and do not change anything else.
+Next change to index.html. Make ONE change and keep everything else working: add three AIR obstacle types. The llama must NOT jump into them: it stays on the ground and runs under them. Use small targeted edits; do not rewrite the whole file.
 
-A. A flying obstacle that you must NOT jump into.
-   - New obstacle type "cloud": a grey storm cloud carrying the HTTP error "429". w 46, h 22. It does NOT stand on the ground: give every obstacle object a new field y (the top edge). For the three ground types y = GROUND_Y - h. For "cloud" y = GROUND_Y - 100, so a llama that stays on the ground passes safely under it and a llama that jumps hits it.
-   - Draw the cloud with ctx.fillRect only (a few overlapping grey rectangles, darker underside) and the text "429" in white, bold 11px monospace, centered on it.
-   - Change collides(o) and all drawing code to use o.y as the top edge instead of GROUND_Y - o.h.
-   - spawnObstacle(): 25% chance of "cloud", otherwise one of the three ground types. Never spawn a cloud as the very first obstacle of a run.
+1. Air obstacles use the same object shape { type, x, y, w, h } and hang in the air with y = GROUND_Y - 100, so their bottom edge is well above the standing llama and a jumping llama hits them. They are drawn only with ctx.fillRect and ctx.fillText inside drawObstacle(o):
+   - 'cloud': a storm cloud, the HTTP 429 error. w 46, h 22. Grey puffs made of overlapping rectangles, a darker flat base, the white text "429" in a bold 11px monospace font, centered, and a small yellow lightning bolt under the base (it may stick out below the 22 px).
+   - 'switch': a remote kill switch, the boss of the model vendor can turn your model off at any time. w 44, h 26. A grey remote-control box with a thin antenna on top and a big red button on its left side; on the right side the owner's name in a white bold 8px monospace font. Each 'switch' obstacle gets a property label, chosen at random when it is spawned: 'SAM' or 'DARIO'.
+   - 'cam': a surveillance camera, your prompts are logged. w 40, h 22. A dark grey camera body hanging from a short bracket above it, a lens on its left end (a lighter square with a dark centre), a small red dot that blinks about twice a second, and the white text "LOGS" in a bold 8px monospace font on the body.
+2. Put their sizes in a table var AIR_TYPES = [...]. In spawnObstacle(): with probability 0.3 spawn a random air obstacle, otherwise a random ground obstacle as now. The very first obstacle of every run is always a ground one (count the obstacles spawned in the current run in a variable reset in startRun()).
+3. collides(o) must keep working for both kinds without changes.
+4. Change the hint text under the canvas to: "SPACE / ↑ / tap: jump. Run under what hangs in the air."
 
-B. A bonus to collect: the letter pi.
-   - New array bonuses (module-level `var bonuses = [];`, reset in startGame). A bonus is { x, y, w: 16, h: 16 }. It moves left with the same speed as obstacles and is removed when off-screen.
-   - Every time an obstacle is spawned there is a 20% chance to also spawn one bonus at x = W + 20 + 150, y = GROUND_Y - 78 (reachable only by jumping). Do not spawn a bonus together with a "cloud".
-   - Draw it as the character "π" in bold 18px serif, color #7b3fe4, with textBaseline "top".
-   - When the player's rectangle overlaps a bonus: remove it and add 314 to a new module-level variable bonusScore (reset in startGame). getScore() must return Math.floor(distance / 10) + bonusScore.
-   - For 0.8 seconds after collecting, draw the text "+314" near the llama's head in bold 12px monospace, color #7b3fe4.
-
-C. Fair difficulty. Right now at top speed two obstacles can be too close to jump one after another.
-   - Change MAX_SPEED to 520.
-   - The horizontal gap between two consecutive obstacles must never be smaller than speed * 0.95 pixels (that is the distance the llama travels during one jump plus a reaction margin). Apply this where the next spawn time is computed.
-
-When you are done, check the script for syntax errors with node:
+After the edits, check the file for syntax errors with this command and fix anything it reports:
 node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
-and fix anything you find. Then reply with a three-line summary.

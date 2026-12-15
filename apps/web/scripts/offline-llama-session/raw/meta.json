@@ -1,0 +1,6 @@
+{
+  "pi": "1.7.0",
+  "model": "inkling-pi",
+  "ctxWindow": 65536,
+  "prompts": 9
+}

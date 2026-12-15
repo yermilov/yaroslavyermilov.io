@@ -1,12 +1,15 @@
-Create a file index.html in the current directory: a complete, self-contained endless-runner game (like the Chrome offline dinosaur) in ONE file, plain JavaScript and a <canvas>, no libraries, no external assets, no network requests.
+Create a file index.html in the current directory: a complete, self-contained endless-runner game (like the Chrome offline dinosaur) in ONE file, plain JavaScript and a <canvas>, no libraries, no external assets, no network requests. Wrap all JavaScript in one IIFE with 'use strict'.
 
 Requirements:
-- Canvas 800x250 logical size, scaled with CSS to fit the window width, crisp pixel-art look (imageSmoothingEnabled = false).
-- The player is a small pixel-art llama drawn with fillRect calls (no images). It runs on a ground line and has a 2-frame leg animation.
-- Space, ArrowUp, mouse click or touch = jump. Gravity-based jump; holding is not needed.
-- Obstacles (cacti drawn with fillRect, 3 different sizes) spawn at random intervals from the right and move left. Speed increases slowly over time.
-- Axis-aligned rectangle collision. On collision: game over screen with the text "GAME OVER" and "press space to restart"; the same inputs restart.
-- Score = distance, shown top right, padded to 5 digits. High score kept in localStorage, wrapped in try/catch.
-- Use requestAnimationFrame with a delta-time capped at 50 ms so the speed does not depend on the refresh rate.
-- Before the first input show a "press space to start" title screen.
-After writing the file, run `node --check` on the extracted script or otherwise verify there is no syntax error, and fix anything you find.
+- Canvas 640x480 logical size (W = 640, H = 480). The page background is #24232b; html and body have no margin and overflow: hidden. The canvas is centered and scaled with CSS so that it always fits BOTH the window width and the window height while keeping its 4:3 aspect ratio: width: min(calc(100vw - 16px), calc((100vh - 52px) * 4 / 3)); height: auto. Crisp pixel-art look (image-rendering: pixelated; ctx.imageSmoothingEnabled = false). Under the canvas one line of hint text (<p class="hint">, 12px monospace, color #8f8a7a): "SPACE / ↑ / tap: jump".
+- The ground line is at GROUND_Y = 400. Sky above it (#fbf3dd), a ground strip below it (#efe3c2), a 2px ground line (#8a7a5f), small ground marks that scroll with the distance, and a square pixel sun at the top left.
+- The player is a small pixel-art llama (about 38x36 px) drawn only with ctx.fillRect, in a function drawLlama(x, y, frame, airborne). It stands at PLAYER_X = 80 on the ground line, has a 2-frame leg animation and tucks its legs when airborne.
+- Space, ArrowUp, mouse click or touch all call one function press(). Gravity-based jump (GRAVITY = 2400 px/s^2, JUMP_V = -820 px/s); holding is not needed. Call e.preventDefault() for Space and ArrowUp.
+- Obstacles: for now ONE type, { type: 'key', x, y, w: 20, h: 30 }, a dark post standing on the ground line, drawn in a function drawObstacle(o). A function spawnObstacle() pushes one at x = W + 20. Obstacles move left with the world speed. The speed starts at BASE_SPEED = 260 px/s and grows slowly to MAX_SPEED = 520 px/s. The horizontal gap between two obstacles is random between 260 and 620 px, but never less than speed * 0.95 px.
+- Axis-aligned rectangle collision in a function collides(o), with the llama's box shrunk by a few pixels. On collision the state becomes 'gameover'.
+- Three states in a variable named state: 'title' | 'playing' | 'gameover'. Title screen: big text "OFFLINE LLAMA" and a blinking "PRESS SPACE OR TAP TO START". Game over screen: "CONNECTION RESTORED" and "press space or tap to restart". press() starts, jumps or restarts depending on the state.
+- A variable runT counts the seconds of the current run: reset to 0 when a run starts, grows only while the state is 'playing'. Show it at the top right as m:ss.
+- A requestAnimationFrame loop with the delta time capped at 50 ms, so the speed does not depend on the refresh rate. One function update(dt) and one function render(ts).
+
+After writing the file, check it for syntax errors with this command and fix anything it reports:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"

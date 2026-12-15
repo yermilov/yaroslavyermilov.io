@@ -1,14 +1,16 @@
-You are editing index.html in the current directory: a working single-file endless-runner game (plain JavaScript + <canvas>, no libraries). Read the file first. Make ONE change and keep everything else working: replace the cactus obstacles with three "cloud-world" obstacles. Use small targeted edits; do not rewrite the whole file.
+Next change to index.html. Make ONE change and keep everything else working: replace the single 'key' obstacle with six ground obstacle types. Use small targeted edits; do not rewrite the whole file.
 
-The theme of the game is "Offline Llama": a llama that runs locally and escapes from the cloud. The obstacles are things from cloud APIs.
+The theme of the game is "Offline Llama": a llama that runs locally and escapes from cloud AI. The obstacles are what cloud AI costs you: money, limits, and control by vendors and governments.
 
-1. Remove SIZES, spawnCactus and drawCactus. Add an obstacle TYPE to each obstacle object: { type, x, w, h }. All three types stand on the ground line (GROUND_Y) and are drawn only with ctx.fillRect and ctx.fillText:
-   - type "key": an "API KEY" boom gate. w 20, h 30. A dark post with a red-and-white striped bar on top and a tiny yellow key shape on the post.
-   - type "limit": a "RATE LIMIT" road sign. w 26, h 42. A grey pole with an orange rectangular plate at the top; the plate shows the text "LIMIT" in a bold 8px monospace font, centered.
-   - type "bill": a stack of invoices. w 34, h 22. Three overlapping white paper sheets with grey text lines and a red "$" drawn in a bold 10px monospace font.
-2. A function spawnObstacle() picks one of the three types at random and pushes it at x = W + 20. Call it where spawnCactus was called.
-3. A function drawObstacle(o) switches on o.type. Call it where drawCactus was called.
-4. collides(o) must keep working for all three types using o.w and o.h (it already uses them).
-5. Change the title text "LLAMA RUNNER" to "OFFLINE LLAMA" and the <title> tag to "Offline Llama".
+1. Each obstacle object keeps the shape { type, x, y, w, h }. All six types stand on the ground line (y = GROUND_Y - h) and are drawn only with ctx.fillRect and ctx.fillText, inside drawObstacle(o), which switches on o.type:
+   - 'key': an "API KEY" boom gate. w 20, h 30. A dark post with a red-and-white striped bar on top and a tiny yellow key shape on the post.
+   - 'limit': a "RATE LIMIT" road sign. w 26, h 42. A grey pole with an orange rectangular plate at the top; the plate shows the text "LIMIT" in a bold 8px monospace font, centered.
+   - 'bill': a stack of invoices from the model vendor. w 34, h 22. Three overlapping white paper sheets with grey text lines; the top sheet shows a red "$200" in a bold 9px monospace font.
+   - 'tos': a "terms of service" scroll, the vendor deciding what you may ask. w 28, h 38. A cream paper scroll with rolled dark-cream ends at the top and bottom, grey text lines, and the text "ToS" in a bold 9px monospace font near the top.
+   - 'wall': the Great Firewall. w 24, h 44. A wall of dark red bricks (#9b3b2e) with lighter mortar lines (#c9806f) in a brick pattern, and a small red flag (#de2910) with a tiny yellow square on a thin pole on top of it. The flag may stick out above the 44 px; the collision box stays 24x44.
+   - 'export': an export-control barrier. w 30, h 34. Two short grey posts carrying a board with red and white horizontal stripes and a small dark blue square (#3c3b6e) in its top-left corner.
+2. Put the sizes in one table, e.g. var GROUND_TYPES = [{ type: 'key', w: 20, h: 30 }, ...], and let spawnObstacle() pick one of the six at random and push it at x = W + 20.
+3. Do not change the collision function, the speed, the gaps or anything else.
 
-When you are done, extract the script and check it for syntax errors with node (for example: node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"), and fix anything you find. Then reply with a two-line summary.
+After the edits, check the file for syntax errors with this command and fix anything it reports:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"

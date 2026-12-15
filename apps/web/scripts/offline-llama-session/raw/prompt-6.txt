@@ -1,8 +1,27 @@
-You are editing index.html in the current directory: a working single-file game. Make ONE small fix with a targeted edit and change nothing else.
+Next change to index.html. Make ONE change and keep everything else working: two languages, a pause, and fuller title and game over screens. Use small targeted edits; do not rewrite the whole file.
 
-Bug: when ctxUsed reaches CONTEXT the code sets ctxUsed to 0, so the tokens above the limit are lost (for example going from 65530 to 65844 should leave 308 in the new context window, but it shows 0).
-Fix: at that place subtract CONTEXT from ctxUsed instead of setting it to 0 (ctxUsed -= CONTEXT). The resets to 0 in startGame stay as they are.
+1. Language: var LANG = (new URLSearchParams(location.search).get('lang') === 'ua') ? 'ua' : 'en'. A table STR with all visible strings and a function t(key) returning STR[LANG][key]. Set document.documentElement.lang to 'uk' for 'ua' and 'en' otherwise, and set the hint paragraph's text from t('hint'). The labels on the obstacles (LIMIT, $200, ToS, 429, SAM, DARIO, LOGS) are not translated. Strings:
+   - title: 'OFFLINE LLAMA' / 'ОФЛАЙН-ЛАМА'
+   - tagline: 'runs locally. escapes the cloud.' / 'працює локально. тікає від хмари.'
+   - credit: 'every line written by a local model' / 'кожен рядок написала локальна модель'
+   - start: 'PRESS SPACE OR TAP TO START' / 'ПРОБІЛ АБО ТАП — СТАРТ'
+   - over: 'CONNECTION RESTORED' / "ЗВ'ЯЗОК ВІДНОВЛЕНО"
+   - overSub: 'the cloud caught you' / 'хмара тебе наздогнала'
+   - offline: 'offline for' / 'офлайн'
+   - session: 'session read' / 'сесію прочитано на'
+   - restart: 'press space or tap to restart' / 'пробіл або тап — ще раз'
+   - tok: 'tok' / 'ток'
+   - tokps: 'tok/s' / 'ток/с'
+   - context: 'context' / 'контекст'
+   - compacting: 'COMPACTING CONTEXT...' / 'КОМПАКЦІЯ КОНТЕКСТУ...'
+   - newPrompt: 'NEW PROMPT' / 'НОВИЙ ПРОМПТ'
+   - hint: 'SPACE / ↑ / tap: jump. Run under what hangs in the air. π is a shield.' / 'ПРОБІЛ / ↑ / тап: стрибок. Під тим, що висить у повітрі, біжи. π — це щит.'
+   Use t() everywhere these texts are drawn, including the HUD ('tok', 'tok/s', 'context').
+2. Title screen, all centered, colour pal.text: the title in bold 52px at y = 150 (use bold 44px when LANG is 'ua'), the tagline in 16px at y = 196, the credit in 12px at y = 220, and the blinking start text in bold 18px at y = 262.
+3. Game over screen, all centered: the over text in bold 34px at y = 170; overSub in 14px at y = 204; in bold 16px at y = 236 the line t('offline') + ' ' + the run time m:ss, and, only when host is not null, appended to the same line: ' · ' + t('session') + ' ' + Math.floor(host.progress * 100) + '%'; the blinking restart text in bold 15px at y = 272.
+4. Pause: when document.hidden is true the game does not update (no physics, no timers, runT does not grow), and when the page becomes visible again the first frame uses a delta time of 0. Use the visibilitychange event.
 
-Then check the script for syntax errors with node:
+Your context window is small, so work economically: do not print the whole file to the terminal, read only the parts you need (grep -n, or read with offset and limit), and keep your own verification short: the syntax check below and at most two small test scripts.
+
+After the edits, check the file for syntax errors with this command and fix anything it reports:
 node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
-Reply with a one-line summary.

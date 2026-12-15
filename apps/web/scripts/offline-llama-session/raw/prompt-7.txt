@@ -1,0 +1,13 @@
+Next change to index.html. Make ONE change and keep everything else working: scenery. The canvas is tall and the sky is empty. Fill it with the cloud the llama is running away from, drawn only with ctx.fillRect and ctx.fillText. Use small targeted edits; do not rewrite the whole file.
+
+1. A function drawScenery(pal, ts) called in render() right after the sky and the sun are drawn and before the ground, the obstacles and the llama.
+2. Far layer, a skyline of datacenters on the horizon: a row of flat rectangular buildings of different widths (40 to 90 px) and heights (40 to 130 px) standing on the ground line, in a colour only slightly darker than the sky (add a field far to each of the four palettes: '#efe4c6', '#ecc9ba', '#1f2745', '#c6e6d2'). Each building has a grid of tiny 2x2 px "server lights" in a field farLight of each palette ('#e0d2aa', '#dbb09c', '#3a4a80', '#a5d4b6'); a few of the lights blink slowly using ts. The skyline scrolls left at 0.15 of the distance and repeats seamlessly (generate the buildings once, with a fixed pattern, not with Math.random on every frame).
+3. Middle layer, three or four big soft clouds high in the sky (y between 70 and 200), built from overlapping rectangles in a field cloud of each palette ('#f3e8cb', '#f1d0c2', '#232c4f', '#cdeadb'), drifting left at 0.3 of the distance and wrapping around. They are scenery, not obstacles, and must look clearly paler than the obstacle storm cloud.
+4. On top of the tallest datacenter a small antenna with a red light that blinks once a second.
+5. The HUD text at the top left is now drawn over the sun. Move the sun so that nothing overlaps it: its top-left corner goes to x = 520, y = 84 (keep its size and its four small rays).
+6. The scenery never touches the collision logic, and the HUD stays readable on top of it.
+
+Your context window is small, so work economically: do not print the whole file to the terminal, read only the parts you need (grep -n, or read with offset and limit), and keep your own verification short: the syntax check below and at most two small test scripts.
+
+After the edits, check the file for syntax errors with this command and fix anything it reports:
+node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0])"
