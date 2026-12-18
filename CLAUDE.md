@@ -329,8 +329,14 @@ Plausible site settings — the `pa-<id>.js` URL bundles that config server-side
   to `/en/`. Never link to a path without a locale prefix.
 - **Trailing slashes**: enforced via `trailingSlash: 'always'` in
   `astro.config.ts`. Pagefind and the SSR 404 handler depend on this.
-- **Drafts**: `draft: true` posts are rendered in dev but skipped in prod.
-  Don't rely on this for sensitive material.
+- **Draft posts**: in prod, `draft: true` on a post drops it from everything
+  built through `isPublished` (`@lib/content`): the listings, RSS, `llms.txt`
+  and its generated OG card. But the page itself is still built and reachable by
+  URL, stays in the sitemap (its filter reads only `src/content/labs`), and is in
+  Pagefind search. It is not an embargo: keep anything unapproved out of the
+  repo. The listings fall back across locales, so clearing `draft` on one
+  translation lists the post everywhere; clear it on each translation you want
+  shown in its own language.
 - **Unlisted labs**: `draft: true` on a lab means unlisted, not unpublished — the
   detail page is still built and anyone with the link can read it; only the index
   card (prod), the sitemap, Pagefind and search-engine indexing drop away. Mark
