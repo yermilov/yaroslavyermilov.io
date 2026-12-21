@@ -100,7 +100,7 @@ const labs = defineCollection({
   // labSlug(entry) (the trailing segment) and `canonicalSlug` joins translations.
   schema: z.object({
     title: z.string(),
-    /** joins the EN + UA versions of one lab; also the URL slug segment. */
+    /** joins the EN + UA versions of one lab (the URL slug is the file name, labSlug). */
     canonicalSlug: z.string(),
     publishedAt: z.coerce.date(),
     language: localeEnum,

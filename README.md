@@ -22,11 +22,12 @@ apps/web/          Astro site (SSR, Node adapter) + presentation-redirect middle
 apps/api/          Hono on Bun API skeleton (pino, /api/healthz, Drizzle/Postgres)
 packages/shared-*/ design tokens, eslint/tsconfig/prettier base
 packages/db-schema, packages/api-types   shared backend schema + contracts
-scripts/           repo-level utility scripts
+retro/             Turbo Pascal games toolchain (see retro/README.md)
+docs/              agent and contributor docs (content recipes)
 ```
 
-See `CLAUDE.md` for the full developer guide, the 3-tier interactivity rule, and
-the repo-split / SSR-redirect architecture.
+See `AGENTS.md` for the agent and developer guide (commands, the 3-tier interactivity
+rule, the SSR redirects) and `docs/content.md` for adding content.
 
 ## Deploy
 

@@ -105,7 +105,7 @@ export async function getAnnouncements(now = new Date()): Promise<AnnouncementEn
  * `getAnnouncements()` above hides an announcement the day after it ends — right for
  * the home page, fatal for a detail route: building paths from it would delete
  * /announcements/wawtech-2026/ on 28 November and 404 every link that ever pointed at
- * it. Slugs are forever (see CLAUDE.md), so the page has to outlive the event.
+ * it. Slugs are forever (see AGENTS.md), so the page has to outlive the event.
  */
 export async function getAllAnnouncements(): Promise<AnnouncementEntry[]> {
   const all = await getCollection('announcements');
