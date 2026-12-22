@@ -4,6 +4,8 @@ A long-lived personal site (5+ year horizon) for Yaroslav Yermilov. Hosts
 blog posts in EN + UA, embedded interactive demos, and a list of conference
 talks. Co-developed with Claude Code, so the
 architecture intentionally favors the lowest-magic path.
+It is not a CMS or a multi-author publication, and not a web product: the API
+stays a skeleton until a feature needs it, and talk decks live in their own repos.
 
 Stack and layout: `README.md`. Visual system: `DESIGN.md`; audience and voice: `PRODUCT.md`.
 
@@ -72,8 +74,8 @@ multi-line comment it lands on the wrong line and silently does nothing):
 - **URLs are `/{locale}/{section}/{stable-slug}/`, and a published slug never changes** — because
   old links, the redirects in `astro.config.ts` and search all depend on it. Never derive a slug
   from a title or a date. Locales are `en` (default) and `ua`, not ISO `uk` ("UK" reads as the
-  United Kingdom to Ukrainian readers); the `uk-UA` tag lives behind `bcp47Locale()` in
-  `apps/web/src/lib/i18n.ts` for `lang`, hreflang and Intl.
+  United Kingdom to Ukrainian readers); `apps/web/src/lib/i18n.ts` maps them to tags:
+  `htmlLang()` (`uk`) for `lang` and hreflang, `bcp47Locale()` (`uk-UA`) for Intl.
 - **Link with the locale prefix and a trailing slash** — because `prefixDefaultLocale: true` and
   `trailingSlash: 'always'` (`astro.config.ts`) make a bare or slashless path a redirect or a 404,
   and Pagefind and the SSR 404 handler depend on the slash.
@@ -82,6 +84,7 @@ multi-line comment it lands on the wrong line and silently does nothing):
 - **Style with Tailwind v4 tokens in CSS (`apps/web/src/styles/tokens.css`), never a
   `tailwind.config.ts`** — because v4 reads its configuration from CSS, and a JS config would be a
   second, ignored source of truth.
+
 ## Boundaries
 
 - Always: run the before-commit checks above; check a content change on the built page
@@ -95,7 +98,4 @@ multi-line comment it lands on the wrong line and silently does nothing):
 ## More
 
 - Adding a post, lab, announcement or talk page; books; drafts; OG cards → `docs/content.md`.
-- Analytics: Plausible, cookieless; the snippet in `apps/web/src/layouts/BaseLayout.astro` renders
-  only in production, so `window.plausible` does not exist in `pnpm dev`. Nothing sends a custom
-  event yet; the first one needs a `plausible?` declaration on `Window` (`src/env.d.ts` has none,
-  so typecheck fails) and an optional call, `window.plausible?.('EventName')`.
+- Sending an analytics (Plausible) event → `docs/content.md` § Analytics.

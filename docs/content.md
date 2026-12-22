@@ -1,8 +1,7 @@
 # Adding and editing content
 
-Recipes for the content collections in `apps/web/src/content/` (schemas: `content/config.ts`,
-which is the authority when this file and it disagree). Moved here from the agent guide so that it
-is read when a content task comes up, not on every task.
+Recipes for the content collections in `apps/web/src/content/` (schemas: `apps/web/src/content/config.ts`,
+which is the authority when this file and it disagree).
 
 ## Translations, slugs and missing locales
 
@@ -155,3 +154,10 @@ Labs and `externalUrl` talks get no card of their own, and the post card id carr
 an EN and a UA post with the same file name share one card. Satori constraints:
 Newsreader has no Cyrillic (UA titles use PT Serif), only static `.woff` fonts work (no woff2 or
 variable fonts), and the mono subsets lack dingbats and arrows, so draw shapes with divs.
+
+## Analytics
+
+Plausible, cookieless. The snippet in `apps/web/src/layouts/BaseLayout.astro` renders only in
+production, so `window.plausible` does not exist in `pnpm dev`. Nothing sends a custom event yet;
+the first one needs a `plausible?` declaration on `Window` (`apps/web/src/env.d.ts` has none, so a
+bare call fails typecheck) and an optional call, `window.plausible?.('EventName')`.
