@@ -1,0 +1,14 @@
+{
+  "name": "vinnytsia-open-world",
+  "private": true,
+  "type": "module",
+  "description": "Source of the lab /lab/vinnytsia/. Not a workspace package: npm ci here, never pnpm.",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "pack": "node tools/pack.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.188.0"
+  }
+}

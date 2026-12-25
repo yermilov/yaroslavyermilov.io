@@ -1,0 +1,30 @@
+// Everything heard is made here: engine, tyres, tram motor and wheels, bell, water, birds, doors, steps, a small tune for a found place.
+export class Sound {
+  constructor() { this.on = true; this.ctx = null; }
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; } const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!A) return; const c = this.ctx = new A(), out = this.out = c.createGain(), comp = c.createDynamicsCompressor(); out.gain.value = this.on ? .8 : 0; out.connect(comp).connect(c.destination);
+    const n = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const loop = (type, f, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = n; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(); return { b, g }; };
+    this.air = loop('lowpass', 420, .3); this.tyre = loop('bandpass', 900, 1.1); this.water = loop('bandpass', 520, .6); this.jets = loop('highpass', 1800, .3); this.wheel = loop('bandpass', 210, 2.4);
+    const osc = (type, f) => { const o = c.createOscillator(), g = c.createGain(), b = c.createBiquadFilter(); o.type = type; o.frequency.value = f; b.type = 'lowpass'; b.frequency.value = 600; g.gain.value = 0; o.connect(b).connect(g).connect(out); o.start(); return { o, g, b }; };
+    this.eng = osc('sawtooth', 50); this.eng2 = osc('square', 25); this.hum = osc('triangle', 90); this.last = 0; this.bird = 0;
+  }
+  set(on) { this.on = on; if (this.ctx) this.out.gain.setTargetAtTime(on ? .8 : 0, this.ctx.currentTime, .05); }
+  quiet(q) { if (this.ctx && this.on) this.out.gain.setTargetAtTime(q ? 0 : .8, this.ctx.currentTime, .12); }
+  note(f, t = 0, l = .5, v = .12, type = 'sine') { if (!this.ctx) return; const c = this.ctx, o = c.createOscillator(), g = c.createGain(), s = c.currentTime + t; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .012); g.gain.exponentialRampToValueAtTime(.0008, s + l); o.connect(g).connect(this.out); o.start(s); o.stop(s + l + .05); }
+  puff(f, l, v, type = 'lowpass') { if (!this.ctx) return; const c = this.ctx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.noise; b.type = type; b.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + l); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + l); }
+  bell() { for (const k of [0, .19]) { this.note(1180, k, .7, .1); this.note(2790, k, .4, .045); this.note(3950, k, .22, .02); } }
+  horn(v = .05) { this.note(415, 0, .32, v, 'square'); this.note(523, 0, .32, v, 'square'); }
+  event(e, me) { const far = e.x === undefined ? 1 : Math.max(0, 1 - Math.hypot(e.x - me.x, e.z - me.z) / 40);
+    if (e.kind === 'place') [523, 659, 784, 1047, 1319].forEach((f, i) => { this.note(f, i * .11, 1.1, .1, 'triangle'); this.note(f * 2, i * .11, .6, .02); });
+    if (e.kind === 'bump') { this.puff(260, .28, Math.min(.7, e.hard * .07)); this.note(70, 0, .16, Math.min(.35, e.hard * .04), 'triangle'); } if (e.kind === 'bell') { if (this.ctx && this.ctx.currentTime - this.last > 1.6) { this.last = this.ctx.currentTime; this.bell(); } } if (e.kind === 'honk') this.horn(.05 * far); if (e.kind === 'hey') { this.note(620, 0, .12, .05 * far, 'triangle'); this.note(840, .07, .16, .05 * far, 'triangle'); } if (e.kind === 'in' || e.kind === 'out') this.puff(700, .14, .3); if (e.kind === 'board') [880, 1175].forEach((f, i) => this.note(f, i * .12, .4, .07, 'triangle')); if (e.kind === 'water') this.puff(900, .5, .3, 'bandpass'); }
+  /** Every frame: how the world sounds from where we are. */
+  frame(g, fountain, evening) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v) => n.gain.setTargetAtTime(v, t, .07), c = g.ride, k = c?.kind, v = Math.abs(c?.v || 0), gas = Math.abs(this.gas || 0); let gear = 0; for (const s of [6, 12, 19, 27]) if (v > s) gear++; const lo = [0, 6, 12, 19, 27][gear], hi = [6, 12, 19, 27, 36][gear], rev = k === 'car' ? .28 + (gear ? .22 : 0) + (v - lo) / (hi - lo) * (gear ? .4 : .55) : k === 'boat' ? .3 + v / 14 * .5 : 0;
+    set(this.eng.g, k === 'car' ? .035 + gas * .04 : k === 'boat' ? .05 + gas * .04 : 0); set(this.eng2.g, k === 'car' ? .03 : k === 'boat' ? .06 : 0); this.eng.o.frequency.setTargetAtTime(34 + rev * 120, t, .05); this.eng2.o.frequency.setTargetAtTime(17 + rev * 60, t, .05); this.eng.b.frequency.setTargetAtTime(240 + rev * 700 + gas * 500, t, .06); this.eng2.b.frequency.setTargetAtTime(180 + rev * 300, t, .06);
+    let near = 1e9, tv = 0; for (const m of g.trams) { const d = Math.hypot(m.x - g.me.x, m.z - g.me.z); if (d < near) { near = d; tv = m.v; } } const tr = Math.max(0, 1 - near / 70) ** 2; set(this.hum.g, tr * Math.min(1, tv / 5) * .09); this.hum.o.frequency.setTargetAtTime(70 + tv * 21, t, .1); this.hum.b.frequency.setTargetAtTime(300 + tv * 60, t, .1); set(this.wheel.g, tr * Math.min(1, tv / 8) * (.35 + .25 * Math.max(0, Math.sin(t * tv * 1.1)) ** 8));
+    set(this.air.g, .028 + Math.min(.16, v * v * .00028)); this.air.b.frequency.setTargetAtTime(260 + v * 32, t, .1); set(this.tyre.g, c?.skid ? .17 : 0); this.tyre.b.frequency.setTargetAtTime(820 + v * 12, t, .05); set(this.water.g, k === 'boat' ? .03 + v * .012 : 0); const f = Math.hypot(fountain[0] - g.me.x, fountain[1] - g.me.z); set(this.jets.g, .09 * Math.max(0, 1 - f / 170) ** 2);
+    if (t > this.bird && !evening && v < 9) { this.bird = t + 1.5 + Math.random() * 5; const b = 2400 + Math.random() * 1700; for (let i = 0; i < 2 + Math.random() * 4; i++) this.note(b * (1 + (i % 2) * .14 + Math.random() * .05), i * .09, .08, .012); }
+    if (k === undefined && g.me.v > .8) { const s = Math.floor(g.me.step / .85); if (s !== this.foot) { this.foot = s; this.puff(1500, .05, .045); } }
+  }
+}
