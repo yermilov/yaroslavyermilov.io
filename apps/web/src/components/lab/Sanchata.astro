@@ -1,0 +1,19 @@
+---
+/**
+ * Sanchata, a sled race drawn in raw WebGPU: a Tier-3 game, framed by GameFrame.
+ *
+ * public/lab/sanchata/index.html is build output, one self-contained file: do not edit it by hand.
+ * Its source is the `example` of the juggernaut skill media:browser-game (`node tools/pack.mjs
+ * OUT.html` writes the file). `?lang=en` switches the game to English.
+ */
+import GameFrame from '@components/lab/GameFrame.astro';
+
+interface Props {
+  locale: 'en' | 'ua';
+}
+
+const { locale } = Astro.props;
+const title = locale === 'ua' ? 'Гра «Санчата»' : 'Game: Sanchata, a Carpathian sled race';
+---
+
+<GameFrame src={`/lab/sanchata/index.html?lang=${locale}`} title={title} background="#171a33" />

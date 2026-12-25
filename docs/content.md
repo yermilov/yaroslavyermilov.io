@@ -63,6 +63,9 @@ in the `labs` schema; set only the ones the lab needs.
 
 The body renders inside the inverted-theme `LabLayout`.
 
+- A game (Tier 3) is one self-contained HTML file in `public/lab/<slug>/index.html`, framed by
+  `@components/lab/GameFrame.astro`; `Sanchata.astro` is a plain example. The sandboxed frame has no
+  origin, so a game that loads modules or data from files beside it fails there.
 - `cover` is shown on the lab index cropped to a centred 4:5 portrait, so draw it at that ratio:
   the subject of a wide screenshot is cut off.
 - For `fullBleed` labs, `LabLayout` renders a visually hidden title and summary so Pagefind can

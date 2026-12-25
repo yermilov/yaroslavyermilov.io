@@ -1,11 +1,13 @@
 ---
 /**
- * Christmas Eve Through a Mouse's Eyes: a Tier-3 game in a sandboxed iframe, no script of its own.
+ * Christmas Eve Through a Mouse's Eyes: a Tier-3 game, framed by GameFrame.
  *
  * public/lab/christmas-mouse/index.html is build output, one self-contained file: do not edit it by
  * hand. Its source is the `example-game` of the juggernaut skill blender:photoreal-film
  * (pack.py writes the file). `?lang=en` switches the game to English.
  */
+import GameFrame from '@components/lab/GameFrame.astro';
+
 interface Props {
   locale: 'en' | 'ua';
 }
@@ -14,30 +16,9 @@ const { locale } = Astro.props;
 const title = locale === 'ua' ? 'Гра «Свят-вечір очима мишки»' : 'Game: Christmas Eve Through a Mouse’s Eyes';
 ---
 
-<iframe
-  class="christmas-mouse"
+<GameFrame
   src={`/lab/christmas-mouse/index.html?lang=${locale}`}
   title={title}
-  sandbox="allow-scripts allow-pointer-lock"></iframe>
-
-<style>
-  /* The window minus the site header and the lab padding, as in the Offline Llama lab. */
-  .christmas-mouse {
-    display: block;
-    width: 100%;
-    height: calc(100vh - 9rem);
-    height: calc(100dvh - 9rem);
-    /* A phone on its side is shorter than that: there the game still has to fit under the header. */
-    min-height: min(26.5rem, calc(100dvh - 5rem));
-    border: 0;
-    background: #050403;
-  }
-  /* The "also available in …" hint floats over the bottom of the window, where the game has its
-     start button and its touch controls. Here it waits in the flow, below the game. */
-  :global(body:has(.christmas-mouse) .lang-hint) {
-    position: static;
-    transform: none;
-    width: fit-content;
-    margin: 0 auto var(--space-4);
-  }
-</style>
+  background="#050403"
+  sandbox="allow-scripts allow-pointer-lock"
+/>

@@ -1,0 +1,39 @@
+---
+/**
+ * A Tier-3 game in a sandboxed iframe that fills the window below the site header. No script of its own.
+ * The sandbox gives the game no origin: it has no localStorage, and it cannot load modules from
+ * files beside it, so a game is one self-contained HTML file.
+ */
+interface Props {
+  src: string;
+  title: string;
+  /** Shown until the game paints. */
+  background: string;
+  sandbox?: string;
+}
+
+const { src, title, background, sandbox = 'allow-scripts' } = Astro.props;
+---
+
+<iframe class="game-frame" src={src} title={title} sandbox={sandbox} style={`background: ${background}`}></iframe>
+
+<style>
+  /* The window minus the site header and the lab padding, as in the Offline Llama lab. */
+  .game-frame {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 9rem);
+    height: calc(100dvh - 9rem);
+    /* A phone on its side is shorter than that: there the game still has to fit under the header. */
+    min-height: min(26.5rem, calc(100dvh - 5rem));
+    border: 0;
+  }
+  /* The "also available in …" hint floats over the bottom of the window, where a game has its
+     start button and its touch controls. Here it waits in the flow, below the game. */
+  :global(body:has(.game-frame) .lang-hint) {
+    position: static;
+    transform: none;
+    width: fit-content;
+    margin: 0 auto var(--space-4);
+  }
+</style>
