@@ -1,5 +1,5 @@
 // The way from one place to another by street: for the line on the map, for drivers and for people on foot.
-import { B, along, clamp, deck, finished, inside, ht, project, roadAt, wrap } from './world.js';
+import { B, along, clamp, deck, finished, inside,ht, project, roadAt, squareAt, wrap } from './world.js';
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
 export const side = (q, o) => ({ x: q.x - cos(q.a) * o, z: q.z + sin(q.a) * o });       // o metres to the right of a heading
 export const usable = e => e.fit ??= [0, e.len / 2, e.len].every(s => { const q = along(e, s); return finished(q.x, q.z, 8); });
@@ -18,10 +18,14 @@ function reach() {
   const f = flood(best.e.a, on), b = flood(best.e.a, off); for (const e of good) { e.foot = best.s[e.a] === 1; e.drive = [e.a, e.b].every(n => f[n] && b[n]); }
 }
 const nearest = (x, z, ok) => { let r = roadAt(x, z, ok); for (let k = 1; !r.e && k < 14; k++) for (let i = 0; i < 8 && !r.e; i++) r = roadAt(x + sin(i * .785) * k * 24, z + cos(i * .785) * k * 24, ok); return r; };
+/** Does a straight line cross a house? */
+export const crossed = (x, z, X, Z) => { const n = Math.ceil(hyp(X - x, Z - z) / .8); for (let i = 1; i < n; i++) if (inside(x + (X - x) * i / n, z + (Z - z) * i / n)) return true; return false; };
+/** A drive that goes under a house. The game has a wall there, so people take it only when there is no other way. Known for good once its squares are loaded. */
+const arch = e => { if (e.cls !== 'service') return false; if (e.arch !== undefined) return e.arch; const p = e.p; let r = false, all = true; for (let i = 0; i < p.length; i += 3) { all &&= !!squareAt(p[i], p[i + 1]); if (i) r ||= crossed(p[i - 3], p[i - 2], p[i], p[i + 1]); } if (all) e.arch = r; return r; };
 /** A* over the streets. Returns { steps: [[edge, direction], ...], s0, s1, len } or null. walk: one-way signs do not count. */
 export function find(from, to, walk = false, limit = 9000) {
   reach(); const fine = e => walk ? e.foot : e.drive, a = nearest(from.x, from.z, fine), z = nearest(to.x, to.z, fine), back = e => walk || !e.one; if (!a.e || !z.e) return null;
-  const goal = z.e, g = project(goal, to.x, to.z).s, s0 = a.s, END = -1, dist = new Map(), prev = new Map(), open = new Heap(), done = new Set(), slow = e => walk ? (e.rank < 3 ? 1.15 : 1) : ({ service: 2.4, living_street: 2, residential: 1.35, unclassified: 1.2 }[e.cls] || 1);
+  const goal = z.e, g = project(goal, to.x, to.z).s, s0 = a.s, END = -1, dist = new Map(), prev = new Map(), open = new Heap(), done = new Set(), slow = e => walk ? (arch(e) ? 40 : e.rank < 3 ? 1.15 : 1) : ({ service: 2.4, living_street: 2, residential: 1.35, unclassified: 1.2 }[e.cls] || 1);
   const est = n => { const p = B.at[n]; return p ? hyp(p[0] - to.x, p[1] - to.z) * .98 : 0; }, add = (n, d, p) => { if (d < (dist.get(n) ?? 1e9)) { dist.set(n, d); prev.set(n, p); open.add(d + (n === END ? 0 : est(n)), n); } };
   add(a.e.b, (a.e.len - s0) * slow(a.e), [a.e, 1, null]); if (back(a.e)) add(a.e.a, s0 * slow(a.e), [a.e, -1, null]);
   if (a.e === goal && (g >= s0 || back(goal))) add(END, Math.abs(g - s0), [goal, g >= s0 ? 1 : -1, null]);
@@ -39,12 +43,14 @@ export function route(from, to, walk = false) {
   r.steps.forEach((_, i) => { const [e, dir, a, b] = span(r, i), n = Math.max(1, Math.ceil(Math.abs(b - a) / 5)); for (let k = 0; k <= n; k++) { const q = along(e, a + (b - a) * k / n); if (dir < 0) q.a += Math.PI; const p = side(q, e.one ? 0 : Math.min(2.6, e.w / 4)); out.push([p.x, p.z]); } }); return out;
 }
 const kerb = e => { if (e.cls === 'service' || e.dirt) return Math.max(.4, e.w / 2 - .7); if (e.bridge) { const q = along(e, e.len / 2), d = deck(q.x, q.z); if (d) return Math.max(e.w / 2 - .6, Math.min(e.w / 2 + 1.4, d.half - .9 - Math.abs(d.o))); } return e.w / 2 + 1.8; };
+/** A step on the pavement o metres from the middle of the street, or nearer to it where a house stands right at the kerb. */
+const beside = (q, o) => { const s = Math.sign(o); for (let k = Math.abs(o); k > 0; k -= .4) { const p = side(q, k * s), w = side(q, (k + .4) * s); if (!inside(p.x, p.z) && !inside(w.x, w.z)) return p; } return side(q, 0); };
 /** The way on foot along the pavements: [[x, z], ...] from door to door, or null. */
 export function footway(from, to, hand = 0) {
   const straight = hyp(from.x - to.x, from.z - to.z); if (straight < 26) return [[from.x, from.z], [to.x, to.z]]; const r = find(from, to, true, 2600); if (!r) return null;
   const [e0, d0] = r.steps[0], q0 = along(e0, r.s0), h = hand || (((from.x - q0.x) * -cos(q0.a) + (from.z - q0.z) * sin(q0.a)) * d0 > 0 ? 1 : -1), out = [[from.x, from.z]];
   r.steps.forEach((_, i) => { let [e, dir, a, b] = span(r, i); const cut = n => { let w = 0; for (const [o] of B.all[n]) if (o !== e && o.cls !== 'service') w = Math.max(w, o.w); return w ? Math.min(e.len * .42, w / 2 + 1.6) : 0; }, o = kerb(e) * h * dir;
-    if (i) a += dir * cut(dir > 0 ? e.a : e.b); if (i < r.steps.length - 1) b -= dir * cut(dir > 0 ? e.b : e.a); if ((b - a) * dir <= 0) return; const n = Math.max(1, Math.ceil(Math.abs(b - a) / 7)); for (let k = 0; k <= n; k++) { const p = side(along(e, a + (b - a) * k / n), o); out.push([p.x, p.z]); } });
+    if (i) a += dir * cut(dir > 0 ? e.a : e.b); if (i < r.steps.length - 1) b -= dir * cut(dir > 0 ? e.b : e.a); if ((b - a) * dir <= 0) return; const n = Math.max(1, Math.ceil(Math.abs(b - a) / 7)); for (let k = 0; k <= n; k++) { const p = beside(along(e, a + (b - a) * k / n), o); out.push([p.x, p.z]); } });
   out.push([to.x, to.z]); return out;
 }
 /** Where a house or a shop is entered: a point before the wall that looks to the street, and the way out of it. */

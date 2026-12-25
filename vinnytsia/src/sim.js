@@ -2,7 +2,7 @@
 // game.step(input) moves everything by 1/60 s. input = { go, turn, run, brake, use, back, look } (look: where the camera faces).
 import { B, along, clamp, deck, finished, floor, ht, inside, lamp, project, push, rnd, roadAt, squareAt, squares, touch, wrap } from './world.js';
 import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
-import { door, find, footway, side } from './nav.js';
+import { crossed, door, find, footway, side } from './nav.js';
 import { around, person, stand, stopNear, trip } from './life.js';
 import { SKIES, busy, clock } from './time.js';
 export { bot, route, side } from './nav.js';
@@ -55,7 +55,7 @@ export class Game {
 
   step(i) {
     if (i.stop) { const c = this.ride, car = c?.kind === 'car', v = c?.v || 0; i = { ...i, go: car ? (v > .5 ? -1 : v < -.5 ? 1 : 0) : c ? 0 : i.go, brake: !!c && !car }; } // the one button that only stops
-    this.t += DT; const c = this.ride, m = this.me; if (this.t > (this.nextCount || 0)) { this.nextCount = this.t + 5; this.count(); this.tidy(); }
+    this.look = i.look ?? this.at.a; this.t += DT; const c = this.ride, m = this.me; if (this.t > (this.nextCount || 0)) { this.nextCount = this.t + 5; this.count(); this.tidy(); }
     if (i.use) this.use(); if (i.back) this.rescue('asked');
     if (this.talk) { const p = this.talk.p; if (this.ride || p.dead || p.fall || hyp(p.x - m.x, p.z - m.z) > 4.5) this.endTalk('left'); else { i = { ...i, go: 0, turn: 0, run: false, brake: false }; m.a += wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a) * .12; } }
     if (!this.ride) this.walk(i); else if (this.ride === c) c.kind === 'car' ? this.drive(c, i) : c.kind === 'boat' ? this.sail(c, i) : 0;
@@ -298,14 +298,15 @@ export class Game {
   }
 
   // --- people
-  addPerson(p, why, from, to, way, more = {}) { const o = { ...p, self: p, kind: 'person', uid: ++this.ids, why, from, to, way, k: 1, v: 0, x: way[0][0], z: way[0][1], y: 0, a: way[1] ? Math.atan2(way[1][0] - way[0][0], way[1][1] - way[0][1]) : from.a || 0, step: this.rand() * 3, hop: 0, sx: 0, sz: 0, near: 0, pace: p.pace * (why === 'stroll' || why === 'dog' ? .72 : 1) * (this.sky.rain > .3 ? 1.12 : 1), dog: why === 'dog', stuck: 0, ...more }; o.y = floor(o.x, o.z, 1e3); o.near = hyp(o.x - this.at.x, o.z - this.at.z); this.people.push(o); return o; }
+  addPerson(p, why, from, to, way, more = {}) { const o = { ...p, self: p, kind: 'person', uid: ++this.ids, why, from, to, way, k: 1, v: 0, x: way[0][0], z: way[0][1], y: 0, a: way[1] ? Math.atan2(way[1][0] - way[0][0], way[1][1] - way[0][1]) : from.a || 0, step: this.rand() * 3, hop: 0, sx: 0, sz: 0, near: 0, pace: p.pace * (why === 'stroll' || why === 'dog' ? .72 : 1) * (this.sky.rain > .3 ? 1.12 : 1), dog: why === 'dog', stuck: 0, idle: 0, ...more }; o.y = floor(o.x, o.z, 1e3); o.near = hyp(o.x - this.at.x, o.z - this.at.z); this.people.push(o); return o; }
   spawnPerson(first = false) {
     const m = this.at, t = trip(m.x, m.z, this.clock, this.sky, () => this.rand()); if (!t) return; let { from, to } = t; const more = {};
     if (t.long > 900 || (t.long > 350 && this.rand() < .6)) { // far: by tram, or by car
       const goes = hyp(from.x - m.x, from.z - m.z) < 320, s = goes ? stopNear(from.x, from.z, 520, along, inside) : stopNear(to.x, to.z, 520, along, inside), car = goes && t.p.age > 21 && this.rand() < .8 ? this.ownCar(from) : null;
       if (car) { more.car = car; more.drive = to; more.final = to; to = { x: car.x - cos(car.a) * -1.5, z: car.z + sin(car.a) * -1.5 }; } else if (!s) { if (t.long > 900) return; } else if (goes) { if (this.people.filter(p => p.stop?.spot === s.spot).length > 6) return; more.stop = s; more.final = to; const k = (this.rand() - .5) * 7; to = { x: s.spot.x + sin(s.spot.a) * k, z: s.spot.z + cos(s.spot.a) * k }; } else from = { ...s.spot, stop: s };
     }
-    const way = footway(from, to); if (!way) return; let k = 0; if (!more.car && this.rand() < .75 && !way.some(q => hyp(q[0] - m.x, q[1] - m.z) < 95)) return; // most of them pass by where somebody looks
+    const way = this.free(from, to); if (!way) return; let k = 0;
+    if (!more.car && this.rand() < .75 && !way.some(q => hyp(q[0] - m.x, q[1] - m.z) < 95)) return; // most of them pass by where somebody looks
     const d = hyp(from.x - m.x, from.z - m.z), at = i => hyp(way[i][0] - m.x, way[i][1] - m.z);
     if (first || d > 230 || (d > 60 && this.rand() < .3) || !from.nx) { const lo = first ? 7 : 95, l = []; for (let i = 0; i < way.length - 1; i++) { const q = at(i); if (q > lo && q < 200 && !inside(way[i][0], way[i][1])) l.push(i); } if (!l.length) return; k = l[this.rand() * l.length | 0]; }
     const p = this.addPerson(t.p, t.why, from, to, way.slice(k), more); if (this.people.some(o => o !== p && o.id === p.id && o.why === p.why) || (this.known.get(p.id)?.uid && this.people.some(o => o.uid === this.known.get(p.id).uid))) { this.people.pop(); return; } if (p.car && p.drive) p.car.kept = true;
@@ -328,8 +329,8 @@ export class Game {
       let to = null, want = 0; if (p.board) { const t = p.board, q = t.at.reduce((a, b) => hyp(a.x - p.x, a.z - p.z) < hyp(b.x - p.x, b.z - p.z) ? a : b); to = [q.x, q.z]; want = p.pace * 1.3; if (t.door > .3 && (hyp(q.x - p.x, q.z - p.z) < 1.9 || Math.abs(-(p.x - q.x) * cos(q.a) + (p.z - q.z) * sin(q.a)) < 1.65 && Math.abs((p.x - q.x) * sin(q.a) + (p.z - q.z) * cos(q.a)) < 3.6)) { t.on++; p.dead = true; if (t === this.ride) { this.carried++; t.got = (t.got || 0) + 1; } continue; } if (t.door < .3) p.board = null; }
       else if (p.talk) p.a += wrap(Math.atan2(this.me.x - p.x, this.me.z - p.z) - p.a) * .14; else if (p.crash) { p.a += wrap(Math.atan2(m.x - p.x, m.z - p.z) - p.a) * .08; if (p.crash.dead || p.crash.hit === undefined) p.dead = true; }
       else if (p.wait) { p.a += wrap(p.wait.spot.a + Math.PI / 2 + sin(p.uid + this.t * .05) * .6 - p.a) * .04; if (this.t - p.since > 420) p.dead = p.near > 60; }
-      else if (p.k < p.way.length) { to = p.way[p.k]; want = p.pace; if (p.cross > 0) { p.cross -= DT; want = 0; if (p.near < 25) p.a += wrap(Math.atan2(m.x - p.x, m.z - p.z) - p.a) * .1; } if (p.late > 0) { p.late -= DT; want *= 1.2; } }
-      else { if (p.stop && !p.wait) { p.wait = p.stop; p.since = this.t; continue; } if (p.drive) { this.leave(p); continue; } if (p.to.nx !== undefined || p.to.poi) { p.gate = -.01; if (p.near < 30) this.say('door', { x: p.x, z: p.z }); if (p.to.nx === undefined) { const a = p.a; p.to = { ...p.to, nx: -sin(a), nz: -cos(a) }; } continue; } p.dead = p.near > 25; continue; }
+      else if (p.k < p.way.length) { if (this.idle(p)) continue; to = p.way[p.k]; want = p.pace; if (p.cross > 0) { p.cross -= DT; want = 0; if (p.near < 25) p.a += wrap(Math.atan2(m.x - p.x, m.z - p.z) - p.a) * .1; } if (p.late > 0) { p.late -= DT; want *= 1.2; } }
+      else { if (p.stop && !p.wait) { p.wait = p.stop; p.since = this.t; continue; } if (p.drive) { this.leave(p); continue; } if (p.to.nx !== undefined || p.to.poi) { p.gate = -.01; if (p.near < 30) this.say('door', { x: p.x, z: p.z }); if (p.to.nx === undefined) { const a = p.a; p.to = { ...p.to, nx: -sin(a), nz: -cos(a) }; } continue; } this.rest(p); continue; }
       let dx = 0, dz = 0; if (to) { dx = to[0] - p.x; dz = to[1] - p.z; const d = hyp(dx, dz); if (d < (p.k < p.way.length - 1 ? 1.3 : p.to.poi && !p.stop && !p.drive ? 2.1 : .45) && !p.board) p.k++; if (d > .01) { dx /= d; dz /= d; }
         if (p.near < 90 && want) { // look before stepping on the road
           const g = roadAt(p.x + dx * 1.3, p.z + dz * 1.3, e => e.cls !== 'service'), h = roadAt(p.x, p.z, e => e.cls !== 'service'); if (g.gap < 0 && h.gap >= -.2 && (p.held || 0) < 9) { let come = false; for (const c of [...this.traffic, ...(car ? [car] : [])]) { const X = p.x + dx * 3 - c.x, Z = p.z + dz * 3 - c.z, v = Math.abs(c.v || 0), f = X * sin(c.a) + Z * cos(c.a); if (v > 2.5 && f > 0 && f < v * 2.6 + 3 && Math.abs(-X * cos(c.a) + Z * sin(c.a)) < 4.5) come = true; } if (come) { want = 0; p.held = (p.held || 0) + DT; } } else if (h.gap > .5) p.held = 0; } }
@@ -339,6 +340,20 @@ export class Game {
       if (p.v > .15 && to) p.a += wrap(Math.atan2(dx, dz) - p.a) * .13; p.step += p.v * DT; p.y = floor(p.x, p.z, p.y + .5);
     }
     if (this.people.some(p => p.dead)) { for (const p of this.people) if (p.dead && p.drive && p.car) p.car.kept = false; this.people = this.people.filter(p => !p.dead); } // whoever is gone needs no car
+  }
+  /** A way on foot whose ends are not behind another house, or null. */
+  free(from, to) { const w = footway(from, to); return w && !crossed(...w[0], ...w[1]) && !crossed(...w.at(-2), ...w.at(-1)) ? w : null; }
+  /** Stands with nowhere to go: far from the player they are gone, close by they look round for a while and then set off for some door nearby. */
+  rest(p) {
+    p.v = 0; if (p.near > 25) { p.dead = true; return; } if ((p.idle += DT) < 6) return; p.idle = 0; p.tries = (p.tries || 0) + 1; const l = around('homes', p.x, p.z, 420), h = l[this.rand() * l.length | 0], to = h && { ...door(h), home: h }, way = to && this.free(p, to);
+    if (way) Object.assign(p, { from: { x: p.x, z: p.z }, to, way, k: 0, mark: -1, back: false, tries: 0, why: p.why === 'dog' ? 'dog' : 'stroll' }); else if (p.tries > 3 && !this.ride && (p.x - this.at.x) * sin(this.look) + (p.z - this.at.z) * cos(this.look) < -10) p.dead = true; // walled in: gone once they are behind the camera, which stands some metres behind the player
+  }
+  /** Walks and gets no nearer, whatever the reason (a wall across the way, a fence, a crowd)? After five seconds: into the house if it is the last one, else back where they came from. Otherwise the city fills up with people who mark time, and nobody new comes out. */
+  idle(p) {
+    const q = p.way[p.k], d = hyp(q[0] - p.x, q[1] - p.z); if (p.mark !== p.k || d < p.least - .5) { p.mark = p.k; p.least = d; p.idle = 0; return false; } if (p.cross > 0 || p.held > 0 && p.v < .3 || (p.idle += DT) < 5) return false; p.idle = 0;
+    if (p.k > p.way.length - 2 && p.drive && d < 4) { p.k = p.way.length; return true; }
+    if (p.k > p.way.length - 2 && d < 16 && !p.stop && !p.drive && (p.to.nx !== undefined || p.to.poi)) { p.to = { ...p.to, nx: (p.x - q[0]) / d, nz: (p.z - q[1]) / d }; p.k = p.way.length; return true; }
+    if (p.drive) p.car.kept = false; const back = p.back ? [] : p.way.slice(0, p.k).reverse(), end = back.at(-1); Object.assign(p, { back: true, mark: -1, drive: null, car: null, stop: null, final: null, why: p.why === 'dog' ? 'dog' : 'stroll', to: !end ? { x: p.x, z: p.z } : hyp(end[0] - p.from.x, end[1] - p.from.z) < 2 ? p.from : { x: end[0], z: end[1] }, way: back.length ? back : [[p.x, p.z]], k: back.length ? 0 : 1 }); return true;
   }
   /** Somebody reached their own car: they get in and join the traffic. */
   leave(p) {

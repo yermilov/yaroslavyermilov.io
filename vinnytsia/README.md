@@ -55,8 +55,8 @@ browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles ar
    row in `src/places.js`. Until then it stands as an ordinary house of the right size.
 5. `node tools/pack.mjs`, then play it with `tools/play.mjs`.
 
-The page loads `base.js`, `far.js` and `tex.js` at the start and then only the squares around the player, so more
-squares do not make the start slower.
+The page loads `tex.js`, `base.js` (every street) and `far.js` (distant blocks) at the start, and then only the
+squares around the player. A wider city makes the first files grow, but not the work in a frame.
 
 What stays out on purpose: military, energy and government sites are neither named nor marked.
 
