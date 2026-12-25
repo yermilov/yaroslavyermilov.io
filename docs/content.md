@@ -159,7 +159,13 @@ line in `config/presentations.ts`. Where the material comes from:
 Build-time OG images come from `apps/web/src/pages/og/[card].png.ts` (satori + resvg, drawn by
 `@lib/og-card.ts`): one per section, and one per post, talk and announcement, made automatically.
 Labs and `externalUrl` talks get no card of their own, and the post card id carries no locale, so
-an EN and a UA post with the same file name share one card. Satori constraints:
+an EN and a UA post with the same file name share one card.
+
+Messengers cache a card by its image URL. The home card, which every page without its own `ogImage`
+uses, therefore carries `?v=<hash of role + title>` (`BaseLayout.astro`). The other cards have
+stable URLs, so changing one of their titles leaves the old picture in already-cached previews.
+
+Satori constraints:
 Newsreader has no Cyrillic (UA titles use PT Serif), only static `.woff` fonts work (no woff2 or
 variable fonts), and the mono subsets lack dingbats and arrows, so draw shapes with divs.
 

@@ -1,4 +1,5 @@
 ---
+import { createHash } from 'node:crypto';
 import type { Locale } from '@lib/i18n';
 import { t, htmlLang, ogLocale, otherLocale, localePath } from '@lib/i18n';
 import Header from '@components/Header.astro';
@@ -46,7 +47,17 @@ const strings = t(locale);
 const fullTitle = title ? `${title} — ${strings.site.title}` : strings.site.title;
 const meta = description ?? strings.site.tagline;
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
-const ogImageUrl = new URL(ogImage ?? `/og/home-${locale}.png`, Astro.site).toString();
+// Messengers cache a card by its image URL, so a stable URL keeps showing the old card (Telegram
+// still served a former employer months later, even on brand-new pages). The version changes with
+// the text drawn on the home card in pages/og/[card].png.ts.
+const homeCardVersion = createHash('sha256')
+  .update(`${strings.home.role}\n${strings.site.title}`)
+  .digest('hex')
+  .slice(0, 8);
+const ogImageUrl = new URL(
+  ogImage ?? `/og/home-${locale}.png?v=${homeCardVersion}`,
+  Astro.site,
+).toString();
 
 // Complete hreflang set (self + other + x-default), only when a translated counterpart
 // exists. x-default points at the EN version (the canonical entry point for non-JS agents).
