@@ -1,0 +1,19 @@
+---
+/**
+ * Cat and Squirrel, a chase in a snowy yard drawn in WebGL 2: a Tier-3 game, framed by GameFrame.
+ *
+ * public/lab/cat-and-squirrel/index.html is build output, one self-contained file: do not edit it by
+ * hand. Its source is the `example/game` of the juggernaut skill blender:pet-world (`./make.sh game`
+ * writes the file). `?lang=en` switches the game to English.
+ */
+import GameFrame from '@components/lab/GameFrame.astro';
+
+interface Props {
+  locale: 'en' | 'ua';
+}
+
+const { locale } = Astro.props;
+const title = locale === 'ua' ? 'Гра «Кіт і білка»' : 'Game: Cat and Squirrel';
+---
+
+<GameFrame src={`/lab/cat-and-squirrel/index.html?lang=${locale}`} title={title} background="#aeb1c0" />

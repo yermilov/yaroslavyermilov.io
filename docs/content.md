@@ -65,7 +65,9 @@ The body renders inside the inverted-theme `LabLayout`.
 
 - A game (Tier 3) is one self-contained HTML file in `public/lab/<slug>/index.html`, framed by
   `@components/lab/GameFrame.astro`; `Sanchata.astro` is a plain example. The sandboxed frame has no
-  origin, so a game that loads modules or data from files beside it fails there.
+  origin, so a game that loads modules or data from files beside it fails there. In Chrome the frame
+  can also be 0 px wide when the game's script starts, with no `resize` after: a canvas sized once
+  stays black, so compare its size every frame, and check the game inside the built page.
 - `cover` is shown on the lab index cropped to a centred 4:5 portrait, so draw it at that ratio:
   the subject of a wide screenshot is cut off.
 - For `fullBleed` labs, `LabLayout` renders a visually hidden title and summary so Pagefind can
