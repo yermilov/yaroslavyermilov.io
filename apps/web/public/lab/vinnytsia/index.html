@@ -34,6 +34,11 @@
 /* a phone on its side inside the site leaves as little as 667 x 190: tools/sizes.mjs checks that no button covers another */
 @media(max-height:460px){body:not(.touch) #mini{width:112px;height:112px}body:not(.touch) #speed{right:140px}}
 @media(max-height:460px) and (max-width:560px){body[class] #mini{width:84px;height:84px}#use,.touch #use{left:auto;right:110px;transform:none}body[class] #speed{right:112px;bottom:66px}#brk{bottom:106px}}
+/* in a tram a small screen has one place at the top: the stop sign stands there, and a notice takes its turn */
+@media(max-width:620px),(max-height:460px){body:has(#tram:not([hidden])) #where{display:none}body:has(#tram:not([hidden])) #note{top:calc(max(12px,env(safe-area-inset-top)) + 54px)}body:has(#note.on) #tram{opacity:0}}
+@media(max-height:460px){#tram{white-space:nowrap;max-width:calc(100vw - 24px);padding:5px 14px 6px}#tram b{overflow:hidden;text-overflow:ellipsis}}
+/* the lowest windows: the sign takes the place of the hour, above the joystick */
+@media(max-height:300px) and (max-width:620px){body:has(#tram:not([hidden])) #now,body:has(#tram:not([hidden])) #speed,#tram small{display:none}#tram,body:has(#tram:not([hidden])) #note{z-index:1;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));transform:none;min-width:0;max-width:calc(100vw - 184px);padding:4px 10px 5px;text-align:left}#tram span{display:block;overflow:hidden;text-overflow:ellipsis}#tram b,#tram span,body:has(#tram:not([hidden])) #note{font-size:13px;line-height:1.25}}
 @media(max-height:240px){body[class] #mini{width:56px;height:56px}body[class] #speed{right:84px}#brk{bottom:74px;width:48px;height:48px;font-size:11px}#air{top:8px;max-height:calc(100dvh - 16px);z-index:3}#skies button{min-height:44px}#where span{display:none}}
 @media(max-height:240px) and (max-width:560px){#use,.touch #use{right:80px}body[class] #speed{right:82px}}
 @media(max-width:330px){#top{right:8px;gap:4px}#now{left:8px;padding:0 9px 0 7px;gap:4px}}
