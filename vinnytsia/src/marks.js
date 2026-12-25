@@ -1,13 +1,14 @@
 // The places people know: drawn by hand after public photographs (looked at, not copied). Local frame: +z looks to the street, y from the ground.
 import * as T from 'three';
 import { B, floor, ht } from './world.js';
-import { Shape, U, canvas, col, plain, texture } from './kit.js';
+import { SIGHTS } from './talk.js';
+import { Shape, U, canvas, col, glowing, plain, share, texture } from './kit.js';
 
-const lit = (m, k, warm = 'vec3(1.,.72,.42)') => { m.onBeforeCompile = s => { s.uniforms.uN = U.night; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vY;varying vec3 vNn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvY=position.y;vNn=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vY;varying vec3 vNn;uniform float uN;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uN*${k.toFixed(2)}*${warm}*(.35+.9*exp(-mod(vY,9.)*.32))*(1.-.7*abs(vNn.y));`); }; m.customProgramCacheKey = () => 'lit' + k + warm; return m; };
+const lit = (m, k, warm = 'vec3(1.,.72,.42)') => { m.onBeforeCompile = s => { share(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vY;varying vec3 vNn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvY=position.y;vNn=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vY;varying vec3 vNn;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uN*${k.toFixed(2)}*${warm}*(.35+.9*exp(-mod(vY,9.)*.32))*(1.-.7*abs(vNn.y));`); }; m.customProgramCacheKey = () => 'lit' + k + warm; return m; };
 const brickMap = () => { const [c, g] = canvas(256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); for (let j = 0; j < 32; j++) for (let i = 0; i < 9; i++) { const l = 205 + Math.random() * 50 | 0; g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(i * 32 + (j % 2 ? -16 : 0) + 1, j * 8 + 1, 30, 6.4); } const t = texture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
 const glassM = new T.MeshStandardMaterial({ vertexColors: true, roughness: .12, metalness: .55, emissive: '#ffb765', emissiveIntensity: 0 }), goldM = new T.MeshStandardMaterial({ vertexColors: true, roughness: .24, metalness: .92 });
 const wallM = lit(plain({ roughness: .86, side: T.DoubleSide }), .55), stoneM = lit(plain({ roughness: .9, side: T.DoubleSide }), .8, 'vec3(1.,.56,.2)');
-export const lightMarks = k => { glassM.emissiveIntensity = k * .9; };
+export const lightMarks = k => { glassM.emissiveIntensity = k * .8; };
 
 class Site { // three materials, one place
   constructor(m = wallM) { this.w = new Shape(); this.g = new Shape(); this.o = new Shape(); this.m = m; }
@@ -37,11 +38,11 @@ function tower(m) {
     const [u, v] = P(1.62 * cos, 0); S.g.add(new Shape().box(.55, 2, .1, 0, 1, 0, '#2a2f35'), u, 27.4, v, a);
   }
   const [dx, dz] = [0, (R + .3) * cos]; w.box(3.4, 3.9, .7, dx, 1.9, dz, pale).box(4, .35, 1, dx, 3.9, dz, '#ead0bf'); S.win(0, .1, dz + .36, 1.7, 2.3, { arch: true, frame: '#ead0bf', glass: '#4a2f22', f: .3 }); w.box(.08, 4.4, .08, 0, 33.8, 0, '#d8d8d4');
-  const g = S.put(x, m.g, z, .35 * Math.PI); g.userData.clocks = [];
-  const [c, k] = canvas(256), face = texture(c), draw = d => { k.fillStyle = '#5c1f16'; k.beginPath(); k.arc(128, 128, 127, 0, 7); k.fill(); k.strokeStyle = '#efc36a'; k.lineWidth = 8; k.stroke(); k.fillStyle = '#f7dfa4'; for (let i = 0; i < 12; i++) { k.save(); k.translate(128, 128); k.rotate(i * Math.PI / 6); k.fillRect(-5, -112, 10, i % 3 ? 20 : 32); k.restore(); } for (const [t, l, w] of [[(d.getHours() % 12 + d.getMinutes() / 60) / 6, 60, 13], [d.getMinutes() / 30, 92, 8]]) { k.save(); k.translate(128, 128); k.rotate(t * Math.PI); k.fillRect(-w / 2, -l, w, l + 14); k.restore(); } face.needsUpdate = true; }; draw(new Date());
+  const g = S.put(x, m.g, z, .35 * Math.PI);
+  const [c, k] = canvas(256), face = texture(c), draw = d => { k.fillStyle = '#5c1f16'; k.beginPath(); k.arc(128, 128, 127, 0, 7); k.fill(); k.strokeStyle = '#efc36a'; k.lineWidth = 8; k.stroke(); k.fillStyle = '#f7dfa4'; for (let i = 0; i < 12; i++) { k.save(); k.translate(128, 128); k.rotate(i * Math.PI / 6); k.fillRect(-5, -112, 10, i % 3 ? 20 : 32); k.restore(); } for (const [t, l, w] of [[d % 720 / 360, 60, 13], [d % 60 / 30, 92, 8]]) { k.save(); k.translate(128, 128); k.rotate(t * Math.PI); k.fillRect(-w / 2, -l, w, l + 14); k.restore(); } face.needsUpdate = true; }; draw(0);
   const M = new T.MeshStandardMaterial({ map: face, emissiveMap: face, emissive: '#fff', emissiveIntensity: .25, roughness: .5 }); for (let i = 0; i < 8; i += 2) { const a = i * Math.PI / 4, q = new T.Mesh(new T.CircleGeometry(1.45, 32), M), r = (R + .55) * cos + .1; q.position.set(Math.sin(a) * r, 20.4, Math.cos(a) * r); q.rotation.y = a; g.add(q); const o = new T.Mesh(new T.RingGeometry(1.4, 1.75, 32), plain()); o.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(66).fill([.42, .2, .13]).flat(), 3)); o.position.set(Math.sin(a) * (r + .02), 20.4, Math.cos(a) * (r + .02)); o.rotation.y = a; g.add(o); }
-  let last = -1; g.userData.tick = () => { const d = new Date(); if (d.getMinutes() !== last) { last = d.getMinutes(); draw(d); } };
-  const [fc, fg] = canvas(64, 32); fg.fillStyle = '#2a62b8'; fg.fillRect(0, 0, 64, 16); fg.fillStyle = '#f5cf3a'; fg.fillRect(0, 16, 64, 16); const flag = new T.Mesh(new T.PlaneGeometry(2.4, 1.4, 12, 1).translate(1.2, 0, 0), new T.MeshStandardMaterial({ map: texture(fc), side: T.DoubleSide })); flag.material.onBeforeCompile = s => { s.uniforms.uT = U.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z+=sin(position.x*3.-uT*6.)*.16*position.x;'); }; flag.position.y = 35.2; flag.rotation.y = -.9; flag.castShadow = true; g.add(flag); return g;
+  let last = 0; g.userData.set = h => { const d = Math.floor(h * 60 + 1e-6); if (d !== last) draw(last = d); }; // the hands show the hour of the game
+  const [fc, fg] = canvas(64, 32); fg.fillStyle = '#2a62b8'; fg.fillRect(0, 0, 64, 16); fg.fillStyle = '#f5cf3a'; fg.fillRect(0, 16, 64, 16); const flag = new T.Mesh(new T.PlaneGeometry(2.4, 1.4, 12, 1).translate(1.2, 0, 0), new T.MeshStandardMaterial({ map: texture(fc), side: T.DoubleSide })); flag.material.onBeforeCompile = s => { share(s); s.uniforms.uT = U.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z+=sin(position.x*3.-uT*6.)*.16*position.x;'); }; flag.position.y = 35.2; flag.rotation.y = -.9; flag.castShadow = true; g.add(flag); return g;
 }
 function cathedral(m) {
   const { x, z, a, w: W, l: L } = facing(m, 3), S = new Site(), w = S.w, h = 14, cream = '#efdca2', white = '#f4f0e6', roof = '#5f6b66', F = L / 2, hw = W / 2;
@@ -102,16 +103,14 @@ function four() {
 }
 /** The fountain in the river: a long raft whose jets dance; f(t) is told by main. */
 function fountain([x, z, a, L]) {
-  const g = new T.Group(), S = new Shape(), N = 47; S.box(L, .35, 1.6, 0, .1, 0, '#5b6064').box(12, .4, 9, 0, .1, 0, '#5b6064'); const geo = new T.CylinderGeometry(.34, .12, 1, 7, 6, true).translate(0, .5, 0), u = { uT: U.time, uN: U.night };
+  const g = new T.Group(), S = new Shape(), N = 47; S.box(L, .35, 1.6, 0, .1, 0, '#5b6064').box(12, .4, 9, 0, .1, 0, '#5b6064'); const geo = new T.CylinderGeometry(.34, .12, 1, 7, 6, true).translate(0, .5, 0), u = { uT: U.time, uN: U.night, uAmb: U.amb };
   const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: u, vertexShader: `attribute vec2 k;varying float h,vK,far;varying vec2 q;uniform float uT;
 float wave(float i){float t=uT*.9;float a=sin(i*9.+t*1.7)*.5+.5,b=sin(abs(i-.5)*14.-t*2.3)*.5+.5,c=step(.5,fract(i*11.+floor(t*1.4)*.5));float p=mod(t*.13,3.);return p<1.?a:p<2.?b:mix(.25,1.,c);}
-void main(){vec3 p=position;h=p.y;vK=k.x;float s=(k.y>.5?26.:5.+13.*wave(k.x))*(1.+.04*sin(uT*7.+k.x*40.));vec4 o=instanceMatrix*vec4(0,0,0,1.);float r=1.+h*h*2.6;vec3 w=(modelMatrix*vec4(o.xyz+vec3(p.x*r,0.,p.z*r),1.)).xyz;w.y+=h*s;w.x+=h*h*(.8+.6*sin(uT*.7))*1.3;q=vec2(atan(p.x,p.z)*2.,h*s);vec4 v=viewMatrix*vec4(w,1.);far=-v.z;gl_Position=projectionMatrix*v;}`, fragmentShader: `varying float h,vK,far;varying vec2 q;uniform float uT,uN;float n(vec2 p){return fract(sin(dot(floor(p),vec2(12.9,78.2)))*43758.5);}
-void main(){float a=(.75-.55*h)*mix(.35,1.,n(vec2(q.x*2.,q.y*1.6-uT*11.)));vec3 day=vec3(.95,.93,.9);vec3 c=.5+.5*cos(6.283*(vK*1.4+uT*.06+vec3(0.,.33,.67)));vec3 night=mix(c,vec3(1.,.9,.75),.18)*2.6*(1.25-h*.7);gl_FragColor=vec4(mix(day,night,uN),a*mix(.72,.95,uN)*exp(-far*.0005));
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}` });
+void main(){vec3 p=position;h=p.y;vK=k.x;float s=(k.y>.5?26.:5.+13.*wave(k.x))*(1.+.04*sin(uT*7.+k.x*40.));vec4 o=instanceMatrix*vec4(0,0,0,1.);float r=1.+h*h*2.6;vec3 w=(modelMatrix*vec4(o.xyz+vec3(p.x*r,0.,p.z*r),1.)).xyz;w.y+=h*s;w.x+=h*h*(.8+.6*sin(uT*.7))*1.3;q=vec2(atan(p.x,p.z)*2.,h*s);vec4 v=viewMatrix*vec4(w,1.);far=-v.z;gl_Position=projectionMatrix*v;}`, fragmentShader: `varying float h,vK,far;varying vec2 q;uniform float uT,uN;uniform vec3 uAmb;float n(vec2 p){return fract(sin(dot(floor(p),vec2(12.9,78.2)))*43758.5);}
+void main(){float a=(.75-.55*h)*mix(.35,1.,n(vec2(q.x*2.,q.y*1.6-uT*11.)));vec3 day=uAmb*1.2+.02;vec3 c=.5+.5*cos(6.283*(vK*1.4+uT*.06+vec3(0.,.33,.67)));vec3 night=mix(c,vec3(1.,.9,.75),.18)*2.6*(1.25-h*.7);gl_FragColor=vec4(mix(day,night,uN),a*mix(.72,.95,uN)*exp(-far*.0005));
+}` }); m.toneMapped = false; glowing(m);
   const I = new T.InstancedMesh(geo, m, N + 7), k = new Float32Array((N + 7) * 2), o = new T.Object3D(); for (let i = 0; i < N + 7; i++) { const c = i >= N, t = (i - N) / 6 * 6.283; o.position.set(c ? (i === N ? 0 : Math.cos(t) * 3.4) : (i / (N - 1) - .5) * (L - 3), .3, c && i > N ? Math.sin(t) * 3.4 : 0); o.updateMatrix(); I.setMatrixAt(i, o.matrix); k.set([c ? .5 : i / (N - 1), i === N ? 1 : 0], i * 2); } geo.setAttribute('k', new T.InstancedBufferAttribute(k, 2)); I.frustumCulled = false; I.renderOrder = 3;
-  g.add(S.mesh(plain()), I); g.position.set(x, 0, z); g.rotation.y = a; return g;
+  I.name = 'jets'; g.add(S.mesh(plain()), I); g.position.set(x, 0, z); g.rotation.y = a; return g;
 }
 /** Bridges with a road deck: arches over the river, parapets, lanterns are the street's own. */
 function bridges() {
@@ -128,7 +127,7 @@ function bridges() {
   }
   const g = new T.Group(); g.add(S.mesh(plain({ side: T.DoubleSide, roughness: .92 })), R.mesh(plain({ roughness: .9, side: T.DoubleSide }), false)); return g;
 }
-export function marks(places) {
-  const g = new T.Group(), M = B.marks, L = places.find(p => p.key === 'liverpool');  for (const [k, f] of Object.entries({ tower, cathedral, capuchin, savoy, nicholas })) if (M[k]) { const q = f(M[k]); q.name = k; g.add(q); }
+export function marks() {
+  const g = new T.Group(), M = B.marks, L = SIGHTS().find(p => p.key === 'liverpool');  for (const [k, f] of Object.entries({ tower, cathedral, capuchin, savoy, nicholas })) if (M[k]) { const q = f(M[k]); q.name = k; g.add(q); }
   if (L) { const q = four(); q.position.set(L.x, floor(L.x, L.z, 99), L.z); q.rotation.y = 2.6; g.add(q); } if (B.raft) g.add(fountain(B.raft)); g.add(bridges()); return g;
 }

@@ -1,54 +1,62 @@
 # Vinnytsia, an open city
 
 Source of the lab [/ua/lab/vinnytsia/](https://yaroslavyermilov.io/ua/lab/vinnytsia/): a 3D game in the browser
-in which the centre of Vinnytsia is built by code from open map data. Walk, take any parked car, drive the
-Zurich tram, steer a boat, find ten places. No photo, model or sound file: every shape, texture and sound is
-computed here. Photos on Wikimedia Commons were only looked at.
+in which 6.8 × 4 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
+car, drive the Zurich tram, steer a boat, stop people and talk to them. The hour and the weather are those of
+the real city at this moment. Every shape and sound is computed here; the surfaces (asphalt, plaster, brick)
+are CC0 photographs. Photos on Wikimedia Commons were only looked at.
 
 Not a workspace package: `npm ci` in this folder, never `pnpm`.
 
 ```bash
 npm ci
-node tools/check.mjs                       # the rules, with bots: 25 checks, a quarter of a minute
+tools/check.sh                             # the rules, with bots, in four processes: half a minute. ALL=1 prints the numbers
+node tools/check.mjs "tram"                # only the checks with this in their name
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
 node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # the real page, real keys
 TOUCH=1 DPR=2 node tools/shot.mjs $G OUT tools/play.mjs 390x700 "lang=en&touch"
 URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/play.mjs 1280x800   # inside the site
-node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step                     # pictures; ONLY=tower,boat  NIGHT=1
+DAY=rain+snow ONLY=soborna,drive node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step          # pictures by weather and place
 TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH
 node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame; run it alone
+node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # three rounds of the city; memory must stay level
 ```
+
+`?at=2026-07-01T18:00Z` after the page address moves the calendar, to see another season.
 
 ## How it is put together
 
 | file | what it owns |
 |---|---|
-| `zone.json`, `bake.py` | which part of the city, and open data → `tiles/` |
-| `src/world.js` | heights, walls, streets, tiles in memory |
-| `src/sim.js` | the rules at a fixed 1/60 s: walking, car, tram, boat, traffic, people, places, route, bot |
-| `src/places.js` | the ten places and their one-line facts |
-| `src/ground.js`, `build.js`, `nature.js`, `things.js` | ground, houses, sky, water and trees, street furniture |
-| `src/marks.js`, `cars.js` | landmarks, bridges, the fountain; vehicles and people |
-| `src/main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, light, map, hands, sound, words |
+| `zone.json`, `bake.py`, `textures.py` | which part of the city; open data → `tiles/`; photographs → `tex.js` |
+| `src/world.js`, `nav.js` | heights, walls, streets, squares in memory; ways for wheels and for feet |
+| `src/body.js` | anything that can be hit: weight, blows, friction, dents |
+| `src/sim.js` | the rules at a fixed 1/60 s: walking, driving, tram, boat, traffic, people |
+| `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; ten sights |
+| `src/city.js` | brings squares in and out around the player, a few milliseconds a frame |
+| `src/kit.js`, `tex.js`, `sky.js`, `post.js` | materials that get wet, snowed on and lit by lamps; surfaces; sky and light; mirrors, corners, glow, tone |
+| `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
+| `src/skin.js`, `people.js`, `cars.js`, `trams.js` | bodies from distance fields, clothes by weather, vehicles |
+| `src/view.js`, `chart.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
-`world.js` and `sim.js` never import three.js, so the checks run them without a browser. The page's frame has
-no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
+`world`, `nav`, `body`, `sim`, `time`, `life` and `talk` never import three.js, so the checks run them without a
+browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
 
 ## Making the city bigger
 
 1. In `zone.json` widen `columns` or `rows`. A square is 400 m; column 0, row 0 starts at `origin`.
-2. `python3 -m venv VENV && VENV/bin/pip install numpy scipy shapely rasterio`, then
-   `VENV/bin/python bake.py --cache CACHE`. The first run downloads the data, the next ones take half a minute.
-3. `node tools/check.mjs`: every place must be reachable, nothing may stand on a street.
+2. `python3 -m venv VENV && VENV/bin/pip install numpy scipy shapely rasterio pillow`, then
+   `VENV/bin/python bake.py --cache CACHE`. The first run downloads the data, the next ones take two minutes.
+3. `tools/check.sh`: every sight must be reachable, nothing may stand on a street.
    Trams need two track lines that meet at both ends. Without such a pair the city has no trams, and
    `check.mjs` fails.
 4. Give a new landmark its OpenStreetMap way id in `landmarks` (`zone.json`), a function in `src/marks.js` and a
    row in `src/places.js`. Until then it stands as an ordinary house of the right size.
 5. `node tools/pack.mjs`, then play it with `tools/play.mjs`.
 
-All squares are loaded at the start (2.2 MB). Past roughly sixty squares, load and drop them around the
-player: `addSquare` and `dropSquare` in `world.js` are already made for that.
+The page loads `base.js`, `far.js` and `tex.js` at the start and then only the squares around the player, so more
+squares do not make the start slower.
 
 What stays out on purpose: military, energy and government sites are neither named nor marked.
 
@@ -60,4 +68,6 @@ What stays out on purpose: military, energy and government sites are neither nam
 | building heights | GlobalBuildingAtlas (TU Munich) | CC BY-NC 4.0: **non-commercial use only** |
 | trees | Meta and World Resources Institute, canopy height | CC BY 4.0 |
 | relief | Copernicus GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA | free, with this notice |
+| weather now | Open-Meteo.com, asked by the visitor's browser every 15 minutes | CC BY 4.0, free for non-commercial use |
+| surfaces | Poly Haven | CC0 |
 | renderer | three.js | MIT |

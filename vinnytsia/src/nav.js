@@ -1,0 +1,64 @@
+// The way from one place to another by street: for the line on the map, for drivers and for people on foot.
+import { B, along, clamp, deck, finished, inside, ht, project, roadAt, wrap } from './world.js';
+const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
+export const side = (q, o) => ({ x: q.x - cos(q.a) * o, z: q.z + sin(q.a) * o });       // o metres to the right of a heading
+export const usable = e => e.fit ??= [0, e.len / 2, e.len].every(s => { const q = along(e, s); return finished(q.x, q.z, 8); });
+
+class Heap {
+  constructor() { this.a = []; }
+  add(k, v) { const a = this.a; let i = a.push([k, v]) - 1; while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; for (let i = 0; ;) { let k = i; for (const c of [i * 2 + 1, i * 2 + 2]) if (c < a.length && a[c][0] < a[k][0]) k = c; if (k === i) break; [a[k], a[i]] = [a[i], a[k]]; i = k; } } return top; }
+}
+/** Marks the streets one can both reach and leave: on foot, and by car with its one-way signs. Without this a way may begin in a yard that leads nowhere. */
+function reach() {
+  if (B.reach) return; B.reach = true; const good = B.edges.filter(usable);
+  const flood = (start, ways) => { const seen = new Uint8Array(B.nodes), q = [start]; seen[start] = 1; while (q.length) for (const m of ways[q.pop()]) if (!seen[m]) { seen[m] = 1; q.push(m); } return seen; }, lists = () => Array.from({ length: B.nodes }, () => []);
+  const any = lists(), on = lists(), off = lists(); for (const e of good) { any[e.a].push(e.b); any[e.b].push(e.a); on[e.a].push(e.b); off[e.b].push(e.a); if (!e.one) { on[e.b].push(e.a); off[e.a].push(e.b); } }
+  let best = null; for (const e of good.filter(e => e.rank < 4).slice(0, 40)) { const s = flood(e.a, any); let n = 0; for (const v of s) n += v; if (!best || n > best.n) best = { n, s, e }; } if (!best) return;
+  const f = flood(best.e.a, on), b = flood(best.e.a, off); for (const e of good) { e.foot = best.s[e.a] === 1; e.drive = [e.a, e.b].every(n => f[n] && b[n]); }
+}
+const nearest = (x, z, ok) => { let r = roadAt(x, z, ok); for (let k = 1; !r.e && k < 14; k++) for (let i = 0; i < 8 && !r.e; i++) r = roadAt(x + sin(i * .785) * k * 24, z + cos(i * .785) * k * 24, ok); return r; };
+/** A* over the streets. Returns { steps: [[edge, direction], ...], s0, s1, len } or null. walk: one-way signs do not count. */
+export function find(from, to, walk = false, limit = 9000) {
+  reach(); const fine = e => walk ? e.foot : e.drive, a = nearest(from.x, from.z, fine), z = nearest(to.x, to.z, fine), back = e => walk || !e.one; if (!a.e || !z.e) return null;
+  const goal = z.e, g = project(goal, to.x, to.z).s, s0 = a.s, END = -1, dist = new Map(), prev = new Map(), open = new Heap(), done = new Set(), slow = e => walk ? (e.rank < 3 ? 1.15 : 1) : ({ service: 2.4, living_street: 2, residential: 1.35, unclassified: 1.2 }[e.cls] || 1);
+  const est = n => { const p = B.at[n]; return p ? hyp(p[0] - to.x, p[1] - to.z) * .98 : 0; }, add = (n, d, p) => { if (d < (dist.get(n) ?? 1e9)) { dist.set(n, d); prev.set(n, p); open.add(d + (n === END ? 0 : est(n)), n); } };
+  add(a.e.b, (a.e.len - s0) * slow(a.e), [a.e, 1, null]); if (back(a.e)) add(a.e.a, s0 * slow(a.e), [a.e, -1, null]);
+  if (a.e === goal && (g >= s0 || back(goal))) add(END, Math.abs(g - s0), [goal, g >= s0 ? 1 : -1, null]);
+  for (let n = 0; open.a.length && n < limit; n++) {
+    const [, k] = open.pop(); if (done.has(k)) continue; done.add(k); if (k === END) break; const d = dist.get(k);
+    if (k === goal.a) add(END, d + g * slow(goal), [goal, 1, k]); if (k === goal.b && back(goal)) add(END, d + (goal.len - g) * slow(goal), [goal, -1, k]);
+    for (const [e, dir] of B.all[k]) if (fine(e) && (dir > 0 || back(e))) add(dir > 0 ? e.b : e.a, d + e.len * slow(e), [e, dir, k]);
+  }
+  if (!done.has(END)) return null; const steps = []; for (let n = END; n !== null;) { const p = prev.get(n); steps.unshift(p); n = p[2]; } return { steps, s0, s1: g, len: dist.get(END) };
+}
+const span = ({ steps, s0, s1 }, i) => { const [e, dir] = steps[i]; return [e, dir, i ? (dir > 0 ? 0 : e.len) : s0, i === steps.length - 1 ? s1 : dir > 0 ? e.len : 0]; };
+/** The line on the map and for the bot: [[x, z], ...] on the right side of the street. `against` is set when no legal way exists. */
+export function route(from, to, walk = false) {
+  const r = find(from, to, walk); if (!r) return walk ? [] : Object.assign(route(from, to, true), { against: true }); const out = [];
+  r.steps.forEach((_, i) => { const [e, dir, a, b] = span(r, i), n = Math.max(1, Math.ceil(Math.abs(b - a) / 5)); for (let k = 0; k <= n; k++) { const q = along(e, a + (b - a) * k / n); if (dir < 0) q.a += Math.PI; const p = side(q, e.one ? 0 : Math.min(2.6, e.w / 4)); out.push([p.x, p.z]); } }); return out;
+}
+const kerb = e => { if (e.cls === 'service' || e.dirt) return Math.max(.4, e.w / 2 - .7); if (e.bridge) { const q = along(e, e.len / 2), d = deck(q.x, q.z); if (d) return Math.max(e.w / 2 - .6, Math.min(e.w / 2 + 1.4, d.half - .9 - Math.abs(d.o))); } return e.w / 2 + 1.8; };
+/** The way on foot along the pavements: [[x, z], ...] from door to door, or null. */
+export function footway(from, to, hand = 0) {
+  const straight = hyp(from.x - to.x, from.z - to.z); if (straight < 26) return [[from.x, from.z], [to.x, to.z]]; const r = find(from, to, true, 2600); if (!r) return null;
+  const [e0, d0] = r.steps[0], q0 = along(e0, r.s0), h = hand || (((from.x - q0.x) * -cos(q0.a) + (from.z - q0.z) * sin(q0.a)) * d0 > 0 ? 1 : -1), out = [[from.x, from.z]];
+  r.steps.forEach((_, i) => { let [e, dir, a, b] = span(r, i); const cut = n => { let w = 0; for (const [o] of B.all[n]) if (o !== e && o.cls !== 'service') w = Math.max(w, o.w); return w ? Math.min(e.len * .42, w / 2 + 1.6) : 0; }, o = kerb(e) * h * dir;
+    if (i) a += dir * cut(dir > 0 ? e.a : e.b); if (i < r.steps.length - 1) b -= dir * cut(dir > 0 ? e.b : e.a); if ((b - a) * dir <= 0) return; const n = Math.max(1, Math.ceil(Math.abs(b - a) / 7)); for (let k = 0; k <= n; k++) { const p = side(along(e, a + (b - a) * k / n), o); out.push([p.x, p.z]); } });
+  out.push([to.x, to.z]); return out;
+}
+/** Where a house or a shop is entered: a point before the wall that looks to the street, and the way out of it. */
+export function door(h) {
+  if (h.door) return h.door; const a = h.a; if (!a) return h.door = { x: h.x, z: h.z, nx: 0, nz: 0 }; let best = null;
+  for (let i = 0; i < a.length; i += 2) { const j = (i + 2) % a.length, X = a[j] - a[i], Z = a[j + 1] - a[i + 1], l = hyp(X, Z); if (l < 2.2) continue; const nx = -Z / l, nz = X / l, x = (a[i] + a[j]) / 2 + nx * .7, z = (a[i + 1] + a[j + 1]) / 2 + nz * .7, r = roadAt(x, z), k = (r.e ? r.gap : 40) + (inside(x + nx, z + nz) ? 60 : 0) + (ht(x, z) < .3 ? 90 : 0); if (!best || k < best.k) best = { k, x, z, nx, nz }; }
+  return h.door = best || { x: h.x, z: h.z, nx: 0, nz: 0 };
+}
+/** A driver who uses only the keys a person has. */
+export function bot(way) {
+  let k = 0, slow = 0, rev = 0; return c => { if (!way.length) return { go: 0, turn: 0, brake: false, look: c.a, there: false };
+    while (k < way.length - 1 && hyp(way[k][0] - c.x, way[k][1] - c.z) < 4.5 + Math.abs(c.v || 0) * .45) k++;
+    const da = wrap(Math.atan2(way[k][0] - c.x, way[k][1] - c.z) - c.a), f = way[Math.min(way.length - 1, k + 4)], db = Math.abs(wrap(Math.atan2(f[0] - c.x, f[1] - c.z) - c.a)), want = 12.5 - Math.min(9, (Math.abs(da) + db) * 7), d = hyp(way.at(-1)[0] - c.x, way.at(-1)[1] - c.z), last = k >= way.length - 2 && d < 7;
+    slow = !last && Math.abs(c.v || 0) < .5 ? slow + 1 : 0; if (slow > 50) { rev = 75; slow = -40; } if (rev-- > 0) return { go: -1, turn: clamp(da * 2.4, -1, 1), brake: false, look: c.a, there: false };
+    return { go: last ? (c.v > .4 ? -1 : 0) : (c.v || 0) < want ? .8 : (c.v || 0) > want + 1.5 ? -.7 : 0, turn: clamp(-da * 2.4, -1, 1), brake: false, look: c.a, there: last && Math.abs(c.v || 0) < 1.2 };
+  };
+}

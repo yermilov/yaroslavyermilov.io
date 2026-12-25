@@ -1,71 +1,84 @@
-// The ground of one finished square: a mesh every 4 m and a painted picture of streets, lawns and marks; and the paper rim around the city.
+// The ground: near us a mesh every 4 m with real surfaces chosen by a drawn plan of streets, pavements and lawns; far away one coarse sheet of the whole city.
 import * as T from 'three';
-import { B, along, deck, ht, rnd, squares } from './world.js';
-import { NOISE, U, canvas, texture } from './kit.js';
+import { B, along, deck, ht, rnd } from './world.js';
+import { RIPPLE, canvas, share, texture } from './kit.js';
+import { TEX } from './tex.js';
 
-const patch = (m, kind) => {
-  m.userData.kind = kind; m.onBeforeCompile = s => {
-    s.uniforms.tK = { value: kind }; s.uniforms.uN = U.night;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwP=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wP;uniform sampler2D tK;float gRough=.92;${NOISE}`).replace('#include <map_fragment>', `#include <map_fragment>
-{vec3 k=texture2D(tK,vMapUv).rgb;vec2 p=wP.xz;float d=length(cameraPosition-wP),n1=smoothstep(42.,8.,d),n2_=smoothstep(170.,30.,d);
-float a=n2(p*.33),b=n2(p*1.7),c=n2(p*9.),e=h12(floor(p*38.));
-vec3 g=diffuseColor.rgb;g*=1.+(a-.5)*.42*n2_+(b-.5)*.38*n2_+(n2(p*vec2(17.,23.))-.5)*.75*n1;g=mix(g,g*vec3(1.16,1.08,.72),smoothstep(.55,.8,n2(p*.12))*.6);
-vec2 t=p*vec2(2.5,5.);t.x+=step(1.,mod(t.y,2.))*.5;vec2 f=fract(t);float j=smoothstep(.0,.05,f.x)*smoothstep(.0,.09,f.y);vec3 v=diffuseColor.rgb*(1.+(h12(floor(t))-.5)*.22*n1+(a-.5)*.1)*mix(1.,.72+.28*j,n1);
-vec3 s=diffuseColor.rgb*(1.+(e-.5)*.2*n1+(c-.5)*.1*n1+(a-.5)*.16+(b-.5)*.08);vec2 pq=p*vec2(.22,.31)+.35*vec2(b,c);float patch_=step(.86,h12(floor(pq)));s*=1.-.13*patch_*n2_;
-float w=k.r+k.g+k.b+.001;diffuseColor.rgb=(g*k.r+v*k.g+s*k.b)/w+diffuseColor.rgb*max(0.,1.-w);gRough=mix(.96,.8,k.b/w)-.12*k.b*smoothstep(.6,.8,b);}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=gRough;');
+const patch = (m, plan) => {
+  m.onBeforeCompile = s => {
+    share(s); s.uniforms.tK = { value: plan };
+    s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nuniform sampler2D tK;vec2 gTilt=vec2(0.);float gRough=.9;${TEX}${RIPPLE}`).replace('#include <map_fragment>', `
+{vec3 k=texture2D(tK,vMapUv).rgb,tint=texture2D(map,vMapUv).rgb;vec2 p=vWp.xz;float D=length(cameraPosition-vWp),near=smoothstep(60.,14.,D),mid=smoothstep(260.,60.,D);
+float big=n2(p*.045),mdm=n2(p*.31),fw=.5*fwidth(k.r)+.5*fwidth(k.g)+.5*fwidth(k.b)+.04;
+float r=smoothstep(.5-fw,.5+fw,k.r),v=smoothstep(.5-fw,.5+fw,k.g),e=smoothstep(.5-fw*1.6,.5+fw*1.6,k.b+(n2(p*2.3)-.5)*.5*step(.03,k.b));
+vec3 c0,n0,c1,n1,g,gn;float grow=uGrass;
+lay(p*.42,5.,c0,n0);lay(p*.36,6.,c1,n1);float bald=smoothstep(.45,.75,n2(p*.21)*.6+n2(p*1.3)*.4+(.45-grow*.45));g=mix(c0*mix(vec3(.120,.098,.052),vec3(.066,.098,.028),grow)*(.75+.5*mdm),c1*vec3(.082,.064,.042),bald*(1.-.55*grow));gn=mix(n0,n1,bald*.7);g*=mix(vec3(1.),tint*4.2,.45);
+vec3 c=g,n=gn;float rough=.95,dry=0.,flatness=0.;
+if(e>.003){vec3 q,w;lay(p*.45,8.,q,w);vec3 z=q*tint*.62*(.8+.4*mdm);c=mix(c,z,e);n=mix(n,w,e);rough=mix(rough,.92,e);}
+if(v>.003){vec3 q,w;float plaza=step(tint.b*1.02,tint.r*.78);if(plaza>.5)lay(p*.40,4.,q,w);else{q=tone(p*.52,2.);w=bump(p*.52,2.);}vec3 z=q*tint*(.80+.4*big)*(.9+.2*mdm);c=mix(c,z,v);n=mix(n,w,v);rough=mix(rough,.84,v);flatness=max(flatness,v*.35);}
+if(r>.003){vec3 q,w,q2,w2;lay(p*.33,0.,q,w);lay(p*.29,1.,q2,w2);float old=smoothstep(.42,.6,n2(p*.07+3.)*.7+n2(p*.5)*.3),cut=step(.90,h12(floor(p*vec2(.13,.21)+.4*mdm)));vec3 z=mix(q,q2,old)*tint*(.74+.42*big+.16*mdm)*(1.-.24*cut);w=mix(w,w2,old);
+vec2 cr=p*.55+vec2(n2(p*1.1),n2(p*1.1+9.))*1.6;float vein=abs(n2(cr)-.5);z*=1.-.55*near*old*smoothstep(.016,.004,vein);c=mix(c,z,r);n=mix(n,w,r);rough=mix(rough,.80,r);flatness=max(flatness,r);}
+c*=1.-.16*mid*(1.-near)*0.;diffuseColor.rgb=c;gTilt=-n.xy*(.9+.3*near)*mix(1.,.7,flatness);gRough=rough;
+float low=smoothstep(.52,.72,n2(p*.13+31.)*.62+n2(p*.61)*.38+(.5-n.z)*.22)*flatness,pool=smoothstep(.34,.62,uWet*(.55+low*.75)-.16)*step(.2,uWet)*low*(1.-uSnow),film=uWet*flatness*(1.-uSnow*.8);
+diffuseColor.rgb*=mix(1.,.62,pool);gTilt*=(1.-pool)*(1.-.25*film);gRough=mix(gRough,.12,pool);gMirror=max(film*(.60+.10*n.z),pool);if(uSnow>.01&&r>.01){float tr=smoothstep(.94,.84,k.r)*r,sl=smoothstep(.35,.75,n2(p*vec2(.35,.35))*.6+n2(p*2.7)*.4);gDry=clamp(tr*(.55+.45*sl)+r*.42*sl,0.,1.);diffuseColor.rgb*=1.-.35*gDry;gRough=mix(gRough,.55,gDry);}
+if(pool>.02&&uRain>.01)gTilt+=drops(p*2.,uTime,min(1.,uRain*1.3))*.25*pool*near;
+float far_=smoothstep(150.,205.,max(abs(p.x-lampBox.x),abs(p.y-lampBox.y)));if(uN>0.)totalEmissiveRadiance+=c*vec3(1.,.72,.42)*uN*far_*(r*.55+v*.4+.03);}`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{vec3 q=transformDirectionByInverseViewMatrix(normal,viewMatrix);normal=normalize((viewMatrix*vec4(normalize(q+vec3(gTilt.x,0.,gTilt.y)),0.)).xyz);}');
   }; m.customProgramCacheKey = () => 'ground'; return m;
 };
-const AREAS = [['#7b8c50', '#f00'], ['#65763f', '#f00'], ['#b9a894', '#0f0'], ['#6f9c58', '#f00'], ['#75757a', '#00f'], ['#d8c698', '#800'], ['#8d6a5a', '#f00'], ['#b08468', '#800'], ['#a39a88', '#770']];
+// lawn, wood, plaza, pitch, parking, sand, bed, playground, works: the paint, and the kind of surface: red asphalt, green paving, blue gravel, black grass
+const AREAS = [['#6d7a4a', '#000'], ['#56603c', '#000'], ['#a9886a', '#0f0'], ['#5f8a4a', '#000'], ['#5e5e62', '#f00'], ['#c9b68a', '#00f'], ['#7a5a4c', '#000'], ['#a08a68', '#00f'], ['#8a847a', '#00f']];
 
-/** Paints in small steps so that the game does not stop: a generator, `yield` after each piece of work. */
+/** Draws the plan in small steps so that the game does not stop: a generator, `yield` after each piece of work. */
 function* paint(s, P) {
-  const T0 = B.tile, k = P / T0, [cv, g] = canvas(P), [ck, q] = canvas(P / 2); q.scale(.5, .5); const X = x => (x - s.x0) * k, Z = z => (z - s.z0) * k;
-  const path = (a, st = 2) => { for (const c of [g, q]) { c.beginPath(); for (let i = 0; i < a.length; i += st) c[i ? 'lineTo' : 'moveTo'](X(a[i]), Z(a[i + 1])); } };
-  const stroke = (w, c, kind, dash = null) => { g.lineWidth = w * k; g.strokeStyle = c; if (dash) g.setLineDash(dash.map(v => v * k)); g.stroke(); g.setLineDash([]); if (kind) { q.lineWidth = w * k; q.strokeStyle = kind; q.stroke(); } };
-  for (const c of [g, q]) c.lineCap = c.lineJoin = 'round';
-  g.fillStyle = '#8b8a66'; g.fillRect(0, 0, P, P); q.fillStyle = '#c00'; q.fillRect(0, 0, P, P);
-  for (let i = 0; i < 420; i++) { const h = i + s.i * 77 + s.j * 991, r = (3 + rnd(h) * 16) * k; g.fillStyle = ['rgba(120,140,70,.13)', 'rgba(158,140,108,.15)', 'rgba(90,112,58,.12)', 'rgba(170,158,130,.13)'][i % 4]; g.beginPath(); g.arc(rnd(h + .1) * P, rnd(h + .2) * P, r, 0, 7); g.fill(); }
-  yield;
-  for (const [kind, a, holes] of s.area) { path(a); for (const h of holes) for (const c of [g, q]) { for (let i = 0; i < h.length; i += 2) c[i ? 'lineTo' : 'moveTo'](X(h[i]), Z(h[i + 1])); c.closePath(); } g.fillStyle = AREAS[kind][0]; q.fillStyle = AREAS[kind][1]; g.fill('evenodd'); q.fill('evenodd'); if (kind === 3) { path(a); g.closePath(); stroke(.18, '#e9efe0'); } }
-  yield;
-  const own = Object.values(B.marks).map(m => m.r).filter(a => a[0] > s.x0 - 60 && a[0] < s.x0 + T0 + 60 && a[1] > s.z0 - 60 && a[1] < s.z0 + T0 + 60), roofs = [...s.b.filter(b => b[1] > 3.5).map(b => b[0]), ...own];
-  for (const b of s.b) if (b[4] !== 2 && b[4] !== 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(4.4, 'rgba(158,150,136,.85)', '#0b0'); }
-  yield;
-  const near = B.edges.filter(e => { if (e.bridge) { const q = along(e, e.len / 2); if (deck(q.x, q.z)) return false; } const p = e.p; for (let i = 0; i < p.length; i += 3) if (p[i] > s.x0 - 25 && p[i] < s.x0 + T0 + 25 && p[i + 1] > s.z0 - 25 && p[i + 1] < s.z0 + T0 + 25) return true; return false; }).sort((a, b) => b.rank - a.rank);
-  for (const [kind, w, a] of s.path) { path(a); if (kind === 1) stroke(w, '#a4926f', '#700'); else stroke(w + .3, '#8f887c', '#0f0'), path(a), stroke(w, kind === 2 ? '#a9a49a' : '#b1a898', '#0f0'); }
-  yield;
-  for (const e of near) if (e.cls !== 'service') { path(e.p, 3); stroke(e.w + 5.4, '#8c857b', '#0f0'); } for (const e of near) if (e.cls !== 'service') { path(e.p, 3); stroke(e.w + 5, e.rank < 5 ? '#b3aa9c' : '#a8a092', '#0f0'); }
-  yield;
-  for (const e of near) { path(e.p, 3); stroke(e.w + .3, '#6d6a66', '#00f'); }
-  for (const e of near) { path(e.p, 3); stroke(e.w, e.cls === 'service' ? '#6c6b6c' : e.rank < 5 ? '#4f5055' : '#5b5b5f', '#00f'); }
-  yield;
-  for (const e of near) if (e.cls !== 'service') for (const o of e.w > 9 ? [-e.w * .37, -e.w * .13, e.w * .13, e.w * .37] : [-e.w * .22, e.w * .22]) { path(shift(e, o, 2)); stroke(.9, 'rgba(30,30,34,.13)'); }
-  for (const l of B.rail) { path(l.p, 3); stroke(2.3, 'rgba(112,106,99,.75)'); g.lineCap = 'butt'; for (const o of [-.62, -.38, .38, .62]) { path(shift(l, o)); stroke(.1, 'rgba(30,28,28,.35)'); } path(l.p, 3); stroke(2.2, 'rgba(40,38,36,.3)', null, [.09, 1.9]); g.lineCap = 'round'; }
-  yield;
-  const white = '#dcdad2'; for (const e of near) if (e.rank < 5 && e.len > 22) {
-    const cut = n => B.out[n].length > 2 ? 8 : 0, a = cut(e.a), b = cut(e.b); if (e.len - a - b < 8) continue; const line = (o, dash, w = .15) => { path(shift(e, o, 1, a, b)); g.lineCap = 'butt'; stroke(w, white, null, dash); g.lineCap = 'round'; };
-    const rail = B.rail.length && e.w >= 11.4 && e.w < 12.4; if (e.one) { if (e.w > 6) line(0, [3, 5]); } else if (e.w > 12.4) { line(-.14, null); line(.14, null); line(e.w / 4, [3, 5]); line(-e.w / 4, [3, 5]); } else if (!rail) line(0, a || b ? [3, 5] : [3, 5]);
-  }
-  for (const p of s.prop) if (p[0] === 'zebra') { const [, x, z, a, w] = p; for (let o = -w / 2 + .5; o < w / 2 - .2; o += 1) { g.save(); g.translate(X(x + Math.cos(a) * o), Z(z - Math.sin(a) * o)); g.rotate(-a); g.fillStyle = '#e4e1d8'; g.fillRect(-.25 * k, -1.9 * k, .5 * k, 3.8 * k); g.restore(); } }
-  yield;
-  g.lineJoin = 'miter'; for (const a of roofs) for (const [w, o] of [[3.4, .1], [1.7, .16], [.7, .22]]) { path(a); g.closePath(); g.lineWidth = w * k; g.strokeStyle = `rgba(38,32,30,${o})`; g.stroke(); }
-  yield; return [cv, ck];
+  const T0 = B.tile, [ct, g] = canvas(P / 2), [ck, q] = canvas(P), kt = P / 2 / T0, kk = P / T0; g.setTransform(kt, 0, 0, kt, -s.x0 * kt, -s.z0 * kt); q.setTransform(kk, 0, 0, kk, -s.x0 * kk, -s.z0 * kk);
+  const path = (a, st = 2) => { for (const c of [g, q]) { c.beginPath(); for (let i = 0; i < a.length; i += st) c[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); } }, stroke = (w, c, kind) => { g.lineWidth = w; g.strokeStyle = c; g.stroke(); if (kind) { q.lineWidth = w; q.strokeStyle = kind; q.stroke(); } };
+  for (const c of [g, q]) c.lineCap = c.lineJoin = 'round'; g.fillStyle = '#7c7d5c'; g.fillRect(s.x0, s.z0, T0, T0); q.fillStyle = '#000'; q.fillRect(s.x0, s.z0, T0, T0);
+  for (const [kind, a, holes] of s.area) { path(a); for (const h of holes) for (const c of [g, q]) { for (let i = 0; i < h.length; i += 2) c[i ? 'lineTo' : 'moveTo'](h[i], h[i + 1]); c.closePath(); } g.fillStyle = AREAS[kind][0]; q.fillStyle = AREAS[kind][1]; g.fill('evenodd'); q.fill('evenodd'); }
+  yield; for (const b of s.b) if (b[4] !== 2 && b[4] !== 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(4.2, '#8d877d', '#0f0'); } else if (b[4] === 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(2.2, '#8a8478', '#0f0'); }
+  yield; const near = streets(s, 25); for (const [kind, w, a] of s.path) { path(a); if (kind === 1) stroke(w, '#9a8a6a', '#00f'); else stroke(w + .2, kind === 2 ? '#a19c92' : '#9a9286', '#0f0'); }
+  for (const e of near) if (e.cls !== 'service' && !e.dirt) { path(e.p, 3); stroke(e.w + 5, e.rank < 5 ? '#97908a' : '#8f8980', '#0f0'); }
+  yield; for (const e of near) { path(e.p, 3); if (e.dirt) stroke(e.w, '#8f8066', '#00f'); else stroke(e.w, e.cls === 'service' ? '#626164' : e.rank < 5 ? '#4a4b50' : '#55555a', '#f00'); }
+  for (const e of near) if (e.cls !== 'service' && !e.dirt) for (const o of e.w > 9 ? [-e.w * .37, -e.w * .13, e.w * .13, e.w * .37] : [-e.w * .22, e.w * .22]) { path(shift(e, o)); stroke(.8, 'rgba(24,24,28,.14)', '#cc0000'); }
+  for (const l of B.lines) if (passes(l.p, s, 10)) { path(l.p, 3); stroke(2.2, 'rgba(120,112,104,.55)'); } yield; return [ct, ck];
 }
+const passes = (p, s, r) => { for (let i = 0; i < p.length; i += 3) if (p[i] > s.x0 - r && p[i] < s.x0 + B.tile + r && p[i + 1] > s.z0 - r && p[i + 1] < s.z0 + B.tile + r) return true; return false; };
+export const streets = (s, r) => (B.by.get(s.key) || []).filter(e => { if (e.bridge) { const q = along(e, e.len / 2); if (deck(q.x, q.z)) return false; } return r > 0 ? true : passes(e.p, s, r); }).sort((a, b) => b.rank - a.rank);
 /** A street's middle line moved o metres to the right, without its first a and last b metres. */
-export function shift(e, o, y = 1, a = 0, b = 0) { const out = [], n = Math.max(1, Math.ceil((e.len - a - b) / 4)); for (let i = 0; i <= n; i++) { const q = along(e, a + (e.len - a - b) * i / n); out.push(q.x - Math.cos(q.a) * o, q.z + Math.sin(q.a) * o); } return out; }
+export function shift(e, o, a = 0, b = 0) { const out = [], n = Math.max(1, Math.ceil((e.len - a - b) / 4)); for (let i = 0; i <= n; i++) { const q = along(e, a + (e.len - a - b) * i / n); out.push(q.x - Math.cos(q.a) * o, q.z + Math.sin(q.a) * o); } return out; }
+
+let paintM; const white = () => paintM ||= (() => { const m = new T.MeshStandardMaterial({ color: '#d5d3cb', roughness: .7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); m.onBeforeCompile = s => { share(s); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'if(n2(vWp.xz*7.)*.6+n2(vWp.xz*1.1)*.4<.30)discard;diffuseColor.rgb*=.72+.4*n2(vWp.xz*3.);').replace('#include <opaque_fragment>', 'gMirror=max(gMirror,uWet*.5*(1.-uSnow));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'white'; return m; })();
+/** Lanes, stop lines and crossings: thin white pieces that lie on the ground. */
+function lines(s) {
+  const p = [], T0 = B.tile, mine = (x, z) => x >= s.x0 && x < s.x0 + T0 && z >= s.z0 && z < s.z0 + T0, piece = (x, z, a, l, w) => { if (!mine(x, z)) return; const n = Math.ceil(l / 1.4), S = Math.sin(a), C = Math.cos(a), at = (f, o) => { const X = x + S * f - C * o, Z = z + C * f + S * o; return [X, ht(X, Z) + .012, Z]; }; for (let i = 0; i < n; i++) { const f0 = l * (i / n - .5), f1 = l * ((i + 1) / n - .5), A = at(f0, -w / 2), Q = at(f0, w / 2), D = at(f1, w / 2), E = at(f1, -w / 2); p.push(...A, ...Q, ...D, ...A, ...D, ...E); } };
+  for (const e of streets(s, 0)) if (e.rank < 5 && e.len > 22) {
+    const cut = n => B.out[n].length > 2 ? 9 : 0, a = cut(e.a), b = cut(e.b); if (e.len - a - b < 8) continue; const line = (o, dash, w = .13) => { const step = dash ? dash[0] + dash[1] : 4; for (let d = a; d + (dash ? dash[0] : 4) <= e.len - b; d += step) { const l = dash ? dash[0] : 4.05, c = along(e, d + l / 2); piece(c.x - Math.cos(c.a) * o, c.z + Math.sin(c.a) * o, c.a, l, w); } };
+    if (e.one) { const n = Math.max(1, Math.round(e.w / 3.4)); for (let i = 1; i < n; i++) line((i / n - .5) * e.w, [3, 5]); } else if (e.w > 12.4) { line(-.16); line(.16); line(e.w / 4, [3, 5]); line(-e.w / 4, [3, 5]); } else line(0, [3, 5]);
+    if (!e.one && b && B.signal.has(e.b)) { const c = along(e, e.len - b - .4); piece(c.x - Math.cos(c.a) * e.w / 4, c.z + Math.sin(c.a) * e.w / 4, c.a + Math.PI / 2, e.w / 2 - .5, .38); } if (!e.one && a && B.signal.has(e.a)) { const c = along(e, a + .4); piece(c.x + Math.cos(c.a) * e.w / 4, c.z - Math.sin(c.a) * e.w / 4, c.a + Math.PI / 2, e.w / 2 - .5, .38); }
+  }
+  for (const q of s.prop) if (q[0] === 'zebra') { const [, x, z, a, w] = q; for (let o = -w / 2 + .5; o < w / 2 - .2; o += 1) piece(x + Math.cos(a) * o, z - Math.sin(a) * o, a, 3.8, .5); }
+  if (!p.length) return null; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); const n = new Float32Array(p.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new T.BufferAttribute(n, 3)); const m = new T.Mesh(g, white()); m.receiveShadow = true; m.renderOrder = 1; return m;
+}
 
 export function* groundOf(s, P, aniso) {
   const n = s.n, p = new Float32Array(n * n * 3), N = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), ix = new Uint32Array((n - 1) ** 2 * 6), D = 4; let k = 0;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i, x = s.x0 + i * D, z = s.z0 + j * D, y = s.y[o] / 50; p.set([x, y, z], o * 3); const l = i ? s.y[o - 1] / 50 : ht(x - D, z), r = i < n - 1 ? s.y[o + 1] / 50 : ht(x + D, z), u = j ? s.y[o - n] / 50 : ht(x, z - D), d = j < n - 1 ? s.y[o + n] / 50 : ht(x, z + D), h = Math.hypot(l - r, 2 * D, u - d); N.set([(l - r) / h, 2 * D / h, (u - d) / h], o * 3); uv.set([i / (n - 1), 1 - j / (n - 1)], o * 2); if (i < n - 1 && j < n - 1) { ix.set([o, o + n, o + 1, o + 1, o + n, o + n + 1], k); k += 6; } }
-  yield; const [cv, ck] = yield* paint(s, P), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(ix, 1));
-  const m = new T.Mesh(g, patch(new T.MeshStandardMaterial({ map: texture(cv, true, aniso), roughness: .9 }), texture(ck, false, 4))); m.receiveShadow = true; m.userData.own = true; return m;
+  for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) { const o = j * n + i, x = s.x0 + i * D, z = s.z0 + j * D, y = s.y[o] / 50; p.set([x, y, z], o * 3); const l = i ? s.y[o - 1] / 50 : ht(x - D, z), r = i < n - 1 ? s.y[o + 1] / 50 : ht(x + D, z), u = j ? s.y[o - n] / 50 : ht(x, z - D), d = j < n - 1 ? s.y[o + n] / 50 : ht(x, z + D), h = Math.hypot(l - r, 2 * D, u - d); N.set([(l - r) / h, 2 * D / h, (u - d) / h], o * 3); uv.set([i / (n - 1), 1 - j / (n - 1)], o * 2); if (i < n - 1 && j < n - 1) { ix.set([o, o + n, o + 1, o + 1, o + n, o + n + 1], k); k += 6; } } if (j % 34 === 33) yield; }
+  yield; const [ct, ck] = yield* paint(s, P), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(ix, 1));
+  const G = new T.Group(), plan = texture(ck, false, aniso), m = new T.Mesh(g, patch(new T.MeshStandardMaterial({ map: texture(ct, true, aniso), roughness: .9 }), plan)); m.receiveShadow = true; m.userData.own = true; m.userData.also = plan; G.add(m); yield; const l = lines(s); if (l) G.add(l); return G;
 }
-/** The part of the city that is not built yet: paper ground with the streets drawn on it. */
-export function rim() {
-  const [x0, x1, z0, z1] = B.rim, W = x1 - x0, H = z1 - z0, k = 2048 / W, [cv, g] = canvas(2048, Math.round(H * k)); g.fillStyle = '#e6dfd0'; g.fillRect(0, 0, cv.width, cv.height);
-  g.strokeStyle = 'rgba(120,140,165,.28)'; g.lineWidth = 1; for (let x = x0; x <= x1; x += 100) { g.beginPath(); g.moveTo((x - x0) * k, 0); g.lineTo((x - x0) * k, cv.height); g.stroke(); } for (let z = z0; z <= z1; z += 100) { g.beginPath(); g.moveTo(0, (z - z0) * k); g.lineTo(cv.width, (z - z0) * k); g.stroke(); }
-  g.lineCap = g.lineJoin = 'round'; for (const pass of [0, 1]) for (const e of B.edges) { if (e.cls === 'service' && !pass) continue; g.beginPath(); for (let i = 0; i < e.p.length; i += 3) g[i ? 'lineTo' : 'moveTo']((e.p[i] - x0) * k, (e.p[i + 1] - z0) * k); g.lineWidth = Math.max(1, (e.w + (pass ? 0 : 5)) * k); g.strokeStyle = pass ? '#c3bcb0' : '#f3eee2'; g.stroke(); }
-  const G = B.ground, p = [], uv = [], ix = [], [a, b, c, d] = B.box; for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) { const x = G.x0 + i * G.step, z = G.z0 + j * G.step; p.push(x, G.y[j * G.w + i] / 50 - .02, z); uv.push((x - x0) / W, 1 - (z - z0) / H); if (i < G.w - 1 && j < G.h - 1 && !(x >= a && x < b && z >= c && z < d)) { const o = j * G.w + i; ix.push(o, o + G.w, o + 1, o + 1, o + G.w, o + G.w + 1); } }
-  const ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(p, 3)); ge.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); ge.setIndex(ix); ge.computeVertexNormals(); const m = new T.Mesh(ge, new T.MeshStandardMaterial({ map: texture(cv), roughness: 1 })); m.receiveShadow = true; return m;
+/** The whole city from far away: streets, woods and yards on a coarse sheet; squares that stand in detail are left out. */
+export function wide(phone) {
+  const [x0, x1, z0, z1] = B.rim, W = x1 - x0, H = z1 - z0, k = (phone ? 1536 : 3072) / W, [cv, g] = canvas(Math.round(W * k), Math.round(H * k)); g.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); g.fillStyle = '#75765a'; g.fillRect(x0, z0, W, H); g.lineCap = g.lineJoin = 'round';
+  for (let i = 0; i < 2600; i++) { const r = 14 + rnd(i) * 60; g.fillStyle = ['rgba(96,104,62,.16)', 'rgba(140,128,98,.14)', 'rgba(84,92,56,.16)', 'rgba(150,142,120,.12)'][i % 4]; g.beginPath(); g.arc(x0 + rnd(i + .1) * W, z0 + rnd(i + .2) * H, r, 0, 7); g.fill(); }
+  const line = (a, st) => { g.beginPath(); for (let i = 0; i < a.length; i += st) g[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); }; for (const [kind, a] of B.land) { line(a, 2); g.fillStyle = AREAS[kind][0]; g.fill(); } for (const e of B.edges) { line(e.p, 3); if (e.cls !== 'service') { g.lineWidth = e.w + 4; g.strokeStyle = '#8f8980'; g.stroke(); } } for (const e of B.edges) { line(e.p, 3); g.lineWidth = Math.max(3, e.w); g.strokeStyle = e.dirt ? '#8f8066' : '#55555a'; g.stroke(); }
+  const G = B.ground, p = [], uv = [], ix = []; for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) { const x = G.x0 + i * G.step, z = G.z0 + j * G.step; p.push(x, G.y[j * G.w + i] / 50 - .05, z); uv.push((x - x0) / W, 1 - (z - z0) / H); if (i < G.w - 1 && j < G.h - 1) { const o = j * G.w + i; ix.push(o, o + G.w, o + 1, o + 1, o + G.w, o + G.w + 1); } }
+  const nx = Math.round(W / B.tile), nz = Math.round(H / B.tile), d = new Uint8Array(nx * nz), done = new T.DataTexture(d, nx, nz, T.RedFormat); done.needsUpdate = true; const ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(p, 3)); ge.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); ge.setIndex(ix); ge.computeVertexNormals();
+  const m = new T.Mesh(ge, new T.MeshStandardMaterial({ map: texture(cv), roughness: .95 })); m.material.onBeforeCompile = s => { share(s); s.uniforms.tDone = { value: done }; s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D tDone;').replace('#include <map_fragment>', `if(texture2D(tDone,vec2(vMapUv.x,1.-vMapUv.y)).r>.5)discard;{vec3 c=texture2D(map,vMapUv).rgb;c*=c*2.1;c*=.8+.4*n2(vWp.xz*.08)*(.7+.6*n2(vWp.xz*.5));float street=1.-smoothstep(.02,.07,max(c.r,c.g)-c.b*.92);c=mix(c,c*mix(vec3(1.25,1.02,.72),vec3(1.),uGrass),1.-street);diffuseColor.rgb=c;if(uN>0.)totalEmissiveRadiance+=c*vec3(1.,.70,.40)*uN*street*.6;}`); }; m.receiveShadow = false;
+  return { m, done(key, on) { const [i, j] = key.split('_').map(Number), a = i - Math.round(x0 / B.tile), b = j - Math.round(z0 / B.tile); d[b * nx + a] = on ? 255 : 0; done.needsUpdate = true; } };
+}
+/** The river and the ponds: one sheet at height 0. The mirror on it is made in post.js. */
+export function water() {
+  const [x0, x1, z0, z1] = B.rim, g = new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), boat = { value: new T.Vector4() };
+  const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#000', roughness: 1 })); m.material.defines.DRY = ''; m.material.onBeforeCompile = s => { share(s); s.uniforms.boat = boat; s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nuniform vec4 boat;').replace('#include <map_fragment>', `{vec2 p=vWp.xz,b=p-boat.xy;float al=dot(b,vec2(sin(boat.z),cos(boat.z))),off=dot(b,vec2(cos(boat.z),-sin(boat.z))),back=-al;float foam=boat.w*smoothstep(-1.,1.,back)*exp(-back*.09)*smoothstep(1.5+back*.05,.2,abs(off));
+diffuseColor.rgb=mix(vec3(.014,.022,.018)*(.8+.5*fbm(p*.03)),vec3(.55),clamp(foam*(.4+.8*n2(p*2.6-uTime)),0.,.8));gMirror=1.-clamp(foam,0.,.8);}`); }; m.receiveShadow = true; return { m, boat: boat.value };
 }

@@ -2,7 +2,7 @@
 /**
  * Vinnytsia, an open city on real map data: a Tier-3 game, framed by GameFrame.
  *
- * public/lab/vinnytsia/ is build output (game.js, index.html, tiles/): do not edit it by hand. The
+ * public/lab/vinnytsia/ is build output (game.js, index.html, tex.js, tiles/): do not edit it by hand. The
  * source, the data recipe and the way to widen the city are in /vinnytsia/ at the root of this repo.
  * The tiles are classic scripts, because the sandboxed frame has no origin and cannot fetch files.
  * The credits below are required by the data licences; links do not open from inside the frame.
@@ -29,6 +29,9 @@ const title = ua ? 'Гра «Вінниця: відкрите місто»' : 'G
     <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
     {ua ? 'Рельєф' : 'Relief'}: Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018,
     provided under COPERNICUS by the European Union and ESA; all rights reserved.
+    {ua ? 'Погода' : 'Weather'}: <a href="https://open-meteo.com/">Open-Meteo.com</a>,
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{ua ? '; її питає твій браузер' : '; your browser asks for it'}.
+    {ua ? 'Фото поверхонь' : 'Photographed surfaces'}: <a href="https://polyhaven.com/">Poly Haven</a>, CC0.
     {
       ua
         ? 'Дані спрощено й перероблено для гри, тож це не точна карта міста.'

@@ -1,0 +1,47 @@
+// The panels: a talk with a passer-by, the hour and the weather, words that people shout in the street.
+import * as T from 'three';
+import { TOPICS, Talk, cry } from './talk.js';
+import { named } from './time.js';
+import { say, t } from './words.js';
+
+const $ = q => document.querySelector(q), svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, CLOUD = '<path d="M7 17.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.1 3.5 3.5 0 0 1-.2 6.9z"/>', HIGH = '<path d="M7 13.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.200 6.600a3.500 3.500 0 0 1-.2 6.900z"/>';
+const ICON = { sun: '<circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2.200M12 19.300v2.200M2.500 12h2.200M19.300 12h2.200M5.300 5.300l1.500 1.500M17.200 17.200l1.500 1.500M18.700 5.300l-1.500 1.500M6.800 17.200l-1.500 1.500"/>', moon: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>', cloudy: CLOUD, partly: '<path d="M15.500 4.200v-1.700M20 6l1.100-1.100M21.500 10.500h1.300M11.300 6.200A4.200 4.200 0 0 1 19.500 9.500"/><path d="M6 19a3.600 3.600 0 0 1-.3-7.200 5 5 0 0 1 9.600 1 3.200 3.200 0 0 1-.2 6.200z"/>', rain: HIGH + '<path d="M8 17l-1.200 3.500M12.500 17l-1.200 3.500M17 17l-1.200 3.500"/>', drizzle: HIGH + '<path d="M9 17.500l-.6 1.700M14.500 17.500l-.6 1.700"/>', snow: HIGH + '<path d="M8 17.500v.1M12 20v.1M16 17.500v.1M8 21.500v.1M16 21.500v.1" stroke-width="2.800"/>', fog: '<path d="M4 8h12M7 12h13M4 16h11M18.500 16h1.500M19 8h1"/>' };
+const icon = (k, dark) => svg(ICON[k === 'clear' ? dark ? 'moon' : 'sun' : k === 'partly' && dark ? 'cloudy' : k]);
+const two = n => String(n).padStart(2, '0'), hhmm = h => `${two(h | 0)}:${two(Math.min(59, (h % 1) * 60 + 1e-6 | 0))}`, put = (e, s) => { if (e.textContent !== s) e.textContent = s; };
+
+/** The talk: the other one's words, up to five things to ask, and a line for one's own question. */
+export class Chat {
+  constructor({ mark, voice }) {
+    Object.assign(this, { mark, voice, talk: null, over: 0 }); this.box = $('#talk'); const send = () => { const i = $('#ask'), s = i.value.trim(); if (s) { i.value = ''; this.ask(s, s); } }; $('#send').addEventListener('click', send); $('#ask').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }); // not a form: the frame of the site is a sandbox, and forms do nothing there
+    $('#ask').placeholder = t('ask'); $('#ask').setAttribute('aria-label', t('ask')); $('#send').setAttribute('aria-label', t('send')); $('#bye').addEventListener('click', () => this.game?.endTalk('bye')); $('#bye').setAttribute('aria-label', t('close'));
+  }
+  open(game, p, again) { this.game = game; this.over = 0; this.talk = new Talk(game, p, again); this.box.hidden = false; document.body.classList.add('talking'); $('#ask').value = ''; this.put('', this.talk.hello()); }
+  put(q, line) { const k = this.talk; put($('#talk b'), say(k.who())); put($('#you'), q); put($('#line'), say(line)); this.keys = this.over ? [] : k.options(); $('#opts').replaceChildren(...this.keys.map((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`; b.lastChild.textContent = say(TOPICS[o]); b.addEventListener('click', () => this.ask(o, say(TOPICS[o]))); return b; })); $('#own').hidden = !!this.over; this.voice(k.p, say(line)); }
+  ask(what, shown) { if (!this.talk || this.over) return; const r = this.talk.ask(what); if (r.to) this.mark({ x: r.to.x, z: r.to.z, name: r.to.name }); if (r.end) this.over = 1.2 + say(r.text).length * .045; this.put(shown, r.text); if (r.end) $('#ask').blur(); }
+  pick(i) { if (this.keys?.[i]) this.ask(this.keys[i], say(TOPICS[this.keys[i]])); }
+  tick(dt) { if (this.over && (this.over -= dt) <= 0) { this.over = 0; this.game.endTalk('bye'); } }
+  close() { this.talk = null; this.over = 0; this.box.hidden = true; document.body.classList.remove('talking'); if (this.box.contains(document.activeElement)) document.activeElement.blur(); }
+}
+
+/** The hour and the weather: as in the real Vinnytsia now, or as one likes. `set({ hour, sky })`: null means «as now». */
+export class Air {
+  constructor(set) {
+    this.set = set; this.hour = null; this.sky = null; this.box = $('#air'); const w = $('#skies'); for (const k of ['now', 'clear', 'cloudy', 'rain', 'snow', 'fog']) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = (k === 'now' ? '' : icon(k)) + '<span></span>'; b.lastChild.textContent = t('w_' + k); b.addEventListener('click', () => { if (k === 'now') this.hour = this.sky = null; else this.sky = k; this.send(); }); w.append(b); }
+    const r = $('#hour'); r.setAttribute('aria-label', t('hour')); r.addEventListener('input', () => { this.hour = +r.value % 24; this.send(); }); $('#now').addEventListener('click', e => { this.show(); if (e.detail) $('#now').blur(); }); $('#airx').addEventListener('click', () => this.show(false)); $('#airx').setAttribute('aria-label', t('close'));
+  }
+  send() { this.set({ hour: this.hour, sky: this.sky }); this.told = ''; }
+  show(v = this.box.hidden) { this.box.hidden = !v; $('#now').setAttribute('aria-expanded', String(v)); }
+  /** Every few frames: the chip and, if open, the panel. */
+  draw(clock, w, dark, live) {
+    const k = named(w), T0 = Math.round(w.temp), s = `${hhmm(clock.h)}|${k}|${T0}|${dark}|${this.hour === null}|${this.sky}|${live}`; if (s === this.told) return; this.told = s; put($('#now b'), hhmm(clock.h)); const i = `${k}${dark}`; if (this.i !== i) { this.i = i; $('#now i').innerHTML = icon(k, dark); } put($('#now span'), `${T0 > 0 ? '+' : T0 < 0 ? '−' : ''}${Math.abs(T0)}°`); $('#now').setAttribute('aria-label', `${t('air')}: ${hhmm(clock.h)}, ${t('w_' + k)}, ${T0}°`); $('#now').title = t('air');
+    if (document.activeElement !== $('#hour')) $('#hour').value = clock.h; put($('#hm'), hhmm(clock.h)); const own = this.hour !== null || this.sky; put($('#src'), own ? t('own') : live ? t('live') : t('guess')); for (const b of $('#skies').children) b.setAttribute('aria-pressed', String(own ? this.sky === b.dataset.k : b.dataset.k === 'now'));
+  }
+}
+
+/** Words above the heads of people who shout. */
+export class Cries {
+  constructor() { this.l = []; this.v = new T.Vector3(); this.pool = Array.from({ length: 4 }, () => { const d = document.createElement('div'); d.className = 'cry'; d.hidden = true; $('#cries').append(d); return d; }); }
+  add(p, key) { const old = this.l.find(c => c.p === p); if (old) this.l.splice(this.l.indexOf(old), 1); if (this.l.length > 3) this.l.shift(); const s = say(cry(p, key)); this.l.push({ p, s, t: 1.6 + s.length * .05 }); return s; }
+  draw(dt, cam) { this.l = this.l.filter(c => (c.t -= dt) > 0 && !c.p.dead && !c.p.talk); this.pool.forEach((d, i) => { const c = this.l[i]; if (!c) { d.hidden = true; return; } this.v.set(c.p.x, (c.p.y || 0) + (c.p.fall ? 1 : 2.1), c.p.z); const far = this.v.distanceTo(cam.position); this.v.project(cam); const on = this.v.z < 1 && Math.abs(this.v.x) < .95 && Math.abs(this.v.y) < .95 && far < 34; d.hidden = !on; if (on) { put(d, c.s); d.style.transform = `translate(-50%,-100%) translate(${((this.v.x * .5 + .5) * innerWidth).toFixed(1)}px,${((.5 - this.v.y * .5) * innerHeight).toFixed(1)}px)`; d.style.opacity = Math.min(1, c.t * 3); } }); }
+}
+

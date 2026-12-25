@@ -1,4 +1,4 @@
-// Places to find: [key, latitude, longitude, radius in metres, name uk, name en, one true thing uk, en].
+// Sights people can tell about: [key, latitude, longitude, radius in metres, name uk, name en, one true thing uk, en].
 // Facts were checked on 25.12.2026 against the Ukrainian Wikipedia; Capuchins and Liverpool Square against local guides and news. No military, energy or government sites here, on purpose.
 export const PLACES = [
   ['tower', 49.23493, 28.46965, 34, 'Водонапірна вежа', 'The Water Tower', 'Звели 1911 року за проєктом Григорія Артинова. Була ще й каланчею та головним міським годинником.', 'Built in 1911 to a design by Hryhorii Artynov. It was also a fire lookout and the town clock.'],
