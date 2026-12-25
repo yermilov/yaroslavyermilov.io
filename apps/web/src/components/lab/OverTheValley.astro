@@ -1,0 +1,19 @@
+---
+/**
+ * Over the Valley, a hang-glider race drawn in raw WebGPU: a Tier-3 game, framed by GameFrame.
+ *
+ * public/lab/over-the-valley/index.html is build output, one self-contained file: do not edit it by
+ * hand. Its source is `game/` of the juggernaut skill blender:open-world (`bake.py` makes the land,
+ * `node tools/pack.mjs OUT.html` writes the file). `?lang=en` switches the game to English.
+ */
+import GameFrame from '@components/lab/GameFrame.astro';
+
+interface Props {
+  locale: 'en' | 'ua';
+}
+
+const { locale } = Astro.props;
+const title = locale === 'ua' ? 'Гра «Над долиною»' : 'Game: Over the Valley, a hang-glider race';
+---
+
+<GameFrame src={`/lab/over-the-valley/index.html?lang=${locale}`} title={title} background="#22405c" />
