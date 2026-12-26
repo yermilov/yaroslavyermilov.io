@@ -22,7 +22,10 @@ export const TOPICS = {
   pharmacy: ['Де аптека?', 'Where’s a pharmacy?', /аптек|лік[иі]|pharmac|drugstore|medicine/],
   bank: ['Де банк чи банкомат?', 'Where’s a bank?', /банк|банкомат|готівк|bank|atm|cash/],
   post: ['Де пошта?', 'Where’s the post office?', /пошт|посилк|post|parcel/],
-  tram: ['Коли буде трамвай?', 'When’s the next tram?', /трамва|зупинк|транспорт|доїха|tram|stop|transport/],
+  trolley: ['Де тролейбус?', 'Where’s a trolleybus?', /тролейб|trolley/],
+  bus: ['Де автобус?', 'Where’s a bus?', /автобус|маршрутк| bus(es)? /],
+  rail: ['Коли буде трамвай?', 'When’s the next tram?', /трамва| trams? /],
+  stop: ['Де найближча зупинка?', 'Where’s the nearest stop?', /зупинк|транспорт|доїха|stop|transport/],
   story: ['Розкажи про місто', 'Tell me about the city', /розкаж|цікав|істор|вежа|міст[оаіу]|вінниц|tell me|interesting|history|story|city|town|vinnytsia/],
   see: ['Що тут варто побачити?', 'What’s worth seeing?', /побачи|подиви|визначн|туди піти|куди піти|прогуля|see|visit|sight|walk/],
   holiday: ['Як святкуєш?', 'How are you celebrating?', /свят|різдв|новий рік|новим роком|великд|christmas|new year|easter|holiday|celebrat/],
@@ -33,6 +36,7 @@ export const TOPICS = {
   bye: ['Бувай!', 'Bye!', /бувай|побачен|пока(?= )|до зустріч|щасти|bye|see you|take care/],
 };
 const RUDE = /дур(н|ень|еп)|ідіот|придур|заткн|відвали|лох(?= )|stupid|idiot|shut up|fuck|moron/;
+const VEH = { tram: ['трамвай', 'трамвая', 'tram'], trolley: ['тролейбус', 'тролейбуса', 'trolleybus'], bus: ['автобус', 'автобуса', 'bus'] };
 const KINDS = { eat: ['cafe'], shop: ['food', 'market', 'shop'], pharmacy: ['pharmacy'], bank: ['bank'], post: ['post'] };
 const WAY = [['на південь', 'south'], ['на південний схід', 'south-east'], ['на схід', 'east'], ['на північний схід', 'north-east'], ['на північ', 'north'], ['на північний захід', 'north-west'], ['на захід', 'west'], ['на південний захід', 'south-west']];
 const JOKES = [
@@ -67,7 +71,7 @@ export class Talk {
   /** Four or five things worth asking now. */
   options() {
     const { p, g } = this, l = []; const add = k => { if (!this.said[k] && !l.includes(k)) l.push(k); }; add('where'); if (holiday(g.clock)) add('holiday'); if (g.sky.rain || g.sky.snow || g.sky.temp < -5 || g.sky.temp > 28) add('weather'); if (this.said.who || !g.known.get(p.id)?.name) add('who');
-    if (p.wait || p.stop) add('tram'); add('mood'); add('story'); add('eat'); add('job'); add('see'); add('tram'); add('home'); add('joke'); add('shop'); return [...l.slice(0, 4), 'bye'];
+    if (p.wait || p.stop) add('stop'); add('mood'); add('story'); add('eat'); add('job'); add('see'); add('stop'); add('home'); add('joke'); add('shop'); return [...l.slice(0, 4), 'bye'];
   }
   /** Finds the question in free text: { topic } or { to } for «how do I get to ...». */
   understand(text) {
@@ -76,7 +80,7 @@ export class Talk {
   }
   /** A place by name: a sight, a shop, a district or a street mentioned in the question. */
   find(s, strict = false) {
-    const stem = w => w.length > 5 ? w.slice(0, -2) : w.length > 4 ? w.slice(0, -1) : w, plain = s.trim().split(' ').filter(w => w.length > 3 && !/^(аптек.*|банк.*|пошт.*|магазин.*|трамва.*|зупин.*|кафе|кав[аиу]|shop|bank|pharmacy|coffee|cafe|post|office|tram|stop|де|тут|там|найближч.*|вулиц.*|площ.*|знаход.*|пройти|дістатис.*|дійти|доїхати|потрібн.*|можна|будь|ласка|where|street|find|nearest|does|this|that|there|what|have|about|tell|розкаж.*|скаж.*|підкаж.*|готел.*|hotel|церкв.*|church|кост.*|собор|міст|міста|місто|центр.*)$/.test(w)), words = plain.map(stem); const { p } = this; let best = null;
+    const stem = w => w.length > 5 ? w.slice(0, -2) : w.length > 4 ? w.slice(0, -1) : w, plain = s.trim().split(' ').filter(w => w.length > 3 && !/^(аптек.*|банк.*|пошт.*|магазин.*|трамва.*|тролейб.*|автобус.*|маршрутк.*|зупин.*|кафе|кав[аиу]|shop|bank|pharmacy|coffee|cafe|post|office|tram|trolley.*|stop|де|тут|там|найближч.*|вулиц.*|площ.*|знаход.*|пройти|дістатис.*|дійти|доїхати|потрібн.*|можна|будь|ласка|where|street|find|nearest|does|this|that|there|what|have|about|tell|розкаж.*|скаж.*|підкаж.*|готел.*|hotel|церкв.*|church|кост.*|собор|міст|міста|місто|центр.*)$/.test(w)), words = plain.map(stem); const { p } = this; let best = null;
     const key = /вежа|вежі|вежу|water tower/.test(s) ? 'tower' : /фонтан|рошен|fountain|roshen/.test(s) ? 'fountain' : /ліверпул|бітл|liverpool|beatles/.test(s) ? 'liverpool' : /кемп|острів|острова|kempa|island/.test(s) ? 'kempa' : /савой|savoy/.test(s) ? 'savoy' : /капуцин|capuchin/.test(s) ? 'capuchin' : /собор[уаі]? |преображен|cathedral/.test(s) && !/соборн/.test(s) ? 'cathedral' : /mury| мур(и|ів|ах) /.test(s) ? 'mury' : /миколаїв|nicholas/.test(s) ? 'nicholas' : /центральн\S* м[іо]ст|central bridge/.test(s) ? 'bridge' : null;
     if (key) return SIGHTS().find(p => p.key === key); if (!words.length || !/ де | як | шук| дорог| до | пройти|дійти|доїхати|where|how|way|find|looking/.test(s)) return null;
     const hit = n => words.reduce((a, w) => a + (n.includes(w) ? w.length : 0), 0), look = (list, name, at, plus) => { for (const v of list) { const n = name(v); if (strict && !plain.some(w => ` ${n[0]} ${n[1]} `.toLowerCase().replace(/[«»"“”„.,№#-]/g, ' ').includes(stem(w).length > 5 ? ` ${stem(w)}` : ` ${w} `))) continue; const k = Math.max(hit(n[0].toLowerCase()), hit(n[1].toLowerCase())); if (k < 4) continue; const w = at(v); if (!w) continue; const score = k * 400 + plus - hyp(w.x - p.x, w.z - p.z) * .3; if (!best || score > best.score) best = { score, x: w.x, z: w.z, name: n }; } };
@@ -91,7 +95,7 @@ export class Talk {
   lost() { return pick([['Не зовсім розумію. Спитай про дорогу, місто чи погоду.', 'I don’t quite get it. Ask me about the way, the city or the weather.'], ['Гм, навіть не знаю, що сказати. А що саме шукаєш?', 'Hm, I don’t know what to say. What are you looking for?'], [`Отут я не ${this.sex('мастак', 'мастачка')}. Може, підказати дорогу?`, 'Not my strong suit. Shall I show you the way somewhere?']], this.roll()); }
   dest() { const { p } = this, d = p.final || p.to; return { d, name: d?.poi?.name, home: d?.home }; }
   where_() {
-    const { p } = this, { name, home } = this.dest(), by = p.wait ? [' Чекаю на трамвай.', ' I’m waiting for the tram.'] : p.stop ? [' Йду на трамвай.', ' I’m walking to the tram.'] : p.drive ? [' Авто тут поруч стоїть.', ' My car is parked nearby.'] : p.from?.tram ? [` Щойно з трамвая, ${p.from.tram}-й маршрут.`, ` I’ve just got off the number ${p.from.tram} tram.`] : ['', ''], j = r => r.map((s, i) => s + by[i]), from = p.from?.poi?.name;
+    const { p } = this, { name, home } = this.dest(), ride = VEH[B.transit[(p.wait || p.stop)?.n]?.kind || p.from?.by || 'tram'], by = p.wait ? [` Чекаю на ${ride[0]}.`, ` I’m waiting for the ${ride[2]}.`] : p.stop ? [` Йду на ${ride[0]}.`, ` I’m walking to the ${ride[2]}.`] : p.drive ? [' Авто тут поруч стоїть.', ' My car is parked nearby.'] : p.from?.tram ? [` Щойно з ${ride[1]}, маршрут ${p.from.tram}.`, ` I’ve just got off the number ${p.from.tram} ${ride[2]}.`] : ['', ''], j = r => r.map((s, i) => s + by[i]), from = p.from?.poi?.name;
     if (p.crash) return ['Їхав собі спокійно. А тепер стою й дивлюся на бампер.', 'I was driving along quietly. Now I’m staring at a bumper.'].map((s, i) => i || !p.woman ? s : s.replace('Їхав', 'Їхала')); if (p.why === 'dog') return ['Вигулюю собаку. Точніше, це вона мене вигулює.', 'Walking the dog. Or rather, the dog is walking me.']; if (p.why === 'stroll') return j(pick([['Нікуди. Просто гуляю, день такий.', 'Nowhere. Just walking, it’s that kind of day.'], ['Провітрюю голову. Дуже раджу.', 'Clearing my head. Highly recommended.']], this.roll()));
     if (home && home === p.home) { const s = streetOf(home.x, home.z); return j(from ? [`Додому${s ? `, це ${s[0]}` : ''}. ${this.sex('Був', 'Була')} тут: ${q(from[0])}.`, `Home${s ? `, that’s ${s[1]}` : ''}. I stopped by ${from[1]}.`] : [`Додому${s ? `, це ${s[0]}` : ''}. Довгий був день.`, `Home${s ? `, that’s ${s[1]}` : ''}. It’s been a long day.`]); }
     if (!name) return j(['До знайомих, тут недалеко.', 'To see some friends, not far from here.']); const n = [q(name[0]), name[1]];
@@ -110,10 +114,14 @@ export class Talk {
   pharmacy_() { return this.place('pharmacy', ['Поруч немає, пошукай ближче до центру.', 'Not nearby, look closer to the centre.']); }
   bank_() { return this.place('bank', ['Поруч немає.', 'Not nearby.']); }
   post_() { return this.place('post', ['Поруч немає.', 'Not nearby.']); }
-  tram_() {
-    const { p, g } = this, s = p.wait || p.stop || stopNear(p.x, p.z, 1600, along, inside); if (!s) return ['Трамвай сюди не ходить.', 'Trams don’t come this way.']; const l = B.rail[s.n], st = l.stops[s.i], spot = s.spot || stand(l, s.i, along, inside); let eta = 1e9; for (const t of g.trams) if (t.line === s.n && t.s < st.s) eta = Math.min(eta, (st.s - t.s) / 6.5 + l.stops.filter(v => v.s > t.s && v.s < st.s).length * 8);
-    const m = Math.max(1, Math.round(eta / 60)), when = eta < 1e8 ? [`Маршрут ${l.ref} буде десь за ${m} хв.`, `Number ${l.ref} should be here in about ${m} min.`] : [`Маршрут ${l.ref} щойно поїхав, доведеться почекати.`, `Number ${l.ref} has just left, it’ll be a while.`], d = hyp(spot.x - p.x, spot.z - p.z); return { text: d < 25 ? when : [`Зупинка ${q(st.name[0])}, ${Math.round(d / 10) * 10} м. ${when[0]}`, `The stop is ${st.name[1]}, ${Math.round(d / 10) * 10} m away. ${when[1]}`], to: d < 25 ? null : { x: spot.x, z: spot.z, name: st.name } };
+  /** The nearest stop of the kind asked for, or of any line, and when the next one comes. */
+  stop_(kind = null) {
+    const { p, g } = this, mine = p.wait || p.stop, s = mine && (!kind || B.transit[mine.n].kind === kind) ? mine : stopNear(p.x, p.z, 1600, along, inside, kind), v0 = VEH[kind || 'tram']; if (!s) return kind ? [`${cap(v0[0])} сюди не ходить.`, `No ${v0[2]} comes this way.`] : ['Тут зупинок немає, хіба пішки.', 'No stops around here, you’d have to walk.']; const l = B.transit[s.n], st = l.stops[s.i], spot = s.spot || stand(l, s.i, along, inside), v = VEH[l.kind]; let eta = 1e9; const here = g.trams.some(t => t.line === s.n && t.door > .1 && Math.abs(st.s + l.nose - t.s) < 9); for (const t of g.trams) if (t.line === s.n && t.s < st.s + l.nose - .5) eta = Math.min(eta, Math.max(0, st.s - t.s) / 6.5 + l.stops.filter(v => v.s > t.s && v.s < st.s).length * 8);
+    const m = Math.max(1, Math.round(eta / 60)), when = here ? [`${cap(v[0])} ${l.ref} саме стоїть на зупинці.`, `The ${l.ref} ${v[2]} is at the stop right now.`] : eta < 1e8 ? [`${cap(v[0])} ${l.ref} буде десь за ${m} хв.`, `The ${l.ref} ${v[2]} should be here in about ${m} min.`] : [`${cap(v[0])} ${l.ref} щойно поїхав, доведеться почекати.`, `The ${l.ref} ${v[2]} has just left, it’ll be a while.`], d = hyp(spot.x - p.x, spot.z - p.z); return { text: d < 25 ? when : [`Зупинка ${q(st.name[0])}, ${Math.round(d / 10) * 10} м. ${when[0]}`, `The stop is ${st.name[1]}, ${Math.round(d / 10) * 10} m away. ${when[1]}`], to: d < 25 ? null : { x: spot.x, z: spot.z, name: st.name } };
   }
+  trolley_() { return this.stop_('trolley'); }
+  bus_() { return this.stop_('bus'); }
+  rail_() { return this.stop_('tram'); }
   story_() { const { p } = this, l = SIGHTS().map(s => ({ s, d: hyp(s.x - p.x, s.z - p.z) })).sort((a, b) => a.d - b.d), i = (p.id % 3 + (this.said.story || 0)) % l.length, { s, d } = l[i]; return { text: [`${d < 400 ? 'Ось тут поруч' : 'Знаєш таке місце'}: ${s.name[0]}. ${s.fact[0]}`, `${d < 400 ? 'Right near here' : 'You know this one'}: ${s.name[1]}. ${s.fact[1]}`], to: null }; }
   see_() { const { p } = this, l = SIGHTS().filter(s => s.key !== 'kempa' && hyp(s.x - p.x, s.z - p.z) > 90).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - hyp(b.x - p.x, b.z - p.z)), s = l[(this.said.see || 0) % Math.min(4, l.length)], w = this.toward(s); return { text: w, to: s }; }
   holiday_() { const f = holiday(this.g.clock); if (!f) return ['Яке свято? Звичайний день.', 'What holiday? It’s an ordinary day.']; return this.g.clock.month === 11 && this.g.clock.of < 27 ? pick([['Удома, з родиною. Кутя, вареники й довгі розмови.', 'At home with the family. Kutia, varenyky and long talks.'], ['Уже відсвяткували, тепер ходимо в гості.', 'We’ve had the dinner, now we visit friends.'], ['Тихо цього року. Головне, що разом.', 'Quietly this year. What matters is being together.']], this.roll()) : [`${f[0]}! Зберемося з друзями.`, `${f[1]}! We’ll get together with friends.`]; }

@@ -1,4 +1,4 @@
 // Does the card's memory stay level when one crosses the city again and again?   LIMIT=100 node tools/shot.mjs GAME OUT tools/memory.mjs 640x360 step
-const ROUND = [[-230, -75], [-1500, 600], [-2600, 700], [-3600, -300], [-4200, 1500], [-2000, 1700], [600, 900], [1400, -900], [-230, -75]];
+const ROUND = [[-230, -75], [-1500, 600], [-2600, 700], [-3600, -300], [-4200, 1500], [-5400, 300], [-6700, -200], [-2000, 1700], [600, 900], [1400, -900], [-230, -75]];
 export default async ({ run, log }) => { const seen = []; for (let k = 0; k < 3; k++) { for (const [x, z] of ROUND) await run(`SAN.still(g => { g.ride = null; const q = g.onRoad(${x}, ${z}); Object.assign(g.me, { x: q.x, z: q.z, y: q.y }); }, 2)`); const v = await run(`({ geo: SAN.rd.info.memory.geometries, tex: SAN.rd.info.memory.textures, squares: SAN.city.shown.size })`); seen.push(v); log(JSON.stringify(v)); }
   if (seen[2].tex > seen[0].tex + 3 || seen[2].geo > seen[0].geo + 20) throw Error('memory grows'); };

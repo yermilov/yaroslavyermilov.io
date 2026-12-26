@@ -32,7 +32,7 @@ export function setBase(v) {
   for (const e of B.edges) { const p = e.p; B.at[e.a] = [p[0], p[1]]; B.at[e.b] = [p.at(-3), p.at(-2)]; B.all[e.a].push([e, 1]); B.all[e.b].push([e, -1]); if (e.cls === 'service') continue; B.out[e.a].push([e, 1]); if (!e.one) B.out[e.b].push([e, -1]); }
   for (const b of B.bridges) { b.run = [0]; for (let i = 3; i < b.p.length; i += 3) b.run.push(b.run.at(-1) + Math.hypot(b.p[i] - b.p[i - 3], b.p[i + 1] - b.p[i - 2])); b.len = b.run.at(-1); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < b.p.length; i += 3) { x0 = Math.min(x0, b.p[i]); x1 = Math.max(x1, b.p[i]); z0 = Math.min(z0, b.p[i + 1]); z1 = Math.max(z1, b.p[i + 1]); } b.box = [x0 - 14, x1 + 14, z0 - 14, z1 + 14]; }
   B.over = B.bridges.filter(b => b.big); B.poi = B.poi.map(([kind, uk, en, x, z], i) => ({ i, kind, name: [uk, en], x, z }));
-  B.rail = joinRails(B.routes); B.lines = B.tracks.map(p => { const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); return { p, run, len: run.at(-1) }; }); crossings();
+  joinLines(); B.lines = B.tracks.map(p => { const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); return { p, run, len: run.at(-1) }; }); crossings();
 }
 /** Homes all over the city, from the blocks of the distant view: where people come from and go to. */
 export function setFar(v) {
@@ -50,6 +50,31 @@ function crossings() {
 const heading = (e, d) => { const q = along(e, d > 0 ? Math.min(6, e.len) : Math.max(0, e.len - 6)); return q.a; };
 /** 'green', 'amber' or 'red' for a car that comes to junction g with this heading. */
 export function lamp(g, a, t) { const main = Math.abs(Math.sin(a - g.a)) < .7, c = (t + g.shift) % 54, k = main ? c : (c + 25) % 54; return k < 26 ? 'green' : k < 29 ? 'amber' : 'red'; }
+/** Every line one can ride: trams first, then buses and trolleybuses, each one way. `back` is the number of the line that brings it home. */
+export function joinLines() { B.rail = joinRails(B.routes); for (const l of B.rail) { l.kind = 'tram'; l.nose = 7; } const road = joinRoads(B.city || []), n = B.rail.length; for (const l of road) l.back += n; B.transit = [...B.rail, ...road]; for (const l of B.transit) for (const s of l.stops) { const q = along(l, s.s); s.x = q.x; s.z = q.z; } }
+/** The lane a bus keeps to: the outer one, metres to the right of the middle. */
+const outer = e => e.one ? (e.w > 6 ? e.w / 4 : 0) : e.w > 12.4 ? e.w * .375 : e.w / 4;
+/** Bus and trolleybus lines from the streets they take: the outer lane, with round corners. nodes: the junctions on the way; a stop's `pull` is how far the bus turns out to the kerb there. */
+function joinRoads(list) {
+  return list.map(([ref, wire, from, fromEn, to, toEn, steps, halts], id) => {
+    const p = [], nodes = [], span = [], last = () => p.length / 3 - 1, add = (x, z, y) => { const n = p.length; if (!n || Math.hypot(x - p[n - 3], z - p[n - 2]) > .4) p.push(x, z, y); };
+    const way = steps.map(v => { const e = B.edges[Math.abs(v) - 1], d = Math.sign(v), o = outer(e); return { e, d, at: s => { const q = along(e, clamp(d > 0 ? s : e.len - s, 0, e.len)); if (d < 0) q.a += Math.PI; return { x: q.x - Math.cos(q.a) * o, z: q.z + Math.sin(q.a) * o, y: q.y, a: q.a }; } }; });
+    const cut = way.map((w, i) => { const n = way[i + 1]; if (!n) return [0, 0]; const t = Math.abs(wrap(n.at(.1).a - w.at(w.e.len - .1).a)), c = Math.max(Math.min(24, Math.abs(outer(w.e) - outer(n.e)) * 4), t < .1 ? 1 : Math.min(11, 3 + t * 5)); return [Math.min(c, w.e.len * .45), Math.min(c, n.e.len * .45)]; });
+    way.forEach((w, i) => {
+      const s0 = i ? cut[i - 1][1] : 0, s1 = w.e.len - cut[i][0], n = Math.max(1, Math.ceil((s1 - s0) / 3.5)); for (let k = 0; k <= n; k++) { const q = w.at(s0 + (s1 - s0) * k / n); add(q.x, q.z, q.y); if (!k) span.push([last(), s0]); } span[i].push(last(), s1); const f = way[i + 1]; if (!f) return;
+      const A = w.at(s1), Z = f.at(cut[i][1]), d = Math.hypot(Z.x - A.x, Z.z - A.z), t = Math.abs(wrap(Z.a - A.a)), k = t > 2.6 ? Math.max(6, d) : d * .42, m = Math.max(1, Math.ceil((d + (t > 2.6 ? 12 : 0)) / 1.8)), from = last();
+      for (let q = 1; q < m; q++) { const u = q / m, v = 1 - u, b = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u]; add(b[0] * A.x + b[1] * (A.x + Math.sin(A.a) * k) + b[2] * (Z.x - Math.sin(Z.a) * k) + b[3] * Z.x, b[0] * A.z + b[1] * (A.z + Math.cos(A.a) * k) + b[2] * (Z.z - Math.cos(Z.a) * k) + b[3] * Z.z, A.y + (Z.y - A.y) * u); }
+      nodes.push({ n: w.d > 0 ? w.e.b : w.e.a, before: w.d > 0 ? w.e.a : w.e.b, k: from + m / 2 | 0, w: w.e.w, a: A.a, hold: B.out[w.d > 0 ? w.e.b : w.e.a].length > 2 });
+    });
+    for (let q = 0; q < 60; q++) { let sharp = 0; for (let i = 3; i + 3 < p.length; i += 3) { const ax = p[i] - p[i - 3], az = p[i + 1] - p[i - 2], bx = p[i + 3] - p[i], bz = p[i + 4] - p[i + 1], la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); if (Math.abs(ax * bz - az * bx) < .15 * la * lb * Math.min(la, lb) && ax * bx + az * bz > 0) continue; sharp++; p[i] += (bx - ax) / 4; p[i + 1] += (bz - az) / 4; } if (!sharp) break; } // no bus turns tighter than about 7 m
+    const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); for (const n of nodes) n.s = run[Math.min(n.k, run.length - 1)];
+    const l = { ref, kind: wire ? 'trolley' : 'bus', nose: 2.5, p, run, len: run.at(-1), nodes, back: id ^ 1, from: [from, fromEn], to: [to, toEn], stops: [] };
+    for (const [k, d, name] of halts) { const [ka, s0, kb, s1] = span[k], a = run[ka], b = run[kb], s = a + clamp((d - s0) / (s1 - s0 || 1), 0, 1) * (b - a), e = way[k].e; if (s > 40 && s < l.len - 30 && s > (l.stops.at(-1)?.s ?? 0) + 70) l.stops.push({ s, d: 0, name: B.halts[name], pull: clamp(e.w / 2 - outer(e) - 1.42, 0, 3) }); }
+    return l;
+  });
+}
+/** A point of a bus line, turned out to the kerb near a stop. */
+export function lane(l, s) { const q = along(l, s); if (l.kind === 'tram') return q; for (const k of l.stops) { const d = Math.abs(k.s - 2 - s); if (d < 24) { const t = clamp((24 - d) / 15, 0, 1), o = k.pull * t * t * (3 - 2 * t); q.x -= Math.cos(q.a) * o; q.z += Math.sin(q.a) * o; break; } } return q; }
 /** The tram routes, each one way, with its stops and the number of the line that brings the tram back. */
 export function joinRails(routes) {
   const out = []; for (const [ref, , , p] of routes) {

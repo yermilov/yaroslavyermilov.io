@@ -1,11 +1,11 @@
 // The map: small and round in the corner, or the whole city to move, enlarge and set a mark on.
 import { B, along, clamp } from './world.js';
-import { route } from './sim.js';
+import { liner, route } from './sim.js';
 import { SIGHTS } from './talk.js';
 import { canvas } from './kit.js';
 import { EN, say } from './words.js';
 
-const flat = (p, a, st = 2) => { for (let i = 0; i < a.length; i += st) p[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); }, INK = '#23211d', PAPER = '#fffaf0', RED = '#d8512f', BLUE = '#1f63ae';
+const flat = (p, a, st = 2) => { for (let i = 0; i < a.length; i += st) p[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); }, INK = '#23211d', PAPER = '#fffaf0', RED = '#d8512f', BLUE = '#1f63ae', LINE = { tram: BLUE, trolley: '#2f7d55', bus: '#c08a1e' };
 const pin = (g, x, y, r, f, s) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = f; g.fill(); g.lineWidth = r * .32; g.strokeStyle = s; g.stroke(); };
 const arrow = (g, a, k) => { g.save(); g.rotate(a); g.scale(k, k); g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4.5); g.lineTo(-8, 9); g.closePath(); g.fillStyle = INK; g.fill(); g.lineWidth = 2.2; g.strokeStyle = PAPER; g.stroke(); g.restore(); };
 
@@ -26,7 +26,7 @@ export class Chart {
   /** What moves and what is marked. */
   things(g, X, Z, r, game) {
     if (this.line.length) { g.beginPath(); this.line.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Z(z))); g.lineWidth = r * .8; g.strokeStyle = RED; g.lineJoin = 'round'; g.stroke(); }
-    for (const b of game.loose) if (b.kind === 'boat') pin(g, X(b.x), Z(b.z), r * .72, '#2b6f94', PAPER); else if (b.mine && b !== game.ride) pin(g, X(b.x), Z(b.z), r * .72, INK, PAPER); for (const b of game.trams) if (b !== game.ride) pin(g, X(b.x), Z(b.z), r * .72, BLUE, '#fff'); if (this.goal) pin(g, X(this.goal.x), Z(this.goal.z), r * 1.15, RED, PAPER);
+    for (const b of game.loose) if (b.kind === 'boat') pin(g, X(b.x), Z(b.z), r * .72, '#2b6f94', PAPER); else if (b.kind === 'bike' ? !b.mine && b !== game.ride : false) pin(g, X(b.x), Z(b.z), r * .42, '#6c6252', PAPER); else if (b.mine && b !== game.ride) pin(g, X(b.x), Z(b.z), r * .72, INK, PAPER); for (const b of game.trams) if (b !== game.ride) pin(g, X(b.x), Z(b.z), r * (b.kind === 'tram' ? .72 : .6), LINE[b.kind], '#fff'); if (this.goal) pin(g, X(this.goal.x), Z(this.goal.z), r * 1.15, RED, PAPER);
   }
   mini(cv, game, heading) {
     const g = cv.getContext('2d'), m = game.me, s = cv.width, z = 1.05 * s / 230, N = 900, S = N / z; // a square of the map around us is kept as a picture
@@ -35,7 +35,7 @@ export class Chart {
     const n = this.goal; if (n) { const d = Math.atan2(n.x - m.x, n.z - m.z), l = Math.hypot(n.x - m.x, n.z - m.z); if (l > 90) { g.save(); g.translate(s / 2, s / 2); g.rotate(heading - d); g.beginPath(); g.moveTo(0, -s / 2 + 3); g.lineTo(s * .05, -s / 2 + s * .09); g.lineTo(-s * .05, -s / 2 + s * .09); g.closePath(); g.fillStyle = RED; g.fill(); g.restore(); } }
   }
   /** Finds the way to the mark again; says when we are there. */
-  way(game) { const n = this.goal, m = game.me; if (!n) { this.line = []; return false; } const d = Math.hypot(n.x - m.x, n.z - m.z); if (d < 16) { this.goal = null; this.line = []; return true; } this.line = game.ride?.kind === 'boat' || game.ride?.kind === 'tram' || d < 45 ? [] : route(m, n, !game.ride); if (this.line.against) this.line = []; return false; }
+  way(game) { const n = this.goal, m = game.me; if (!n) { this.line = []; return false; } const d = Math.hypot(n.x - m.x, n.z - m.z); if (d < 16) { this.goal = null; this.line = []; return true; } this.line = game.ride?.kind === 'boat' || liner(game.ride) || d < 45 ? [] : route(m, n, !game.ride); if (this.line.against) this.line = []; return false; }
   mark(to, game) { this.goal = to; this.way(game); }
 
   // --- the big one

@@ -15,6 +15,8 @@ const grab = (file, key, limit = 60) => new Promise((ok, no) => {
 });
 export const base = async () => { const [a, b] = await Promise.all([grab(root + 'base.js', 'base', 180).then(unpack), grab(root + 'far.js', 'far', 180).then(unpack)]); setBase(a); setFar(b); };
 export const pictures = () => grab('tex.js', 'tex', 240);
+/** Models of cars and people. */
+export const models = what => grab(what === 'vehicles' ? 'cars.js' : 'people.js', what, 240);
 
 export class City {
   constructor(sc, trees, phone, aniso) {

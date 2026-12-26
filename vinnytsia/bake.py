@@ -6,7 +6,7 @@
 
 What is baked is set by zone.json. To make the city bigger, widen `columns` or `rows` there and run this again.
 Metres; x east, z south, y up from the level of the river; the origin is zone.json's. Sources and licences: README.md."""
-import argparse, base64, collections, json, math, os, re, sys, time, urllib.parse, urllib.request, zlib
+import argparse, base64, collections, heapq, json, math, os, re, sys, time, urllib.parse, urllib.request, zlib
 import numpy as np
 import rasterio, shapely
 from rasterio.warp import transform_bounds
@@ -58,6 +58,8 @@ AMENITY = dict(cafe='cafe', restaurant='cafe', fast_food='cafe', bar='cafe', pub
 SHOP = dict(supermarket='food', convenience='food', bakery='food', butcher='food', greengrocer='food', confectionery='food', deli='food', alcohol='food', kiosk='food', mall='market', department_store='market',
             hairdresser='care', beauty='care', car_repair='car', car='car', car_parts='car', tyres='car')
 PRIVATE = re.compile(r'(?i)\b(фоп|пп|тов|військ|штаб|тцк|поліц|суд|прокурат|сбу|дснс|лікарн|шпитал)\b|військов|поліці|лікарня')
+# A stop often carries the name of what stands behind it. Where that is a hospital, a plant, a grid or an office of the state, the game says the street instead.
+GUARDED = re.compile(r'(?i)військ|оборон|лікарн|шпитал|госпітал|клінічн|податков|поліц|прокурат|штаб|електромереж|\b(мем|впз|тец|сбу|тцк|дснс|мвс|рвк|тп)\b|підстанц|водоканал|завод|обленерго|адміністрац')
 def overpass():
     d = 100; b = f'{LAT - (FZ1 + d) / KY},{LON + (FX0 - d) / KX},{LAT - (FZ0 - d) / KY},{LON + (FX1 + d) / KX}'
     q = f'''[out:json][timeout:175];(way["building"]({b});relation["building"]({b});way["highway"]({b});way["railway"]({b});
@@ -71,6 +73,11 @@ node["advertising"]({b});node["place"~"^(suburb|neighbourhood|quarter|square)$"]
 
 def routes():
     return ask(f'[out:json][timeout:90];relation["route"="tram"]({LAT - FZ1 / KY},{LON + FX0 / KX},{LAT - FZ0 / KY},{LON + FX1 / KX});out body;')
+
+
+def city_lines():
+    """Buses and trolleybuses, one relation for each way, and the stops they name."""
+    return ask(f'[out:json][timeout:90];relation["route"~"^(bus|trolleybus)$"]["ref"]({LAT - FZ1 / KY},{LON + FX0 / KX},{LAT - FZ0 / KY},{LON + FX1 / KX})->.r;.r out body;node(r.r);out body;')
 
 
 def atlas():
@@ -242,7 +249,7 @@ Y = np.where(keep, Y, road_y * (1 - t) + Y * t)
 Y = np.where(gap < 3, Y, nd.gaussian_filter(Y, .7))
 
 step('ground meets streets')
-edges = []; node_no = {}
+edges = []; node_no = {}; of_way = collections.defaultdict(list)
 def node(n):
     if n not in node_no: node_no[n] = len(node_no)
     return node_no[n]
@@ -274,7 +281,7 @@ for e, c, ids in chains:
             if len(q) > 1 and any(FX0 < px[i][0] < FX1 and FZ0 < px[i][1] < FZ1 for i in q):
                 A1, B1 = stop[q[0]], stop[q[-1]]
                 if back: q = q[::-1]; A1, B1 = B1, A1
-                edges.append([node(A1), node(B1), round(w, 1), CLS.index(c), one, name(t), int(br) + 2 * int(t.get('trolley_wire') == 'yes') + 4 * int(t.get('surface') in ('ground', 'dirt', 'unpaved', 'gravel', 'earth', 'grass', 'compacted')), int(num(t.get('lanes')) or 0), line_of(q)])
+                of_way[e['id']].append(len(edges)); edges.append([node(A1), node(B1), round(w, 1), CLS.index(c), one, name(t), int(br) + 2 * int(t.get('trolley_wire') == 'yes') + 4 * int(t.get('surface') in ('ground', 'dirt', 'unpaved', 'gravel', 'earth', 'grass', 'compacted')), int(num(t.get('lanes')) or 0), line_of(q)])
             start = k
 # tram: chains joined where they meet, only what lies inside the finished squares and a little beyond
 tracks = [[nid[e['nodes'][0]], nid[e['nodes'][-1]], [round(float(v), 2) for i in ids for v in (*px[i], py[i])]] for e, c, ids in chains if c == 'tram'
@@ -307,10 +314,22 @@ for r in cached('trams', routes):
         for i in q + [None]:
             if i is not None and X0 - 60 < px[i][0] < X1 + 60 and Z0 - 60 < px[i][1] < Z1 + 60: cur.append(i)
             else: best = max(best, cur, key=len); cur = []
-    if len(best) > 40: routes_.append([T(r).get('ref', ''), T(r).get('from') or T(r).get('name', ''), T(r).get('to') or T(r).get('name', ''), lay([round(float(v), 2) for i in best for v in (*px[i], py[i])])])
-for r in routes_: print('tram', r[0], r[1], '->', r[2], f'{LineString(np.array(r[3]).reshape(-1, 3)[:, :2]).length:.0f} m', [round(v) for v in (*r[3][:2], *r[3][-3:-1])])
-stops = [[round(v, 1) for v in m(e['lat'], e['lon'])] + [T(e).get('name', ''), latin(T(e).get('name', ''))] for e in E
-         if T(e).get('railway') == 'tram_stop' and finished.contains(Point(m(e['lat'], e['lon'])))]
+    if len(best) > 40: routes_.append([T(r).get('ref', ''), '', '', lay([round(float(v), 2) for i in best for v in (*px[i], py[i])])])
+for r in routes_: print('tram', r[0], f'{LineString(np.array(r[3]).reshape(-1, 3)[:, :2]).length:.0f} m', [round(v) for v in (*r[3][:2], *r[3][-3:-1])])
+SHORT = (('вулиця ', 'Вул. '), ('проспект ', 'Просп. '), ('площа ', 'Пл. ')); street_no = [i for i, k in enumerate(edges) if k[5] and 'пров' not in names[k[5]][0].lower() and not GUARDED.search(names[k[5]][0])]; street_ln = [LineString(np.cumsum(np.array(edges[i][8]).reshape(-1, 3), axis=0)[:, :2] / 100) for i in street_no]; street_at = shapely.STRtree(street_ln); called = []
+def stop_name(n, p):
+    """The name on the sign: as people wrote it, or the nearest street that no other stop close by is called after."""
+    if n and not GUARDED.search(n): return n
+    same = next((c for q, was, c in called if was == n and q.distance(p) < 260), None)          # the other side of the street, or another line
+    if same is not None: return same
+    near = {}
+    for i in street_at.query(p.buffer(700)):
+        u = names[edges[street_no[i]][5]][0]; near[u] = min(near.get(u, 1e9), street_ln[i].distance(p))
+    near = [next((b + u[len(a_):] for a_, b in SHORT if u.startswith(a_)), 'Вул. ' + u[:-7] if u.endswith(' вулиця') else u) for u in sorted(near, key=near.get)]; taken = {c for q, _, c in called if q.distance(p) < 900} | signs
+    called.append((p, n, next((u for u in near if u not in taken), near[0] if near else ''))); return called[-1][2]
+signs = {T(e).get('name') for e in E if T(e).get('railway') == 'tram_stop' or T(e).get('highway') == 'bus_stop'}
+stops = [[round(v, 1) for v in m(e['lat'], e['lon'])] + [n, latin(n)] for e in E if T(e).get('railway') == 'tram_stop' and finished.contains(Point(m(e['lat'], e['lon'])))
+         for n in [stop_name(T(e).get('name', ''), Point(m(e['lat'], e['lon'])))]]
 
 rail_lines = unary_union([LineString(np.array(k[2]).reshape(-1, 3)[:, :2]) for k in tracks])
 for k in edges:
@@ -324,6 +343,76 @@ walkers = unary_union([LineString(geom(e)) for e in E if e['type'] == 'way' and 
                       [p.boundary for e in E if T(e).get('place') == 'square' for p in [poly(e)] if p])
 
 step('tracks and lines')
+# --- buses and trolleybuses: from stop to stop along the streets of the relation; other streets only where it has a gap --------------------------------
+halts = {}; bus_lines = []
+def city_route(r, spots):
+    """[[edge, direction], ...] and the stops on it: [[step, metres along that street, name], ...]"""
+    own = {i for k in r['members'] if k['type'] == 'way' for i in of_way.get(k['ref'], [])}; ids = sorted(own); tree = shapely.STRtree([lines[i] for i in ids]) if own else None
+    way = {role: [spots[k['ref']] for k in r['members'] if k['type'] == 'node' and k['ref'] in spots and k.get('role', '').startswith(role)] for role in ('platform', 'stop')}; names_of = [(Point(m(e['lat'], e['lon'])), T(e).get('name')) for v in way.values() for e in v if T(e).get('name')]
+    best = []
+    for role, v in way.items():
+        runs = [[]]
+        for e in v:
+            p = Point(m(e['lat'], e['lon'])); near = sorted((lines[ids[i]].distance(p), ids[i]) for i in tree.query(p.buffer(32))) if tree else []; near = [(d, i) for d, i in near if d < near[0][0] + 4][:3]
+            if not near: runs.append([]); continue
+            c = []
+            for d, i in near:
+                l = lines[i]; s = l.project(p); a, b = l.interpolate(max(0, s - 2)), l.interpolate(min(l.length, s + 2)); off = ((p.x - a.x) * -(b.y - a.y) + (p.y - a.y) * (b.x - a.x)) / max(a.distance(b), .1)   # more than nought: on the right
+                for dr in (1, -1):
+                    if dr < 0 and edges[i][4]: continue
+                    c.append((i, dr, s if dr > 0 else l.length - s, d * 3 + (60 if role == 'platform' and off * dr < -1.5 else 0)))
+            nm = T(e).get('name') or next((n for q, n in sorted(names_of, key=lambda k: k[0].distance(p)) if q.distance(p) < 45), ''); runs[-1].append((c, stop_name(nm, p)))
+        for run in runs:
+            if len(run) > len(best): best = run
+    if len(best) < 5: return None
+    def reach(i, dr, s, goals, far=2600):
+        """Shortest ways from a place on a street to the next stops: {goal: (metres, steps)}"""
+        out = {}; done = set(); heap = [(lines[i].length - s, 0, i, dr, None)]; n = 0
+        for g, (gi, gd, gs, _) in goals.items():
+            if (gi, gd) == (i, dr) and gs >= s: out[g] = (gs - s, [])
+        while heap and len(out) < len(goals):
+            d, _, e, q, back = heapq.heappop(heap)
+            if (e, q) in done or d > far: continue
+            done.add((e, q)); me = (e, q, back); end = edges[e][1 if q > 0 else 0]
+            for f, z in leave[end]:
+                turn = 900 if f == e else 0; k = 1 if f in own else 7
+                for g, (gi, gd, gs, _) in goals.items():
+                    if (gi, gd) == (f, z) and g not in out:
+                        p = [(f, z)]; b = me
+                        while b[2] is not None: p.append(b[:2]); b = b[2]
+                        out[g] = (d + turn + gs * k, p[::-1])
+                n += 1; heapq.heappush(heap, (d + turn + lines[f].length * k, n, f, z, me))
+        return out
+    cost = {k: c[3] for k, c in enumerate(best[0][0])}; trail = {k: [([(c[0], c[1])], 0)] for k, c in enumerate(best[0][0])}
+    for a, b in zip(best, best[1:]):
+        new, nt = {}, {}
+        for k, v in cost.items():
+            c = a[0][k]
+            for g, (d, p) in reach(c[0], c[1], c[2], dict(enumerate(b[0]))).items():
+                t = v + d + b[0][g][3]
+                if t < new.get(g, 1e18): new[g] = t; nt[g] = trail[k] + [(p, g)]
+        if not new: return None
+        cost, trail = new, nt
+    end = min(cost, key=cost.get); way = []; at_stop = []
+    for (p, g), (c, nm) in zip(trail[end], best): way += p; at_stop.append([len(way) - 1, round(c[g][2], 1), nm])
+    ok = [all(X0 + 14 < x < X1 - 14 and Z0 + 14 < z < Z1 - 14 for x, z in lines[i].coords) for i, _ in way]; cuts = [-1] + [k for k, v in enumerate(ok) if not v] + [len(ok)]
+    a, b = max(((u + 1, v) for u, v in zip(cuts, cuts[1:])), key=lambda k: k[1] - k[0]); return way[a:b], [[k - a, s, nm] for k, s, nm in at_stop if a <= k < b]
+got = cached('buses', city_lines); spots = {e['id']: e for e in got if e['type'] == 'node'}
+leave = collections.defaultdict(list)
+for i, k in enumerate(edges):
+    leave[k[0]].append((i, 1))
+    if not k[4]: leave[k[1]].append((i, -1))
+pairs = collections.defaultdict(list)
+for r in got:
+    if r['type'] == 'relation' and re.fullmatch(r'\d{1,2}[А-Яа-яA-Za-z]?', T(r)['ref']): pairs[T(r)['route'], T(r)['ref']].append(r)
+for (kind, ref), v in sorted(pairs.items(), key=lambda k: (k[0][0], int(re.match(r'\d+', k[0][1])[0]), k[0][1])):
+    ways2 = [(r, q) for r in v if (q := city_route(r, spots)) and len(q[1]) > 7 and sum(lines[i].length for i, _ in q[0]) > 2200]; ways2.sort(key=lambda k: -len(k[1][1]))
+    a = ways2[0] if ways2 else None; b = next((k for k in ways2[1:] if T(k[0]).get('to') == T(a[0]).get('from') or T(k[0]).get('from') == T(a[0]).get('to')), ways2[1] if len(ways2) > 1 else None)
+    if not b: continue
+    for r, (w, st) in (a, b): bus_lines.append([ref, int(kind == 'trolleybus'), *(q for k, z in (('from', 0), ('to', -1)) for n in [T(r).get(k, '')] for n in [st[z][2] if not n or GUARDED.search(n) else n] for q in (n, latin(n))), [(i + 1) * d for i, d in w], [[k, s, halts.setdefault(nm, len(halts))] for k, s, nm in st]])
+halts = [[n, latin(n)] for n in halts]
+print(len(bus_lines) // 2, 'bus and trolleybus lines:', ', '.join(f'{"T" if k[1] else "A"}{k[0]} {sum(lines[abs(i) - 1].length for i in k[6]) / 1000:.1f} km {len(k[7])} stops' for k in bus_lines[::2]))
+step('bus lines')
 # --- buildings. Height: tag, else storeys, else the atlas, which flattens tall ones, so it is stretched above LOW metres
 # by what the buildings of this zone with known storeys show.
 LOW = 11; SMALL = ('garage', 'garages', 'shed', 'kiosk')
@@ -537,7 +626,7 @@ size += write('base', 'base', dict(
     ground=dict(step=G * K, w=coarse.shape[1], h=coarse.shape[0], y=steps(coarse)), land=land, poi=poi, district=district,
     lights=[[round(v, 1) for v in m(e['lat'], e['lon'])] for e in E if e['type'] == 'node' and (T(e).get('highway') == 'traffic_signals' or T(e).get('crossing') == 'traffic_signals')],
     river=clip(river.simplify(.6)), ponds=[[*clip(p.simplify(.5))[0], round(float(Y[contains_xy(p, MX, MZ)].min()) + .5, 2) if contains_xy(p, MX, MZ).any() else round(float(at(p.centroid.x, p.centroid.y)[0]), 2)] for p in WATERS if p is not river],
-    names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], routes=routes_, stops=stops, marks=marks, raft=raft))
+    names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], routes=routes_, stops=stops, city=bus_lines, halts=halts, marks=marks, raft=raft))
 size += write('far', 'far', {f'{i}_{j}': [v['b'], v['t']] for (i, j), v in far.items()})
 for (i, j), v in tile.items():
     c, r = (i * TILE - FX0) // G, (j * TILE - FZ0) // G

@@ -1,6 +1,6 @@
 // Street furniture: kerbs, lamps, fences, benches, stops, signals; tram rails and wires.
 import * as T from 'three';
-import { B, along, floor, ht, lamp as signal, project } from './world.js';
+import { B, along, floor, ht, lamp as signal, lane } from './world.js';
 import { Shape, canvas, glowing, plain, share, texture } from './kit.js';
 
 let M; const mats = () => M ||= { steel: plain({ roughness: .55, metalness: .35 }), stone: stone(), glow: new T.MeshBasicMaterial({ color: '#8d8a84', toneMapped: false }), wire: new T.LineBasicMaterial({ color: '#0c0d0e' }), rail: new T.MeshStandardMaterial({ color: '#77736d', roughness: .28, metalness: .9, side: T.DoubleSide }) };
@@ -35,15 +35,22 @@ export function* thingsOf(s) {
   if (near.length) g.add(many(new T.PlaneGeometry(1, 1), M.pane ||= new T.MeshStandardMaterial({ color: '#a9c3cc', transparent: true, opacity: .35, roughness: .08, metalness: .3, side: T.DoubleSide, depthWrite: false }), near, (o, v) => { o.position.set(v[0], v[1], v[2]); o.rotation.y = v[3]; o.scale.set(v[4], v[5], 1); }, false));
   if (sg.length) g.add(many(new T.PlaneGeometry(.62, .62), M.sign ||= new T.MeshStandardMaterial({ map: signC(), side: T.DoubleSide, roughness: .5 }), sg, (o, v) => { o.position.set(v[0], v[2] + 2.75, v[1]); o.rotation.y = v[3]; }));
   if (s.lamps.length) { const [a, b] = lamp(), f = (o, v) => { o.position.set(v[0], ht(v[0], v[1]), v[1]); o.rotation.y = v[2]; }; g.add(g.userData.poles = many(a, m.steel, s.lamps, f), g.userData.heads = many(b, m.glow, s.lamps, f, false)); }
-  g.userData.signals = sig.map(v => ({ v, g: [...B.signal.values()].reduce((b, q) => { const d = Math.hypot(q.x - v[0], q.z - v[2]); return !b || d < b.d ? { d, q } : b; }, null)?.q })); const w = []; for (const v of s.lamps) { let best = null; for (const l of B.rail) { const q = project(l, v[0], v[1]); if (q.d < 13 && (!best || q.d > best.d)) best = { ...q, l }; } if (best) { const q = along(best.l, best.s), y = ht(v[0], v[1]) + 6.7, Y = floor(q.x, q.z, q.y + 1) + 5.95; w.push(v[0], y, v[1], q.x, Y, q.z); } } if (w.length) { const L = new T.BufferGeometry(); L.setAttribute('position', new T.Float32BufferAttribute(w, 3)); g.add(new T.LineSegments(L, m.wire)); }
+  g.userData.signals = sig.map(v => ({ v, g: [...B.signal.values()].reduce((b, q) => { const d = Math.hypot(q.x - v[0], q.z - v[2]); return !b || d < b.d ? { d, q } : b; }, null)?.q })); const w = []; for (const v of s.lamps) { let best = null; for (const q of wired(v[0], v[1])) { const d = Math.hypot(q[0] - v[0], q[2] - v[1]); if (d < 13 && (!best || d > best.d)) best = { q, d }; } if (best) w.push(v[0], ht(v[0], v[1]) + 6.7, v[1], best.q[0], best.q[1] + .2, best.q[2]); } if (w.length) { const L = new T.BufferGeometry(); L.setAttribute('position', new T.Float32BufferAttribute(w, 3)); g.add(new T.LineSegments(L, m.wire)); }
   return g;
+}
+/** Places the contact wires pass, by squares of 16 m; a lamp post finds there what it has to hold. */
+const WIRE = new Map(), cell = (x, z) => `${Math.floor(x / 16)}_${Math.floor(z / 16)}`, hang = (x, y, z, a) => { const k = cell(x, z); (WIRE.get(k) || WIRE.set(k, []).get(k)).push([x, y, z, a]); }, wired = (x, z) => [-16, 0, 16].flatMap(i => [-16, 0, 16].flatMap(j => WIRE.get(cell(x + i, z + j)) || []));
+/** Two wires over every lane a trolleybus takes; lines that share a street share the wires. */
+function trolleys(w) {
+  const near = (x, z, a, r) => { for (const i of [-3, 3]) for (const j of [-3, 3]) for (const q of WIRE.get('t' + cell(x + i, z + j)) || []) if (Math.hypot(q[0] - x, q[2] - z) < r && Math.cos(q[3] - a) > .9) return true; return false; }, mark = q => { const k = 't' + cell(q[0], q[2]); (WIRE.get(k) || WIRE.set(k, []).get(k)).push(q); };
+  for (const l of B.transit) if (l.kind === 'trolley') { const n = Math.ceil(l.len / 9), at = s => { const q = lane(l, s); return [q.x, floor(q.x, q.z, q.y + 1) + 5.76, q.z, q.a]; }, fresh = []; let a = at(0); for (let i = 0; i < n; i++) { const b = at(l.len * (i + 1) / n), x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2; if (!near(x, z, Math.atan2(b[0] - a[0], b[2] - a[2]), 1.5)) { for (const o of [-.3, .3]) w.push(a[0] - Math.cos(a[3]) * o, a[1], a[2] + Math.sin(a[3]) * o, b[0] - Math.cos(b[3]) * o, b[1], b[2] + Math.sin(b[3]) * o); hang(...a); for (let k = 0; k <= 9; k++) fresh.push([a[0] + (b[0] - a[0]) * k / 9, a[1], a[2] + (b[2] - a[2]) * k / 9, Math.atan2(b[0] - a[0], b[2] - a[2])]); } a = b; } fresh.forEach(mark); }
 }
 export const rails = () => {
   const g = new T.Group(), m = mats(), p = [], w = []; for (const l of B.rail) {
     const n = Math.ceil(l.len / 2.5), at = (s, o, h) => { const q = along(l, s), x = q.x - Math.cos(q.a) * o, z = q.z + Math.sin(q.a) * o; return [x, floor(q.x, q.z, q.y + 1) + h, z]; };
     for (let i = 0; i < n; i++) for (const o of [-.5, .5]) { const a = l.len * i / n, b = l.len * (i + 1) / n, A = at(a, o - .03, .035), C = at(a, o + .03, .035), D = at(b, o + .03, .035), E = at(b, o - .03, .035); p.push(...A, ...C, ...D, ...A, ...D, ...E); }
-    for (let i = 0; i < n; i += 4) w.push(...at(l.len * i / n, 0, 5.75), ...at(l.len * Math.min(n, i + 4) / n, 0, 5.75));
-  }
+    for (let i = 0; i < n; i += 4) { const A = at(l.len * i / n, 0, 5.75); w.push(...A, ...at(l.len * Math.min(n, i + 4) / n, 0, 5.75)); hang(...A, 0); }
+  } trolleys(w);
   const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.computeVertexNormals(); const r = new T.Mesh(G, m.rail); r.receiveShadow = true; const L = new T.BufferGeometry(); L.setAttribute('position', new T.Float32BufferAttribute(w, 3)); g.add(r, new T.LineSegments(L, m.wire)); return g;
 };
 /** A lamp that a car has knocked over: it falls the way it was hit. True while it still moves. */

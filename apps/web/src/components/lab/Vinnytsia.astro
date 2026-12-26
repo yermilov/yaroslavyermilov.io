@@ -2,7 +2,7 @@
 /**
  * Vinnytsia, an open city on real map data: a Tier-3 game, framed by GameFrame.
  *
- * public/lab/vinnytsia/ is build output (game.js, index.html, tex.js, tiles/): do not edit it by hand. The
+ * public/lab/vinnytsia/ is build output (game.js, index.html, tex.js, cars.js, people.js, tiles/): do not edit it by hand. The
  * source, the data recipe and the way to widen the city are in /vinnytsia/ at the root of this repo.
  * The tiles are classic scripts, because the sandboxed frame has no origin and cannot fetch files.
  * The credits below are required by the data licences; links do not open from inside the frame.
@@ -32,6 +32,13 @@ const title = ua ? 'Гра «Вінниця: відкрите місто»' : 'G
     {ua ? 'Погода' : 'Weather'}: <a href="https://open-meteo.com/">Open-Meteo.com</a>,
     <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{ua ? '; її питає твій браузер' : '; your browser asks for it'}.
     {ua ? 'Фото поверхонь' : 'Photographed surfaces'}: <a href="https://polyhaven.com/">Poly Haven</a>, CC0.
+    {ua ? 'Моделі людей' : 'People'}: <a href="https://github.com/microsoft/Microsoft-Rocketbox">Microsoft Rocketbox</a>, MIT.
+    {ua ? 'Моделі авто й автобусів' : 'Cars and buses'}: <a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> (Comrade1280),
+    <a href="https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6">Kiri '10</a> (Daniel Zhabotinsky),
+    <a href="https://sketchfab.com/3d-models/urban-10-low-poly-model-2866efdfa943484391ef8313768e074d">Urban '10</a> (Daniel Zhabotinsky),
+    <a href="https://sketchfab.com/3d-models/etalon-a079-bus-low-poly-easy-stylised-a1a4bc64ec224ba18208829f36a8d47d">Etalon A079 bus</a> (Vanya Dzhus),
+    <a href="https://sketchfab.com/3d-models/city-bus-dd99ebfc07e54d4fa674fd07b4bbef92">City Bus</a> (PolyLabs),
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{ua ? '; моделі змінено' : '; the models were changed'}.
     {
       ua
         ? 'Дані спрощено й перероблено для гри, тож це не точна карта міста.'

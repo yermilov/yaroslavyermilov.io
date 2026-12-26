@@ -58,10 +58,10 @@ export function trip(x, z, c, w, rand, far = 260) {
   if (!p || !from || !to || from === to) return null; const a = spotOf(from), b = spotOf(to), long = hyp(a.x - b.x, a.z - b.z); if (long < 25 || !finished(a.x, a.z, 6) || !finished(b.x, b.z, 6)) return null;
   return { p, why, from: a, to: b, long };
 }
-/** The pavement beside a tram stop. */
+/** The pavement beside a stop. */
 export function stand(l, i, along, inside) { const s = l.stops[i]; if (s.spot) return s.spot; const q = along(l, s.s); let o = 2.8, p; do p = { x: q.x - Math.cos(q.a) * o, z: q.z + Math.sin(q.a) * o }; while ((inside(p.x, p.z) || roadAt(p.x, p.z).gap < 1) && (o += .4) < 13); return s.spot = { ...p, a: q.a }; }
-/** The nearest tram stop to a point: { l, i, d }. */
-export function stopNear(x, z, lim, along, inside) { let best = null; B.rail.forEach((l, n) => l.stops.forEach((s, i) => { if (i > l.stops.length - 2) return; const q = stand(l, i, along, inside), d = hyp(q.x - x, q.z - z); if (d < lim && (!best || d < best.d)) best = { n, i, d, s, spot: q }; })); return best; }
+/** The nearest stop to a point, of any line or of one kind: { n: the line, i, d }. */
+export function stopNear(x, z, lim, along, inside, kind = null) { let best = null; B.transit.forEach((l, n) => (!kind || l.kind === kind) && l.stops.forEach((s, i) => { if (i > l.stops.length - 2 || hyp(s.x - x, s.z - z) > Math.min(lim, best?.d ?? lim) + 16) return; const q = stand(l, i, along, inside), d = hyp(q.x - x, q.z - z); if (d < lim && (!best || d < best.d)) best = { n, i, d, s, spot: q }; })); return best; }
 /** The street a point stands on, in both languages, or null. */
 export function streetOf(x, z, r = 90) { let best = null; for (let k = 0; k < 3 && !best; k++) for (let i = 0; i < (k ? 8 : 1); i++) { const q = roadAt(x + Math.sin(i * .785) * k * r / 3, z + Math.cos(i * .785) * k * r / 3, e => B.names[e.name]?.[0]); if (q.e && (!best || q.gap < best.gap)) best = q; } return best ? B.names[best.e.name] : null; }
 export function districtOf(x, z) { let best = null; for (const d of B.district) { const k = hyp(d[2] - x, d[3] - z); if (!best || k < best.k) best = { k, name: [d[0], d[1]] }; } return best && best.k < 1500 ? best.name : null; }

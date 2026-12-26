@@ -3,7 +3,7 @@
 import { clamp, floor, touch, wrap } from './world.js';
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
 export const SIZE = { car: [[2.1, .88, 1250], [2.25, .9, 1500], [2.35, .97, 1950], [2.6, 1.02, 2300]], boat: [2.4, .8, 450] };
-export const weigh = b => { if (b.kind === 'boat') [b.L, b.W, b.m] = SIZE.boat; else if (b.kind === 'bin') { b.L = b.W = .24; b.m = 28; } else [b.L, b.W, b.m] = SIZE.car[b.type || 0]; b.I = b.m * (b.L * b.L + b.W * b.W) / 3; b.vx ||= 0; b.vz ||= 0; b.w ||= 0; b.dents ||= []; return b; };
+export const weigh = b => { if (b.kind === 'boat') [b.L, b.W, b.m] = SIZE.boat; else if (b.kind === 'bin') { b.L = b.W = .24; b.m = 28; } else if (b.kind === 'bike') { b.L = .86; b.W = .26; b.m = 86; } else [b.L, b.W, b.m] = SIZE.car[b.type || 0]; b.I = b.m * (b.L * b.L + b.W * b.W) / 3; b.vx ||= 0; b.vz ||= 0; b.w ||= 0; b.dents ||= []; return b; };
 export const speedAt = (b, rx, rz) => [b.vx + b.w * rz, b.vz - b.w * rx];
 
 /** Two things meet at (px, pz); n points from b to a. b may be null: a wall. Returns how fast they came together. */

@@ -1,7 +1,7 @@
 {
   "origin": [49.2320, 28.4745],
   "tile": 400,
-  "columns": [-12, 4],
+  "columns": [-18, 4],
   "rows": [-4, 5],
   "margin": 800,
   "ground": "Copernicus_DSM_COG_10_N49_00_E028_00_DEM",

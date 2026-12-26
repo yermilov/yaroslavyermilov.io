@@ -33,14 +33,14 @@ export class Tram {
 }
 let wheelG; const wheelM = new T.MeshStandardMaterial({ color: '#34363a', roughness: .6, metalness: .3 });
 /* Behind the glass there is a saloon: lamps along the ceiling, seats, people, the windows of the other side. */
-const saloon = `vec3 saloon(vec3 o,vec3 d){vec3 lo=vec3(-1.06,.5,-3.9),hi=vec3(1.06,2.74,3.9),t3=max((lo-o)/d,(hi-o)/d);float t=min(t3.x,min(t3.y,t3.z));vec3 p=o+d*t,c;
+export const inside = (hw = 1.06, len = 3.9, top = 2.74, seat = '.10,.20,.42') => `vec3 saloon(vec3 o,vec3 d){vec3 lo=vec3(-${hw.toFixed(2)},.5,-${len.toFixed(2)}),hi=vec3(${hw.toFixed(2)},${top.toFixed(2)},${len.toFixed(2)}),t3=max((lo-o)/d,(hi-o)/d);float t=min(t3.x,min(t3.y,t3.z));vec3 p=o+d*t,c;
 if(t==t3.y)c=d.y>0.?mix(vec3(.62,.58,.50),vec3(3.,2.8,2.3),smoothstep(.09,.05,abs(abs(p.x)-.42))*step(.12,fract(p.z*.5))):vec3(.13,.12,.12);
 else if(t==t3.x){float u=abs(fract(p.z/1.15)-.5);c=p.y>1.5&&p.y<2.36&&u<.43?mix(vec3(.30,.36,.42)*uAmb,vec3(.035,.04,.05),uN):p.y>2.36?vec3(.66,.60,.48):vec3(.56,.50,.40);}else c=vec3(.40,.37,.32);
 c*=.62+.38*smoothstep(.5,2.6,p.y);float best=t;for(int i=0;i<2;i++){float X=(i==0)==(d.x>0.)?-.58:.58,s=(X-o.x)/d.x;if(s<.02||s>best)continue;vec3 q=o+d*s;float k=floor(q.z/.78),u=(fract(q.z/.78)-.5)*.78,h=h12(vec2(k,X*7.+vCar)),y=q.y;
 float seat=step(abs(u),.21)*step(y,1.40+.04*(1.-u*u*20.)),man=step(h,.40),b=man*max(step(length(vec2(u*1.15,y-1.72)),.115),step(length(vec2(u*.62,max(0.,y-1.36))),.155)*step(y,1.56)),head=step(1.585,y);
-if(seat+b>.5){best=s;vec3 coat=.10+.38*vec3(h12(vec2(k,1.)),h12(vec2(k,2.)),h12(vec2(k,3.)));c=b>.5?(head>.5?(y>1.76+u*.1?vec3(.12,.08,.06):vec3(.62,.43,.33)):coat):vec3(.10,.20,.42);c*=.8;break;}}return c;}`;
+if(seat+b>.5){best=s;vec3 coat=.10+.38*vec3(h12(vec2(k,1.)),h12(vec2(k,2.)),h12(vec2(k,3.)));c=b>.5?(head>.5?(y>1.76+u*.1?vec3(.12,.08,.06):vec3(.62,.43,.33)):coat):vec3(${seat});c*=.8;break;}}return c;}`;
 const glowM = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); const TramM = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, metalness: .1, clearcoat: .6, clearcoatRoughness: .15 }), TramG = new T.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .4 }); TramG.onBeforeCompile = s => { share(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vD;varying float vCar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vD=position-(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;vCar=0.;');
-  s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nvarying vec3 vO,vD;varying float vCar;${saloon}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{vec3 d=normalize(vD);d+=vec3(equal(d,vec3(0.)))*1e-4;totalEmissiveRadiance+=saloon(vO,d)*(vec3(1.,.90,.72)*uN*.42+uAmb*.05*(1.-uN));}'); };
+  s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nvarying vec3 vO,vD;varying float vCar;${inside()}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{vec3 d=normalize(vD);d+=vec3(equal(d,vec3(0.)))*1e-4;totalEmissiveRadiance+=saloon(vO,d)*(vec3(1.,.90,.72)*uN*.42+uAmb*.05*(1.-uN));}'); };
 export const lightTrams = k => { glowM.color.setScalar(1 + k * 9); };
 
 export function boat() {
