@@ -4,10 +4,11 @@ Source of the lab [/ua/lab/vinnytsia/](https://yaroslavyermilov.io/ua/lab/vinnyt
 in which 10 × 5.2 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
 talk to them, go into a grocery, a bakery, a cafe or a bookshop, buy something and sit down. The hour and the weather are those of
-the real city at this moment. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
+the real city at this moment. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
 plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted
 (`models/NOTICE.md`). The four shops are invented: their houses are real, the names and the insides are not.
-Photos on Wikimedia Commons were only looked at.
+Photos on Wikimedia Commons were only looked at. Monuments and murals are our own simple drawings after the title
+and the theme of the real work, not copies of it: the originals belong to their authors.
 
 Not a workspace package: `npm ci` in this folder, never `pnpm`.
 
@@ -41,6 +42,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; ten sights |
 | `src/city.js` | brings squares in and out around the player, a few milliseconds a frame |
 | `src/kit.js`, `tex.js`, `sky.js`, `post.js` | materials that get wet, snowed on and lit by lamps; surfaces; sky and light; mirrors, corners, glow, tone |
+| `src/sights.js`, `monuments.js` | how much ground each monument takes; monuments, people of bronze and the pictures of the murals |
 | `src/railway.js` | ballast, sleepers and rails of the main lines and the station; streets cross them on the level |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |
@@ -70,6 +72,19 @@ squares around the player. A wider city makes the first files grow, but not the 
 The railway is main lines, sidings and the station's tracks. Branches into plants stay out.
 
 What stays out on purpose: military, energy and government sites are neither named nor marked.
+
+## An archway
+
+A street or a path tagged `tunnel=building_passage` that crosses a house makes a hole in it (`archways` in `bake.py`, `gate` in a
+tile). `world.js` opens the walls there and adds the walls of the passage, `build.js` draws it. Private ones stay shut.
+`check.mjs archway` walks and drives through every one and tries to walk into its masonry.
+
+## A monument or a mural
+
+One line in `monuments` or `murals` of `zone.json`: OpenStreetMap id, kind, name in both languages (an empty name is not shown).
+The place comes from the map, the look from `DRAW` or `PAINT` in `src/monuments.js`. `bake.py` turns a monument to the nearest
+street, keeps trees off it, and finds the wall of a mural; that wall loses its windows behind the picture. Military monuments are
+left out, like everything military. `check.mjs monument` and `check.mjs mural` try them.
 
 ## Giving a house its real face
 

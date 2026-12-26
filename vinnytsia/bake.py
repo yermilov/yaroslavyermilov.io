@@ -20,19 +20,19 @@ from shapely.ops import polygonize, unary_union
 
 os.environ.update(AWS_NO_SIGN_REQUEST='YES', GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR')
 HERE = os.path.dirname(os.path.abspath(__file__))
-A = argparse.ArgumentParser(); A.add_argument('--cache', default=os.path.join(HERE, 'cache')); a = A.parse_args()
+A = argparse.ArgumentParser(); A.add_argument('--cache', default=os.path.join(HERE, 'cache')); CACHE = A.parse_args().cache
 Z = json.load(open(os.path.join(HERE, 'zone.json')))
 LAT, LON = Z['origin']; KX, KY = 111320 * math.cos(math.radians(LAT)), 111320
 TILE = Z['tile']; COLS, ROWS = Z['columns'], Z['rows']; PAD = Z['margin']
 X0, X1, Z0, Z1 = COLS[0] * TILE, (COLS[1] + 1) * TILE, ROWS[0] * TILE, (ROWS[1] + 1) * TILE   # finished squares
 FX0, FX1, FZ0, FZ1 = X0 - PAD, X1 + PAD, Z0 - PAD, Z1 + PAD                                    # with the unfinished rim
 UA = {'User-Agent': 'city-bake/1.0'}
-os.makedirs(a.cache, exist_ok=True); OUT = os.path.join(HERE, '../apps/web/public/lab/vinnytsia/tiles'); os.makedirs(OUT, exist_ok=True)
+os.makedirs(CACHE, exist_ok=True); OUT = os.path.join(HERE, '../apps/web/public/lab/vinnytsia/tiles'); os.makedirs(OUT, exist_ok=True)
 CACHE_KEY = f'{LAT}_{LON}_{FX0}_{FX1}_{FZ0}_{FZ1}'
 
 
 def cached(name, make):
-    f = os.path.join(a.cache, f'{CACHE_KEY}_{name}.json')
+    f = os.path.join(CACHE, f'{CACHE_KEY}_{name}.json')
     if not os.path.exists(f):
         t = time.time(); v = make(); json.dump(v, open(f, 'w')); print(f'{name}: {time.time() - t:.0f} s')
     return json.load(open(f))
@@ -151,7 +151,10 @@ def latin(s):
 
 
 T0 = time.time(); step = lambda what: print(f'{time.time() - T0:4.0f} s  {what}', flush=True)
-E = cached('osm', overpass); H = cached('heights', atlas)
+def art():
+    ids = ','.join([*Z['monuments'], *Z['murals']])
+    return ask(f"[out:json][timeout:90];(node(id:{ids});way(id:{ids}););out body geom;")
+E = cached('osm', overpass); H = cached('heights', atlas); ART = cached('art', art)
 square_of = lambda x, z: (math.floor(x / TILE), math.floor(z / TILE))
 SQ = [(i, j) for i in range(COLS[0], COLS[1] + 1) for j in range(ROWS[0], ROWS[1] + 1)]
 tile = {k: dict(b=[], t=[], path=[], area=[], kerb=[], fence=[], prop=[]) for k in SQ}
@@ -186,13 +189,16 @@ def name(t):
     return nidx[n]
 def width(t, c):
     l = num(t.get('lanes')); one = t.get('oneway') == 'yes'
+    if through(t): return min(max(num(t.get('width')) or 3.6, 3.2), 4.4)
     if w := num(t.get('width')): return max(w, 3)
     if l and c != 'service': return max(l, 1) * 3.3 + (1.2 if l < 2 or not one else .4)
     return (4.6 if c in ('residential', 'living_street', 'unclassified') else 7) if one and c != 'service' else WIDE[c]
+PW = dict(footway=2, path=1.5, steps=2.6, cycleway=2.2, track=2.8, pedestrian=6)
+through = lambda t: t.get('tunnel') == 'building_passage' and t.get('access') not in ('private', 'no')      # an archway under a house, not a tunnel in the ground
 ways = []; seen = collections.Counter()
-for e in E:
+for e in sorted(E, key=lambda e: through(T(e))):                                     # archways last: the other streets keep their numbers
     t = T(e); c = t.get('highway', '').replace('_link', '')
-    if e['type'] == 'way' and c in WIDE and t.get('area') != 'yes' and not t.get('tunnel') and len(e['nodes']) > 1:
+    if e['type'] == 'way' and c in WIDE and t.get('area') != 'yes' and (not t.get('tunnel') or through(t)) and len(e['nodes']) > 1:
         ways.append((e, c)); seen.update(e['nodes']); seen.update([e['nodes'][0], e['nodes'][-1]])
 pos = {}                                                                             # OSM node -> metres
 for e, _ in ways:
@@ -470,7 +476,72 @@ for e, p in B:
     housed.append((p, sq, len(tile[sq]['b']), ring))
     tile[sq]['b'].append([flat(ring), round(h, 1), g0, roof, wall, rr if roof == 1 else inner if roof == 3 else 0, front, e['id'] % 9973])
 
+# archways: the hole a street or a path makes in a house, as wide as people and cars need. [house, height of the ceiling, outline, for each side of it the wall it opens or -1, for cars?]
+blocks = shapely.STRtree([h[0] for h in housed]); bore = collections.defaultdict(list); gates = 0
+for e in E:
+    t = T(e); c = t.get('highway', '').replace('_link', '')
+    if e['type'] != 'way' or not through(t) or c not in WIDE and c not in PW or len(e['geometry']) < 2: continue
+    p = np.array(geom(e)); before, after = p[0] - p[1], p[-1] - p[-2]; car = c in WIDE; w = width(t, c) + .6 if car else 2.6
+    L = LineString([p[0] + before / max(np.hypot(*before), .1) * 2, *p, p[-1] + after / max(np.hypot(*after), .1) * 2]); way = L.buffer(w / 2, cap_style='flat', join_style='mitre')     # OSM often ends it right at the wall
+    for i in blocks.query(way, 'intersects'):
+        if housed[i][0].intersection(way).area > 1: bore[i].append((way, car, (num(t.get('maxheight')) or 3.9) + .3 if car else 2.8, e['id']))
+for i, ways_ in bore.items():
+    _, sq, bi, _ = housed[i]; b = tile[sq]['b'][bi]; r = np.array(b[0]).reshape(-1, 2); house = Polygon(r)
+    for g in parts(unary_union([k[0] for k in ways_]).intersection(house.buffer(0))):
+        if g.geom_type != 'Polygon' or g.area < 1 or g.buffer(-.2).is_empty: continue  # the last: the way only brushes this house
+        g = g.simplify(.02); q = np.array(g.exterior.coords)[:-1]; q = q[::-1] if g.exterior.is_ccw else q; mine = [k for k in ways_ if k[0].intersects(g)]; side_ = []; mouth = []
+        for u, v in zip(q, np.roll(q, -1, 0)):                                        # a mouth may lie on two walls that go almost straight on: a corner of the house stays a corner
+            e_ = v - u; l = float(np.hypot(*e_)) or 1; at_ = sorted((float((c - u) @ e_) / l, tuple(c)) for c in r if abs(float(e_[0] * (c - u)[1] - e_[1] * (c - u)[0])) / l < .03); mouth += [tuple(u)] + [c for s, c in at_ if .05 < s < l - .05]
+        q = np.array(mouth)
+        for u, v in zip(q, np.roll(q, -1, 0)):
+            on = [k for k in range(len(r)) if LineString([r[k], r[(k + 1) % len(r)]]).buffer(.03).contains(LineString([u, v]))]; l = float(np.hypot(*(v - u))) or 1
+            if on and l > 1 and not g.contains(Point((u + v) / 2 + np.array([-(v - u)[1], (v - u)[0]]) / l * -.25)): on = []      # a wall the way only brushes stays whole
+            side_.append(on[0] if on else -1)
+        top = min(float(at(q[:, 0], q[:, 1]).max()) + max(k[2] for k in mine), b[2] + b[1] - .5)
+        tile[sq].setdefault('gate', []).append([bi, round(top, 2), flat(q, 2), side_, int(any(k[1] for k in mine))]); gates += 1
+        if len([k for k in side_ if k >= 0]) < 2: print('  archway that opens on one side only:', [k[3] for k in mine], [round(v) for v in g.centroid.coords[0]])
+print(gates, 'archways')
+
 step('buildings')
+# --- monuments and murals: zone.json says which and what they are, the map says where. Left out on purpose: whatever is military
+sights = {}; stands = []; spots = {str(e['id']): e for e in ART if finished.contains(Point(*geom(e)[0]) if e['type'] == 'way' else Point(*m(e['lat'], e['lon'])))}   # a node and a way may share an id: ours is the one in town
+def nearest_wall(p, far=45):
+    """The wall a mural is most likely painted on: near, wide, with open ground before it, better at the side of a house than along the street."""
+    best = None
+    for i in blocks.query(p.buffer(far)):
+        _, sq, bi, r = housed[i]; b = tile[sq]['b'][bi]; bored = {k for g in tile[sq].get('gate', []) if g[0] == bi for k in g[3]}
+        for k in range(len(r)):
+            u, v = r[k], r[(k + 1) % len(r)]; l = float(np.hypot(*(v - u))); L = LineString([u, v]); d = L.distance(p)
+            if l < 6 or b[1] < 5 or d > far or k in bored: continue
+            n = np.array([-(v - u)[1], (v - u)[0]]) / l; wide = min(l - .5, 15, b[1] * 1.6); s0 = float(np.clip(L.project(p), wide / 2 + .2, max(l - wide / 2 - .2, wide / 2 + .2)))
+            for off in sorted(range(-20, 21), key=abs):                                   # the nearest stretch of the wall with nothing built close before it
+                s = s0 + off
+                if s != s0 and not wide / 2 + .2 <= s <= l - wide / 2 - .2: continue
+                spots_ = [Point(u + (v - u) / l * (s + wide * a) + n * t) for a in (-.4, 0, .4) for t in (1, 3, 5)]
+                near = {int(j) for q in spots_ for j in blocks.query(q) if housed[j][0].contains(q)}; low = max((tile[housed[j][1]]['b'][housed[j][2]][1] for j in near), default=0)
+                if low > min(3.5, b[1] - 6): continue                                         # a shed before the wall is no harm: the picture starts above it
+                score = d + abs(off) * .7 + (5 if k in b[6] else 0) + max(0, 10 - l) + (0 if (np.array([p.x, p.y]) - (u + v) / 2) @ n > -1 else 6)
+                if best is None or score < best[0]: best = score, d, sq, bi, k, l, u, v, n, s, wide, low
+                break
+    return best
+for i, (kind, uk, en, *at_) in [*Z['monuments'].items(), *Z['murals'].items()]:
+    if i not in spots: print('  no longer on the map:', i, uk or kind); continue
+    e = spots[i]; g = np.array(geom(e)) if e['type'] == 'way' else np.array([m(e['lat'], e['lon'])]); box = Polygon(g).minimum_rotated_rectangle if len(g) > 3 else None; p = box.centroid if box else Point(g[0])
+    if not finished.contains(p): continue
+    if i in Z['murals']:
+        w = nearest_wall(Point(at_[0]) if at_ else p)                                         # a fourth value says near which point its wall is, where the map leaves it open
+        if not w: print('  no wall for', i, uk or kind); continue
+        _, d, sq, bi, k, l, u, v, n, s, wide, shed = w; b = tile[sq]['b'][bi]; q = u + (v - u) / l * s; low = float(at(np.array([q[0]]), np.array([q[1]]))[0])
+        tile[sq].setdefault('mural', []).append([bi, k, round(s - wide / 2, 2), round(s + wide / 2, 2), round(low + (shed + .9 if shed else 4.4 if k in b[6] and b[1] > 8.5 else 1.2 if b[1] > 8 else .7), 2), round(b[2] + b[1] - .9, 2), kind, int(i) % 997])
+        sights[i] = [kind, uk, en, round(float(q[0]), 1), round(float(q[1]), 1), round(math.atan2(n[0], n[1]), 2), -1]; print(f'  mural {uk or kind}: {d:.0f} m to a wall of {l:.0f} m, {b[1]:.0f} m high at {q[0]:.0f},{q[1]:.0f}, {"street side" if k in b[6] else "side"}')
+    else:
+        hit = [j for j in blocks.query(p) if housed[j][0].distance(p) < .5]
+        if hit: r = housed[hit[0]][0]; q = shapely.ops.nearest_points(r.exterior, p)[0]; o = np.array([q.x - p.x, q.y - p.y]); o = o / max(np.hypot(*o), .1); print(f'  {uk} stood in a house, moved out'); p = Point(q.x + o[0] * 1.6, q.y + o[1] * 1.6)
+        if box: c = np.array(box.exterior.coords); s = [c[1] - c[0], c[2] - c[1]]; s = max(s, key=lambda v: np.hypot(*v)); face, size = math.atan2(-s[1], s[0]), round(float(np.hypot(*s)), 1)
+        else: size = 0; near_ = min((lines[j] for j in lines if CLS[edges[j][3]] != 'service'), key=lambda l: l.distance(p)); q = near_.interpolate(near_.project(p)); face = math.atan2(q.x - p.x, q.y - p.y)
+        sights[i] = [kind, uk, en, round(p.x, 1), round(p.y, 1), round(face, 2), size]; stands.append(box.buffer(2) if box else p.buffer(3))
+print(len(sights), 'monuments and murals')
+
 # --- names: shops, cafes, parks. Each gets a place on the wall for its sign and a point in front of its door --------
 walls = shapely.STRtree([h[0] for h in housed]); solids = unary_union(solid); shapely.prepare(solids); taken = collections.defaultdict(list); poi = []
 strolls = unary_union([lines[i] for i in lines] + [LineString(geom(e)) for e in E if e['type'] == 'way' and T(e).get('highway') in ('footway', 'pedestrian', 'path', 'steps') and len(e['geometry']) > 1]); seen_poi = set()
@@ -516,10 +587,9 @@ def share(geometry, put):
             for j in range(max(b0, ROWS[0]), min(b1, ROWS[1]) + 1):
                 for g in parts(shapely.clip_by_rect(whole_, i * TILE - 3, j * TILE - 3, (i + 1) * TILE + 3, (j + 1) * TILE + 3)):
                     if not g.is_empty: put(tile[i, j], g)
-PW = dict(footway=2, path=1.5, steps=2.6, cycleway=2.2, track=2.8, pedestrian=6)
 for e in E:
     t = T(e); c = t.get('highway')
-    if e['type'] == 'way' and c in PW and t.get('area') != 'yes' and not t.get('tunnel') and len(e['geometry']) > 1:
+    if e['type'] == 'way' and c in PW and t.get('area') != 'yes' and (not t.get('tunnel') or through(t)) and len(e['geometry']) > 1:
         w = num(t.get('width')) or PW[c]; dirt = int(t.get('surface') in ('ground', 'dirt', 'unpaved', 'grass', 'earth') or c in ('path', 'track'))
         kind = 2 if c == 'steps' else 3 if t.get('bridge') else dirt; L = LineString(geom(e)).simplify(.3)
         share(L, lambda q, g: g.length > 1 and q['path'].append([kind, round(min(w, 9), 1), flat(g.coords)]))
@@ -592,7 +662,7 @@ S = nd.gaussian_filter(C, 1.2); ty, tx = np.nonzero((S == nd.maximum_filter(S, s
 TX = (tx + .5) * (FX1 - FX0) / C.shape[1] + FX0; TZ = (ty + .5) * (FZ1 - FZ0) / C.shape[0] + FZ0
 rails = unary_union([LineString(np.array(k[2]).reshape(-1, 3)[:, :2]).buffer(2.4) for k in tracks] + [g.buffer(3.2) for g in railway])
 paved = unary_union([LineString(geom(e)).buffer(1.3) for e in E if e['type'] == 'way' and T(e).get('highway') in PW and len(e['geometry']) > 1])
-no = unary_union([*solid, tarmac.buffer(.8), rails, water, paved]); shapely.prepare(no); free = ~contains_xy(no, TX, TZ)
+no = unary_union([*solid, *stands, tarmac.buffer(.8), rails, water, paved]); shapely.prepare(no); free = ~contains_xy(no, TX, TZ)
 tops = np.stack([TX, TZ, S[ty, tx]], 1)[free]; tops = tops[np.argsort(-tops[:, 2])]; near = cKDTree(tops[:, :2]); gone = np.zeros(len(tops), bool)
 for i, (x, z, h) in enumerate(tops):                                                 # in a wood the crowns touch: keep the taller of two
     if not gone[i]:
@@ -626,7 +696,7 @@ K = 5; coarse = Y[::K, ::K]; size = 0; n = TILE // G + 1
 clip = lambda g: [[flat(p.exterior.coords[:-1]), [flat(h.coords[:-1]) for h in p.interiors if Polygon(h).area > 30]] for p in parts(g) if p.geom_type == 'Polygon']
 size += write('base', 'base', dict(
     origin=[LAT, LON], tile=TILE, squares=[f'{i}_{j}' for i, j in SQ], box=[X0, X1, Z0, Z1], rim=[FX0, FX1, FZ0, FZ1],
-    ground=dict(step=G * K, w=coarse.shape[1], h=coarse.shape[0], y=steps(coarse)), land=land, poi=poi, district=district,
+    ground=dict(step=G * K, w=coarse.shape[1], h=coarse.shape[0], y=steps(coarse)), land=land, art=[*sights.values()], poi=poi, district=district,
     lights=[[round(v, 1) for v in m(e['lat'], e['lon'])] for e in E if e['type'] == 'node' and (T(e).get('highway') == 'traffic_signals' or T(e).get('crossing') == 'traffic_signals')],
     river=clip(river.simplify(.6)), ponds=[[*clip(p.simplify(.5))[0], round(float(Y[contains_xy(p, MX, MZ)].min()) + .5, 2) if contains_xy(p, MX, MZ).any() else round(float(at(p.centroid.x, p.centroid.y)[0]), 2)] for p in WATERS if p is not river],
     names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], railway=[flat(g.simplify(.15).coords) for g in railway], routes=routes_, stops=stops, city=bus_lines, halts=halts, marks=marks, raft=raft))

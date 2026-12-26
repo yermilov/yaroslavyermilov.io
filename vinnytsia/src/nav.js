@@ -20,7 +20,7 @@ function reach() {
 const nearest = (x, z, ok) => { let r = roadAt(x, z, ok); for (let k = 1; !r.e && k < 14; k++) for (let i = 0; i < 8 && !r.e; i++) r = roadAt(x + sin(i * .785) * k * 24, z + cos(i * .785) * k * 24, ok); return r; };
 /** Does a straight line cross a house? */
 export const crossed = (x, z, X, Z) => { const n = Math.ceil(hyp(X - x, Z - z) / .8); for (let i = 1; i < n; i++) if (inside(x + (X - x) * i / n, z + (Z - z) * i / n)) return true; return false; };
-/** A drive that goes under a house or squeezes past its corner. The game has a wall there, so people take it only when there is no other way. Known for good once its squares are loaded. */
+/** A drive that runs into a house or squeezes past its corner; one with an archway of its own does not. The game has a wall there, so people take it only when there is no other way. Known for good once its squares are loaded. */
 const arch = e => { if (e.cls !== 'service') return false; if (e.arch !== undefined) return e.arch; const p = e.p; let r = false, all = true; for (let i = 0; i < p.length; i += 3) { all &&= !!squareAt(p[i], p[i + 1]); } for (let s = 0; s <= e.len && !r; s += .8) { const q = along(e, s); r = [[0, 0], [.45, 0], [-.45, 0], [0, .45], [0, -.45]].some(([x, z]) => inside(q.x + x, q.z + z)); } if (all) e.arch = r; return r; };
 /** A* over the streets. Returns { steps: [[edge, direction], ...], s0, s1, len } or null. walk: one-way signs do not count. */
 export function find(from, to, walk = false, limit = 9000) {

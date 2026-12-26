@@ -7,6 +7,7 @@ import { fall, rails, sparks, thingsOf } from './things.js';
 import { marks } from './marks.js';
 import { railwayOf } from './railway.js';
 import { dispose } from './kit.js';
+import { sightsOf } from './monuments.js';
 
 const root = 'tiles/', wait = new Map(); globalThis.CITY = new Proxy({}, { get: (_, what) => (...a) => { const k = what === 'square' ? a[0] : what; wait.get(k)?.(a.at(-1)); wait.delete(k); } });
 /** The frame of the page may load scripts but not read files, so every piece of data is a script that calls CITY. */
@@ -33,7 +34,7 @@ export class City {
   sort(x, z) { for (const j of this.jobs) if (j.key) j.d = this.away(j.key, x, z); this.jobs.sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.d - b.d); }
   async fetch(k) { this.asked.add(k); try { const v = await unpack(await grab(`${root}${k}.js`, k)); addSquare(k, v); this.jobs.push(Object.assign(this.build(k), { key: k, d: 0 })); this.jobs.sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.d - b.d); } catch (e) { this.asked.delete(k); this.lost++; this.again = performance.now() + 4000; console.info('later: ' + e.message); } }
   * build(k) {
-    const s = squares.get(k); if (!s) return; const g = new T.Group(); g.name = k; g.add(yield* groundOf(s, this.P, this.aniso)); yield; const h = yield* housesOf(s); g.add(h); yield; const t = this.trees.far(s.t, k, true); if (t) g.add(t); yield; const w = yield* thingsOf(s); g.add(w); yield; const r = railwayOf(k); if (r) g.add(r); if (squares.get(k) !== s) { dispose(g); return; }
+    const s = squares.get(k); if (!s) return; const g = new T.Group(); g.name = k; g.add(yield* groundOf(s, this.P, this.aniso)); yield; const h = yield* housesOf(s); g.add(h); yield; const t = this.trees.far(s.t, k, true); if (t) g.add(t); yield; const w = yield* thingsOf(s); g.add(w); yield; g.add(yield* sightsOf(s, this.phone ? 512 : 1024)); yield; const r = railwayOf(k); if (r) g.add(r); if (squares.get(k) !== s) { dispose(g); return; }
     this.sc.add(g); this.shown.set(k, { s, g, h, w }); this.trees.add(k, s.t); this.wide.done(k, true); const m = this.blocks.get(k); if (m) m.visible = false; this.version++;
   }
   * farther(k) { const f = B.far[k], g = new T.Group(), b = blocksOf(f.blocks); if (b) g.add(b); yield; const t = f.trees.length ? this.trees.far(f.trees, k, false) : null; if (t) g.add(t); g.visible = !this.shown.has(k); this.blocks.set(k, g); this.sc.add(g); }

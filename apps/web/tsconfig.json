@@ -1,7 +1,7 @@
 {
   "extends": ["../../packages/shared-config/tsconfig.base.json", "astro/tsconfigs/strict"],
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "public/games", "public/old-blog", "public/pagefind"],
+  "exclude": ["dist", "public/games", "public/old-blog", "public/lab/vinnytsia", "public/pagefind"],
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "react",

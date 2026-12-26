@@ -1,5 +1,6 @@
 // The city as the rules see it: height, water, walls, bridges, streets. No three.js here, so tools/check.mjs can run it in node.
 // Metres; x east, z south, y up from the river. A heading `a` looks along (sin a, cos a).
+import { footprint } from './sights.js';
 import { ROOMS, atDoor, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
 export async function unpack(b64) { const b = atob(b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return JSON.parse(await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
@@ -11,7 +12,7 @@ export const wrap = a => { a %= 2 * Math.PI; return a > Math.PI ? a - 2 * Math.P
 
 export let B = null;                 // tiles/base.js
 export const squares = new Map();    // 'i_j' -> one finished square with its fine ground, houses, trees, things
-const CELL = 12, OFF = 16800, walls = new Map(), posts = new Map(), roads = new Map(), train = new Map(); // OFF keeps cell numbers positive and is a whole number of cells
+const CELL = 12, OFF = 16800, walls = new Map(), gates = new Map(), posts = new Map(), roads = new Map(), train = new Map(); // OFF keeps cell numbers positive and is a whole number of cells
 const num = (x, z) => ((x + OFF) / CELL | 0) * 4096 + ((z + OFF) / CELL | 0), NONE = [];
 const near = (m, x, z) => m.get(num(x, z)) || NONE;
 const put = (m, k, v, s) => { const l = m.get(k); l ? l.push(v) : m.set(k, [v]); s?.cells.add(k); };
@@ -32,7 +33,7 @@ export function setBase(v) {
   B.out = Array.from({ length: B.nodes }, () => []); B.all = Array.from({ length: B.nodes }, () => []); B.at = [];
   for (const e of B.edges) { const p = e.p; B.at[e.a] = [p[0], p[1]]; B.at[e.b] = [p.at(-3), p.at(-2)]; B.all[e.a].push([e, 1]); B.all[e.b].push([e, -1]); if (e.cls === 'service') continue; B.out[e.a].push([e, 1]); if (!e.one) B.out[e.b].push([e, -1]); }
   for (const b of B.bridges) { b.run = [0]; for (let i = 3; i < b.p.length; i += 3) b.run.push(b.run.at(-1) + Math.hypot(b.p[i] - b.p[i - 3], b.p[i + 1] - b.p[i - 2])); b.len = b.run.at(-1); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < b.p.length; i += 3) { x0 = Math.min(x0, b.p[i]); x1 = Math.max(x1, b.p[i]); z0 = Math.min(z0, b.p[i + 1]); z1 = Math.max(z1, b.p[i + 1]); } b.box = [x0 - 14, x1 + 14, z0 - 14, z1 + 14]; }
-  B.over = B.bridges.filter(b => b.big); B.poi = B.poi.map(([kind, uk, en, x, z], i) => ({ i, kind, name: [uk, en], x, z }));
+  B.over = B.bridges.filter(b => b.big); B.poi = B.poi.map(([kind, uk, en, x, z], i) => ({ i, kind, name: [uk, en], x, z })); B.art = (B.art || []).map(([kind, uk, en, x, z, a, size]) => ({ kind, name: [uk, en], x, z, a, size, mural: size < 0 }));
   for (const l of B.railway || []) for (let i = 0; i + 3 < l.length; i += 2) spread(train, l[i], l[i + 1], l[i + 2], l[i + 3], 4, [l[i], l[i + 1], l[i + 2], l[i + 3]]);
   joinLines(); B.lines = B.tracks.map(p => { const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); return { p, run, len: run.at(-1) }; }); crossings();
 }
@@ -104,18 +105,33 @@ export function addSquare(key, v) {
   const [i, j] = key.split('_').map(Number), T = B.tile, n = T / FINE + 1, s = { key, i, j, x0: i * T, z0: j * T, n, sign: [], ...v, y: heights(v.y, n), cells: new Set(), lamps: [], parked: [], bins: [] };
   squares.set(key, s); slot(i, j, s); s.marks = Object.values(B.marks).filter(m => m.r[0] > s.x0 - 90 && m.r[0] < s.x0 + T + 90 && m.r[1] > s.z0 - 90 && m.r[1] < s.z0 + T + 90);
   s.rooms = Array.from({ length: 100 }, () => []); for (const a of [...s.b.map(b => b[0]), ...s.marks.map(m => m.r)]) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 2) { x0 = Math.min(x0, a[i]); x1 = Math.max(x1, a[i]); z0 = Math.min(z0, a[i + 1]); z1 = Math.max(z1, a[i + 1]); } const c = (v, o) => clamp((v - o) / T * 10 | 0, 0, 9); for (let p = c(x0, s.x0); p <= c(x1, s.x0); p++) for (let q = c(z0, s.z0); q <= c(z1, s.z0); q++) s.rooms[p * 10 + q].push([x0, x1, z0, z1, a]); }
-  openRooms(s); for (const p of s.prop) if (p[0] === 'bus') for (const R of ROOMS) { const [u, v] = local(R, p[1], p[2]), o = u - R.door.u; if (v < 0 && v > -9 && Math.abs(o) < 3.8) [p[1], p[2]] = spot(R, R.door.u + (o < 0 ? -3.8 : 3.8), v); } s.b.forEach(b => { const a = b[0], n = a.length; for (let k = 0; k < n; k += 2) wall(s, a[k], a[k + 1], a[(k + 2) % n], a[(k + 3) % n], 1); });
+  openRooms(s); for (const p of s.prop) if (p[0] === 'bus') for (const R of ROOMS) { const [u, v] = local(R, p[1], p[2]), o = u - R.door.u; if (v < 0 && v > -9 && Math.abs(o) < 3.8) [p[1], p[2]] = spot(R, R.door.u + (o < 0 ? -3.8 : 3.8), v); } archways(s); s.b.forEach((b, i) => { const a = b[0], n = a.length; for (let k = 0; k < n; k += 2) { const x = a[k], z = a[k + 1], X = a[(k + 2) % n] - x, Z = a[(k + 3) % n] - z, l = Math.hypot(X, Z) || 1; let u = 0; for (const [p, q] of [...holes(s, i, k / 2), [l, l]]) { if (p > u) wall(s, x + X * u / l, z + Z * u / l, x + X * p / l, z + Z * p / l, 1); u = Math.max(u, q); } } });
   for (const m of s.marks) { const a = m.r, n = a.length; if (Math.floor(a[0] / T) === i && Math.floor(a[1] / T) === j) for (let k = 0; k < n; k += 2) wall(s, a[k], a[k + 1], a[(k + 2) % n], a[(k + 3) % n], 1); }
   for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0);
+  for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], clamp(s.t[k + 2] * .018, .14, .42), 'tree');
   streetThings(s);
   return s;
 }
-const wall = (s, x0, z0, x1, z1, solid) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l > .05) spread(walls, x0, z0, x1, z1, 1.8, [x0, z0, x1, z1, -(z1 - z0) / l, (x1 - x0) / l, l, solid, s.key, solid ? doorIn(s.key, x0, z0, x1, z1) : null], s); };
-const post = (s, x, z, r, kind, more) => { const p = { x, z, r, kind, key: s.key, ...more }; put(posts, num(x, z), p, s); return p; };
-export function dropSquare(key) { const s = squares.get(key); if (!s) return; squares.delete(key); closeRooms(key); slot(s.i, s.j, null); for (const m of [walls, posts]) for (const k of s.cells) { const l = m.get(k); if (!l) continue; const q = l.filter(v => (m === walls ? v[8] : v.key) !== key); q.length ? m.set(k, q) : m.delete(k); } }
+const wall = (s, x0, z0, x1, z1, solid) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l > .05) spread(walls, x0, z0, x1, z1, 1.8, [x0, z0, x1, z1, -(z1 - z0) / l, (x1 - x0) / l, l, solid, s.key, solid === 1 ? doorIn(s.key, x0, z0, x1, z1) : null], s); };
+/** The ways under the houses of a square: { b: number of the house, top: height of the ceiling, a: outline, wall: the same exactly at the walls, for the picture, side: for each piece of it the wall of the house it opens, or -1, car: wide enough for one }. */
+function archways(s) {
+  s.gates = (s.gate || []).map(([b, top, a0, side, car]) => { const a = [...a0], m = a.length; side.forEach((q, i) => { if (q < 0) return; const j = i * 2, k = (j + 2) % m, X = a0[k] - a0[j], Z = a0[k + 1] - a0[j + 1], l = Math.hypot(X, Z) || 1; for (const e of [j, k]) { a[e] -= Z / l * .08; a[e + 1] += X / l * .08; } }); /* a little out of the wall: no crack is left between the way and the street */ let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 2) { x0 = Math.min(x0, a[i]); x1 = Math.max(x1, a[i]); z0 = Math.min(z0, a[i + 1]); z1 = Math.max(z1, a[i + 1]); } return { b, top, a, wall: a0, side, car, key: s.key, box: [x0, x1, z0, z1] }; });
+  for (const g of s.gates) { const [x0, x1, z0, z1] = g.box, n = g.a.length; for (let x = Math.floor(x0 / CELL); x <= Math.floor(x1 / CELL); x++) for (let z = Math.floor(z0 / CELL); z <= Math.floor(z1 / CELL); z++) put(gates, num(x * CELL + 1, z * CELL + 1), g, s); g.side.forEach((q, i) => { const k = i * 2; if (q < 0) wall(s, g.a[(k + 2) % n], g.a[(k + 3) % n], g.a[k], g.a[k + 1], 2); }); }
+}
+/** Where archways open wall k of house b: [[from, to], ...] in metres along it. */
+export function holes(s, b, k) {
+  const out = []; for (const g of s.gates || []) if (g.b === b) g.side.forEach((q, i) => { if (q !== k) return; const a = s.b[b][0], n = a.length, m = g.a.length, x = a[k * 2], z = a[k * 2 + 1], X = a[(k * 2 + 2) % n] - x, Z = a[(k * 2 + 3) % n] - z, l = Math.hypot(X, Z), at = j => clamp(((g.a[j % m] - x) * X + (g.a[(j + 1) % m] - z) * Z) / l, 0, l), p = at(i * 2), r = at(i * 2 + 2); out.push([Math.min(p, r), Math.max(p, r), g]); }); return out.sort((p, q) => p[0] - q[0]);
+}
+const within2 = (a, x, z) => { let q = false; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > z) !== (a[j + 1] > z) && x < (a[j] - a[i]) * (z - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) q = !q; return q; };
+/** The archway over this point, or null. */
+export function gateAt(x, z) { for (const g of near(gates, x, z)) if (x >= g.box[0] && x <= g.box[1] && z >= g.box[2] && z <= g.box[3] && within2(g.a, x, z)) return g; return null; }
+const post = (s, x, z, r, kind, more) => { const p = { x, z, r, kind, key: s.key, ...more }, home = num(x, z); put(posts, home, p, s); if (r > .5) for (const n of new Set([-r, 0, r].flatMap(a => [-r, 0, r].map(b => num(x + a, z + b))))) if (n !== home) put(posts, n, p, s); return p; }; // a broad one is filed under every cell it reaches
+export function dropSquare(key) { const s = squares.get(key); if (!s) return; squares.delete(key); closeRooms(key); slot(s.i, s.j, null); for (const m of [walls, gates, posts]) for (const k of s.cells) { const l = m.get(k); if (!l) continue; const q = l.filter(v => (m === walls ? v[8] : v.key) !== key); q.length ? m.set(k, q) : m.delete(k); } }
 const slots = new Map(), slot = (i, j, s) => s ? slots.set(i * 256 + j, s) : slots.delete(i * 256 + j), here = (x, z) => slots.get(Math.floor(x / B.tile) * 256 + Math.floor(z / B.tile));
 export const squareAt = here;
+/** The monument or mural one stands before, or null: a mural is seen from further off. Those without a name are not told. */
+export function artAt(x, z) { let best = null, least = 1; for (const o of B.art) if (o.name[0]) { const d = Math.hypot(o.x - x, o.z - z) / (o.mural ? 26 : 13 + Math.max(0, o.size) / 2); if (d < least) { least = d; best = o; } } return best; }
 
 /** Lamps, bins and parked cars follow from the streets, the same every time. */
 function streetThings(s) {
@@ -155,22 +171,23 @@ export function deck(x, z) {
 }
 /** What somebody at height y stands on here. */
 export function floor(x, z, y) { const R = roomAt(x, z); if (R) return R.y; const g = ht(x, z), d = deck(x, z); return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }
-/** Is this point within the walls of a house? The rooms one can walk into do not count. */
+/** Is this point within the walls of a house? The rooms one can walk into and the archways do not count. */
 export function inside(x, z) {
   const s = here(x, z); if (!s || roomAt(x, z)) return false; const T = B.tile, l = s.rooms[Math.min(9, (x - s.x0) / T * 10 | 0) * 10 + Math.min(9, (z - s.z0) / T * 10 | 0)];
-  for (const b of l) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) { const a = b[4]; let q = false; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > z) !== (a[j + 1] > z) && x < (a[j] - a[i]) * (z - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) q = !q; if (q) return true; }
+  for (const b of l) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) if (within2(b[4], x, z)) return !gateAt(x, z);
   return false;
 }
 /** Everything fixed that a circle touches: [{ nx, nz, deep, post }], the normal pointing at the circle's middle. Whoever is on foot fits through a door. */
 export function touch(x, z, r, y = 0, foot = false) {
-  const R = foot && roomAt(x, z); if (R) return within(R, x, z, r); const out = [], d = deck(x, z); if (d && y > d.y - 1) { const lim = d.half - r - .3, k = Math.abs(d.o) - lim; if (k > 0) { const s = Math.sign(d.o); out.push({ nx: -d.nx * s, nz: -d.nz * s, deep: k }); } return out; }
+  const R = foot && roomAt(x, z); if (R) return within(R, x, z, r); let under; const out = [], d = deck(x, z); if (d && y > d.y - 1) { const lim = d.half - r - .3, k = Math.abs(d.o) - lim; if (k > 0) { const s = Math.sign(d.o); out.push({ nx: -d.nx * s, nz: -d.nz * s, deep: k }); } return out; }
   for (const w of near(walls, x, z)) {
     if (foot && w[9] && !w[9].shut) { const l = atDoor(w[9], x, z, r); if (l) { out.push(...l); continue; } }
     const t = clamp(((x - w[0]) * (w[2] - w[0]) + (z - w[1]) * (w[3] - w[1])) / w[6] / w[6], 0, 1), X = x - w[0] - (w[2] - w[0]) * t, Z = z - w[1] - (w[3] - w[1]) * t, side = X * w[4] + Z * w[5], dist = Math.hypot(X, Z); if (dist > Math.max(r, w[7] ? 1.3 : 0)) continue;
+    if (w[7] && side < 0 && t > 0 && t < 1) { if (under === undefined) under = gateAt(x, z); if (under) continue; if (w[7] === 2 && !inside(x, z)) continue; } // behind a wall, and yet in the archway beside it or in the street before that
     if (w[7] && side < 0 && t > 0 && t < 1) out.push({ nx: w[4], nz: w[5], deep: r - side, wall: true }); else if (dist < r) out.push({ nx: dist > 1e-4 ? X / dist : w[4], nz: dist > 1e-4 ? Z / dist : w[5], deep: r - dist, wall: true });
   }
-  const c0 = (x - r - .5 + OFF) / CELL | 0, c1 = (x + r + .5 + OFF) / CELL | 0, d0 = (z - r - .5 + OFF) / CELL | 0, d1 = (z + r + .5 + OFF) / CELL | 0; // a post is filed under one cell only
-  for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const p of posts.get(i * 4096 + j) || NONE) if (!p.down) { const X = x - p.x, Z = z - p.z, l = Math.hypot(X, Z), k = r + p.r; if (l < k) out.push({ nx: l > 1e-4 ? X / l : 1, nz: l > 1e-4 ? Z / l : 0, deep: k - l, post: p }); }
+  const c0 = (x - r - .5 + OFF) / CELL | 0, c1 = (x + r + .5 + OFF) / CELL | 0, d0 = (z - r - .5 + OFF) / CELL | 0, d1 = (z + r + .5 + OFF) / CELL | 0; // a thin post is filed under one cell only
+  for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const p of posts.get(i * 4096 + j) || NONE) if (!p.down) { const X = x - p.x, Z = z - p.z, l = Math.hypot(X, Z), k = r + p.r; if (l < k && !(p.r > .5 && out.some(h => h.post === p))) out.push({ nx: l > 1e-4 ? X / l : 1, nz: l > 1e-4 ? Z / l : 0, deep: k - l, post: p }); }
   return out;
 }
 /** Push somebody on foot out of walls, fences, trunks and lamps. Returns [x, z, nx, nz] or null when nothing was touched. */

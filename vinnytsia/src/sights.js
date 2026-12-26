@@ -1,0 +1,4 @@
+// Monuments for the rules, without a picture (that is monuments.js).
+/** How much room each takes on the ground: posts at [along, forward, radius]. */
+const ROOM = { arch: L => [-1, 1].flatMap(s => [0, .5, 1].map(t => [s * (L * .32 + L * .16 * t), 0, 1.3])), grave: () => [[-1.9, -.2, 1.1], [0, -.3, 1.2], [1.9, -.2, 1.1]], tractor: () => [[0, -1.1, 1.5], [0, 1, 1.5]], tree: () => [[0, 0, 1.6]], family: () => [[0, 0, 1.8]], column: () => [[0, 0, 1.7]], cross: () => [[0, 0, 1.7]], bench: () => [[-.7, .05, .55], [0, .05, .55], [.7, .05, .55]], bust: () => [[0, 0, .6]], stele: () => [[-.7, -.3, .8], [.6, -.3, .8]] };
+export const footprint = o => (ROOM[o.kind] || (() => [[0, 0, 1.05]]))(o.size).map(([u, v, r]) => [o.x + Math.cos(o.a) * u + Math.sin(o.a) * v, o.z - Math.sin(o.a) * u + Math.cos(o.a) * v, r]);
