@@ -1,8 +1,8 @@
 {
   "origin": [49.2320, 28.4745],
   "tile": 400,
-  "columns": [-18, 4],
-  "rows": [-4, 5],
+  "columns": [-18, 6],
+  "rows": [-4, 8],
   "margin": 800,
   "ground": "Copernicus_DSM_COG_10_N49_00_E028_00_DEM",
   "atlas": "europe/e025_n50_e030_n45",

@@ -14,14 +14,14 @@ export class Chart {
     this.goal = null; this.line = []; this.v = null; this.near = null; const river = this.river = new Path2D(); for (const [o, hs] of B.river) { flat(river, o); river.closePath(); for (const h of hs) { flat(river, h); river.closePath(); } }
     this.land = [0, 1, 2].map(k => { const p = new Path2D(); for (const [kind, a] of B.land) if ((kind === 1 ? 1 : [0, 3, 6, 7].includes(kind) ? 0 : 2) === k) { flat(p, a); p.closePath(); } return p; });
     this.roads = new Map(); for (const e of B.edges) { const w = Math.max(3, Math.round(e.w * (e.rank < 5 ? 1.1 : .9) / 2) * 2), k = `${e.rank < 5 ? 0 : 1} ${w}`; let p = this.roads.get(k); if (!p) this.roads.set(k, p = new Path2D()); flat(p, e.p, 3); } this.roads = [...this.roads].map(([k, p]) => ({ main: k[0] === '0', w: +k.slice(2), p })).sort((a, b) => a.main - b.main);
-    this.rail = new Path2D(); for (const l of B.rail) flat(this.rail, l.p, 3); this.marks = new Path2D(); for (const m of Object.values(B.marks)) if (m.r) { flat(this.marks, m.r); this.marks.closePath(); } this.homes = new Map();
+    this.rail = new Path2D(); for (const l of B.rail) flat(this.rail, l.p, 3); this.train = new Path2D(); for (const l of B.railway || []) flat(this.train, l, 2); this.marks = new Path2D(); for (const m of Object.values(B.marks)) if (m.r) { flat(this.marks, m.r); this.marks.closePath(); } this.homes = new Map();
   }
   houses(key) { let p = this.homes.get(key); if (!p) { p = new Path2D(); for (const b of B.far[key].blocks) { flat(p, b.a); p.closePath(); } this.homes.set(key, p); } return p; }
   /** The city itself, in metres: the caller has set the scale k (pixels in a metre) and shows x0..x1, z0..z1. */
   city(g, k, x0, z0, x1, z1) {
     g.fillStyle = '#e9e2d0'; g.fillRect(x0, z0, x1 - x0, z1 - z0); g.lineCap = g.lineJoin = 'round'; for (const [i, c] of [[2, '#e1dac8'], [0, '#c3d2a0'], [1, '#b2c791']]) { g.fillStyle = c; g.fill(this.land[i]); } g.fillStyle = '#8fb7c9'; g.fill(this.river, 'evenodd');
     if (k > .12) { g.fillStyle = '#cfc3ac'; for (const key in B.far) { const [i, j] = key.split('_').map(Number), T = B.tile; if (i * T < x1 && (i + 1) * T > x0 && j * T < z1 && (j + 1) * T > z0) g.fill(this.houses(key)); } g.fillStyle = '#b4573a'; g.fill(this.marks); }
-    for (const r of this.roads) { if (!r.main && k < .1 && r.w < 5) continue; g.lineWidth = Math.max(r.w, (r.main ? 1.6 : .7) / k); g.strokeStyle = r.main ? '#fff9ea' : '#f6f0e0'; g.stroke(r.p); } g.lineWidth = Math.max(1.4, 1 / k); g.strokeStyle = BLUE; g.stroke(this.rail);
+    g.lineWidth = Math.max(1.6, .9 / k); g.strokeStyle = '#9b9285'; g.stroke(this.train); for (const r of this.roads) { if (!r.main && k < .1 && r.w < 5) continue; g.lineWidth = Math.max(r.w, (r.main ? 1.6 : .7) / k); g.strokeStyle = r.main ? '#fff9ea' : '#f6f0e0'; g.stroke(r.p); } g.lineWidth = Math.max(1.4, 1 / k); g.strokeStyle = BLUE; g.stroke(this.rail);
   }
   /** What moves and what is marked. */
   things(g, X, Z, r, game) {

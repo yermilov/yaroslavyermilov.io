@@ -286,6 +286,9 @@ for e, c, ids in chains:
 # tram: chains joined where they meet, only what lies inside the finished squares and a little beyond
 tracks = [[nid[e['nodes'][0]], nid[e['nodes'][-1]], [round(float(v), 2) for i in ids for v in (*px[i], py[i])]] for e, c, ids in chains if c == 'tram'
           and LineString(px[ids]).intersects(finished.buffer(60))]
+# the railway: main lines and the tracks of the station, no branches into plants; it lies on the ground, streets cross it on the level
+railway = [g for e in E if e['type'] == 'way' and T(e).get('railway') == 'rail' and T(e).get('service') in (None, 'siding', 'yard', 'crossover') and T(e).get('usage') not in ('industrial', 'military')
+           and len(e['geometry']) > 1 for g in parts(LineString(geom(e)).intersection(finished)) if g.geom_type == 'LineString' and g.length > 12]
 main = [k for k in bridges if k['big']]
 def deck(x, z):
     for b in main:
@@ -587,7 +590,7 @@ step('kerbs and things')
 C = raster(f'https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{quadkey(LAT, LON)}.tif', FX0, FX1, FZ0, FZ1).astype('f4')
 S = nd.gaussian_filter(C, 1.2); ty, tx = np.nonzero((S == nd.maximum_filter(S, size=7)) & (S > 3.2))
 TX = (tx + .5) * (FX1 - FX0) / C.shape[1] + FX0; TZ = (ty + .5) * (FZ1 - FZ0) / C.shape[0] + FZ0
-rails = unary_union([LineString(np.array(k[2]).reshape(-1, 3)[:, :2]).buffer(2.4) for k in tracks])
+rails = unary_union([LineString(np.array(k[2]).reshape(-1, 3)[:, :2]).buffer(2.4) for k in tracks] + [g.buffer(3.2) for g in railway])
 paved = unary_union([LineString(geom(e)).buffer(1.3) for e in E if e['type'] == 'way' and T(e).get('highway') in PW and len(e['geometry']) > 1])
 no = unary_union([*solid, tarmac.buffer(.8), rails, water, paved]); shapely.prepare(no); free = ~contains_xy(no, TX, TZ)
 tops = np.stack([TX, TZ, S[ty, tx]], 1)[free]; tops = tops[np.argsort(-tops[:, 2])]; near = cKDTree(tops[:, :2]); gone = np.zeros(len(tops), bool)
@@ -626,7 +629,7 @@ size += write('base', 'base', dict(
     ground=dict(step=G * K, w=coarse.shape[1], h=coarse.shape[0], y=steps(coarse)), land=land, poi=poi, district=district,
     lights=[[round(v, 1) for v in m(e['lat'], e['lon'])] for e in E if e['type'] == 'node' and (T(e).get('highway') == 'traffic_signals' or T(e).get('crossing') == 'traffic_signals')],
     river=clip(river.simplify(.6)), ponds=[[*clip(p.simplify(.5))[0], round(float(Y[contains_xy(p, MX, MZ)].min()) + .5, 2) if contains_xy(p, MX, MZ).any() else round(float(at(p.centroid.x, p.centroid.y)[0]), 2)] for p in WATERS if p is not river],
-    names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], routes=routes_, stops=stops, city=bus_lines, halts=halts, marks=marks, raft=raft))
+    names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], railway=[flat(g.simplify(.15).coords) for g in railway], routes=routes_, stops=stops, city=bus_lines, halts=halts, marks=marks, raft=raft))
 size += write('far', 'far', {f'{i}_{j}': [v['b'], v['t']] for (i, j), v in far.items()})
 for (i, j), v in tile.items():
     c, r = (i * TILE - FX0) // G, (j * TILE - FZ0) // G

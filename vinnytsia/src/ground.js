@@ -5,6 +5,7 @@ import { RIPPLE, canvas, share, texture } from './kit.js';
 import { TEX } from './tex.js';
 
 const patch = (m, plan) => {
+  m.defines.ROOMCUT = '';
   m.onBeforeCompile = s => {
     share(s); s.uniforms.tK = { value: plan };
     s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nuniform sampler2D tK;vec2 gTilt=vec2(0.);float gRough=.9;${TEX}${RIPPLE}`).replace('#include <map_fragment>', `

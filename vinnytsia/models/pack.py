@@ -1,6 +1,7 @@
 """The last step for models: thinned meshes and their pictures into one classic script for the page. Needs numpy and Pillow.
 
-  python models/pack.py vehicles RAW_DIR MESH_DIR OUT.js      python models/pack.py people RAW_DIR MESH_DIR OUT.js"""
+  python models/pack.py vehicles RAW_DIR MESH_DIR OUT.js      python models/pack.py people RAW_DIR MESH_DIR OUT.js
+  python models/pack.py inside RAW_DIR MESH_DIR OUT.js"""
 import base64, io, json, sys, zlib
 import numpy as np
 from PIL import Image, ImageFilter
@@ -55,9 +56,44 @@ def vehicles():
     head, z = bundle(arrays); return dict(meta=meta, head=head, z=z, tex=[jpg(t, 80) for t in tex], mask=png(sheet)), tex, sheet
 
 
-if WHAT == 'vehicles':
+def inside():
+    """Furniture and goods. Pictures: layers of 512, some of them four small ones together; the colour already holds the shade in the folds."""
+    from inside import PARTS, SURFACES
+    full = 'modern_arm_chair_01_legs modern_arm_chair_01_pillow metal_stool_02 round_wooden_table_01 Armchair_01 side_table_01 potted_plant_02_pot potted_plant_02_leaves carrot_cake strawberry_chocolate_cake tea_set_01 steel_frame_shelves_01 wooden_display_shelves_01 long_life_food book_encyclopedia_set_01_cover wicker_basket_01 cardboard_box_01'.split()
+    four = 'modern_ceiling_lamp_01 hanging_industrial_lamp potted_plant_04 croissant hamburger_buns standing_chalkboard_01_frame multi_cleaner_bottle food_apple_01 lemon bananas food_pears_asian_01 yellow_onion sweet_potato wall_clock book_encyclopedia_set_01_paper book_encyclopedia_set_01_paper'.split()
+    import glob; file = lambda q, k: next(iter(glob.glob(f'{RAW}/*/textures/{q}_{k}_1k.jpg') + glob.glob(f'{RAW}/*/{q}_{k}_1k.jpg')), None); rough = {}
+    def pic(q, n):
+        d = Image.open(file(q, 'diff')).convert('RGB').resize((n, n), Image.LANCZOS); a = file(q, 'arm'); g = file(q, 'rough'); rough[q] = .6
+        if a: v = np.asarray(Image.open(a).convert('RGB').resize((n, n), Image.LANCZOS), float) / 255; rough[q] = float(v[..., 1].mean()); d = Image.fromarray((np.asarray(d, float) * v[..., :1] ** .45 + .5).clip(0, 255).astype(np.uint8))
+        elif g: rough[q] = float(np.asarray(Image.open(g).convert('L'), float).mean() / 255)
+        return d
+    tex, at = [], {}
+    for q in full: at[q] = (len(tex), 0, 0, 1); tex.append(pic(q, 512))
+    for i in range(0, 16, 4):
+        s = Image.new('RGB', (512, 512))
+        for j, q in enumerate(four[i:i + 4]): s.paste(pic(q, 256), (j % 2 * 256, j // 2 * 256)); at.setdefault(q, (len(tex), j % 2 * .5, j // 2 * .5, .5))
+        tex.append(s)
+    surf = {}
+    for k, q in SURFACES.items(): surf[k] = len(tex); tex.append(Image.open(file(q, 'diff')).convert('RGB').resize((512, 512), Image.LANCZOS))
+    arrays, meta = {}, {}
+    for name in PARTS:
+        d = np.load(f'{MESH}/{name}.npz'); img = json.loads(str(d['img'])); n = len(d['p']); uv, code, keep, rg = np.zeros((n, 2)), np.full(n, 255), np.ones(n, bool), .6
+        for i, q in enumerate(d['mats']):
+            m = d['m'] == i; b = next((f[:-12] for f in img.get(str(q), []) if f.endswith('_diff_1k.jpg')), None)
+            if str(q) in ('wall_clock_glass',): keep &= ~m; continue
+            if str(q) in ('hanging_industrial_lamp_glass', 'modern_ceiling_globe'): code[m] = 100; continue
+            if str(q) == 'standing_chalkboard_01_board': code[m] = 101; continue
+            L, x, y, k = at[b]; t = d['uv'][m].clip(.004, .996); uv[m] = np.stack([x + t[:, 0] * k, y + (1 - t[:, 1]) * k], 1); code[m] = L; rg = rough[b]
+        assert not (code[keep] == 255).any(), name
+        p = np.round(d['p'][keep] * 4096).astype(np.int16); no = np.round(d['n'][keep] * 127).astype(np.int8); t = np.round(uv[keep] * 65535).astype(np.uint16); c = code[keep].astype(np.uint8); first, ix = weld([p, no, t, c]); assert len(first) < 32768
+        arrays.update({f'{name}.p': p[first].T.reshape(-1), f'{name}.n': no[first].T.reshape(-1), f'{name}.t': t[first].T.reshape(-1), f'{name}.k': c[first], f'{name}.i': np.diff(ix, prepend=0).astype(np.int16)}); meta[name] = [*np.round(d['size'], 3).tolist(), round(rg, 2)]
+    head, z = bundle(arrays); W = Image.new('RGB', (6 * 256, 4 * 256)); [W.paste(t.resize((256, 256)), ((i % 6) * 256, (i // 6) * 256)) for i, t in enumerate(tex)]; W.save(f'{MESH}/sheet.jpg'); return dict(meta=meta, surf=surf, head=head, z=z, tex=[jpg(t, 76) for t in tex])
+
+
+if WHAT == 'inside': d = inside()
+elif WHAT == 'vehicles':
     d, tex, sheet = vehicles(); W = Image.new('RGB', (4 * 512, 3 * 512)); [W.paste(t.resize((512, 512)), ((i % 4) * 512, (i // 4) * 512)) for i, t in enumerate(tex)]; W.paste(sheet.resize((768, 512)).convert('RGB'), (0, 1024)); W.save(f'{MESH}/sheet.jpg')
 else:
     from people import people; d = people(RAW, MESH, bundle, jpg, png, weld)
-NOTE = open(__file__.replace('pack.py', 'NOTICE.md')).read().split('\n## ')[1 if WHAT == 'vehicles' else 2]      # the licences ask that their words travel with every copy
+NOTE = open(__file__.replace('pack.py', 'NOTICE.md')).read().split('\n## ')[dict(vehicles=1, people=2, inside=3)[WHAT]]      # the licences ask that their words travel with every copy
 s = f'/* {NOTE.strip()} */\nCITY.{WHAT}({json.dumps(d, separators=(",", ":"))})\n'; open(OUT, 'w').write(s); print(OUT, len(s) // 1024, 'KB')

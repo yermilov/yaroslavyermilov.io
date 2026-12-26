@@ -5,9 +5,12 @@ const v = value => ({ value });
 export const U = {
   time: v(0), sun: v(new T.Vector3(-.62, .44, .5).normalize()), key: v(new T.Color()), amb: v(new T.Color(1, 1, 1)), night: v(0), lit: v(.5), shops: v(1), leaf: v(1), gold: v(0), grass: v(1),
   wet: v(0), snow: v(0), rain: v(0), fall: v(0), wind: v(3), fog: v(.0003), tSky: v(null), tLamp: v(null), tGrd: v(null), lampBox: v(new T.Vector3(0, 0, .002)), grdBox: v(new T.Vector3(0, 0, .002)), tCol: v(null), tNrm: v(null),
+  // the room one can look into: its corner x, z, floor, and is it there; its axes; width, height, depth, thickness of the wall; how many lamps, windows, people, and is the eye inside
+  rmA: v(new T.Vector4()), rmT: v(new T.Vector4(1, 0, 0, 1)), rmB: v(new T.Vector4(1, 1, 1, 1)), rmK: v(new T.Vector4()), rmL: v(Array.from({ length: 14 }, () => new T.Vector4())), rmW: v(Array.from({ length: 7 }, () => new T.Vector4())), rmP: v(Array.from({ length: 8 }, () => new T.Vector4())),
+  rmDay: v(new T.Color()), rmWarm: v(new T.Color()), rmAmb: v(new T.Color()), rmGlow: v(0), tRm: v(null),
 };
 /** The uniforms every material with fog carries. A material with a patch of its own calls this from it. */
-export const share = s => { for (const [k, u] of Object.entries({ uTime: 'time', uSun: 'sun', uKey: 'key', uAmb: 'amb', uN: 'night', uLit: 'lit', uShops: 'shops', uLeaf: 'leaf', uGold: 'gold', uGrass: 'grass', uWet: 'wet', uSnow: 'snow', uRain: 'rain', uWind: 'wind', uFog: 'fog', tSky: 'tSky', tLamp: 'tLamp', tGrd: 'tGrd', lampBox: 'lampBox', grdBox: 'grdBox', tCol: 'tCol', tNrm: 'tNrm' })) s.uniforms[k] = U[u]; };
+export const share = s => { for (const [k, u] of Object.entries({ uTime: 'time', uSun: 'sun', uKey: 'key', uAmb: 'amb', uN: 'night', uLit: 'lit', uShops: 'shops', uLeaf: 'leaf', uGold: 'gold', uGrass: 'grass', uWet: 'wet', uSnow: 'snow', uRain: 'rain', uWind: 'wind', uFog: 'fog', tSky: 'tSky', tLamp: 'tLamp', tGrd: 'tGrd', lampBox: 'lampBox', grdBox: 'grdBox', tCol: 'tCol', tNrm: 'tNrm', rmA: 'rmA', rmT: 'rmT', rmB: 'rmB', rmK: 'rmK', rmL: 'rmL', rmW: 'rmW', rmP: 'rmP', rmDay: 'rmDay', rmWarm: 'rmWarm', rmAmb: 'rmAmb', rmGlow: 'rmGlow', tRm: 'tRm' })) s.uniforms[k] = U[u]; };
 export const col = c => c instanceof T.Color ? c : new T.Color(c);
 export const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: false })]; };
 export const texture = (c, srgb = true, aniso = 8) => { const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; return t; };
@@ -36,6 +39,25 @@ export const RIPPLE = `
 vec2 drops(vec2 p,float t,float k){vec2 o=vec2(0.);for(int i=0;i<2;i++){vec2 q=p*(1.6+float(i)*1.1)+float(i)*7.3,c=floor(q),f=fract(q)-.5;vec2 r=h22(c);float a=fract(t*(.9+.5*r.x)+r.y);vec2 d=f-(r-.5)*.5;float l=length(d),w=l-a*.42;o+=step(1.-k,h12(c+floor(t*(.9+.5*r.x)+r.y)))*d/(l+.01)*sin(clamp(w*46.,-3.14,3.14))*(1.-a)*smoothstep(.07,.0,abs(w));}return o;}
 #endif
 `;
+/** Inside a room: where a point is in it (along the wall, up, inwards), and how light falls there. ROOMCUT: the material leaves the room empty; INSIDE: it can stand in it and takes its light. */
+const ROOM = `
+#if defined(INSIDE)||defined(ROOMCUT)
+uniform vec4 rmA,rmT,rmB,rmK;
+vec3 roomP(vec3 p){vec2 d=p.xz-rmA.xy;return vec3(dot(d,rmT.xy),p.y-rmA.z,-dot(d,rmT.zw));}
+float roomIn(vec3 q){vec3 s=step(vec3(-.06,-.12,-rmB.w-.4),q)*step(q,vec3(rmB.x+.06,rmB.y+.06,rmB.z+.06));return rmA.w*s.x*s.y*s.z*smoothstep(-rmB.w,.05,q.z);}
+#endif
+#ifdef INSIDE
+uniform vec4 rmL[14],rmW[7],rmP[8];uniform vec3 rmDay,rmWarm,rmAmb;uniform sampler2D tRm;
+/* q, n: point and normal in the room; e: towards the eye; a: roughness; sp: what a mirror there would show */
+vec3 roomLight(vec3 q,vec3 n,vec3 e,float a,out vec3 sp){
+ vec3 r=reflect(-e,n),s=(mix(vec3(0.),rmB.xyz,step(0.,r))-q)/(r+sign(r)*1e-4+1e-5),day=vec3(0.),lamp=vec3(0.);float t=max(0.,min(s.x,min(s.y,s.z))),a2=max(a*a*a*a,.0008);vec3 h=q+r*t;float back=smoothstep(.05,.0,h.z),soft=.03+a*t*.75,sky=0.;
+ for(int i=0;i<7;i++){if(float(i)>=rmK.y)break;vec4 w=rmW[i];vec2 m=vec2(w.x+w.y,w.z+w.w)*.5;vec3 d=vec3(mix(clamp(q.xy,w.xz,w.yw),m,.55),-.12)-q;float l=dot(d,d),A=(w.y-w.x)*(w.w-w.z),k=inversesqrt(l);day+=A*max(0.,-d.z*k)*max(0.,(dot(n,d)*k+.22)/1.22)/(3.14*l+A);vec2 b=abs(h.xy-m)-vec2(w.y-w.x,w.w-w.z)*.5;sky+=smoothstep(soft,-soft,b.x)*smoothstep(soft,-soft,b.y);}
+ float hot=0.;for(int i=0;i<14;i++){if(float(i)>=rmK.x)break;vec4 L=rmL[i];vec3 d=L.xzy-q;float l=dot(d,d),k=inversesqrt(l),p=abs(L.w)/(l+.22);d*=k;if(L.w<0.)p*=.05+1.9*smoothstep(.30,.80,d.y);lamp+=p*max(0.,(dot(n,d)+.12)/1.12);float x=max(0.,dot(n,normalize(d+e))),z=x*x*(a2-1.)+1.;hot+=min(a2/(z*z)*.08,30.)*p*step(0.,dot(n,d));}
+ vec3 f=min(q,rmB.xyz-q),c=mix(1.-.42*exp(-max(f,0.)*vec3(3.,3.,3.)),vec3(1.),abs(n));float dim=c.x*c.y*c.z;vec2 v=vec2(1.);if(n.y>.6&&q.y<.06){v=texture2D(tRm,vec2(q.x/rmB.x,q.z/rmB.z)).rg;dim*=.45+.55*v.x;for(int i=0;i<8;i++){if(float(i)>=rmK.z)break;vec2 o=q.xz-rmP[i].xy;float z=1.-.62*exp(-dot(o,o)*11.);v*=z;dim*=z;}}
+ vec3 amb=rmAmb*(.82+.18*n.y*(q.y<rmB.y*.5?1.:-1.));sp=mix(amb*.85,rmDay*(.55+.45*smoothstep(-.1,.4,r.y)),clamp(sky,0.,1.)*back)*mix(1.,dim,.7)+rmWarm*hot*v.y;
+ return rmDay*day*v.x+rmWarm*lamp*v.y+amb*dim;}
+#endif
+`;
 const C = T.ShaderChunk;
 C.fog_pars_vertex = `#ifdef USE_FOG
 varying float vFogDepth;varying vec3 vWp;
@@ -55,13 +77,23 @@ float groundAt(vec2 p){return texture2D(tGrd,clamp((p-grdBox.xy)*grdBox.z+.5,.00
 /* light of street lamps, headlights and shop windows, seen from above: it lies on the ground and climbs the walls beside it */
 vec3 lampLight(vec3 p,vec3 n){vec2 q=(p.xz+n.xz*2.3-lampBox.xy)*lampBox.z+.5,e=smoothstep(vec2(.5),vec2(.44),abs(q-.5));float k=e.x*e.y;if(k<=0.)return vec3(0.);float h=p.y-groundAt(p.xz);return texture2D(tLamp,q).rgb*k*exp(-max(0.,h-1.5)*.17)*smoothstep(12.,7.,h)*(.66+.34*n.y);}
 vec3 airAt(vec3 d){return skyAt(tSky,normalize(vec3(d.x,max(d.y,0.)*.6+.012,d.z)));}
-vec3 inAir(vec3 c,vec3 p){vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);float k=1.-exp(-pow(l*uFog,1.15)*exp(-max(0.,min(p.y,cameraPosition.y)-45.)*.008));gMirror*=1.-k;return mix(c,airAt(d),k);}
+vec3 inAir(vec3 c,vec3 p){vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);float k=1.-exp(-pow(l*uFog,1.15)*exp(-max(0.,min(p.y,cameraPosition.y)-45.)*.008));gMirror*=1.-k;return mix(c,airAt(d),k);}${ROOM}
+#endif`;
+{ // light and shade in a room lie close to the eye: more looks into the shadow map, so that no grain is seen
+  const a = C.shadowmap_pars_fragment, i = a.indexOf('shadow = (\n'), j = a.indexOf(') * 0.2;', i); if (i < 0 || j < 0) throw Error('three.js changed its shadows'); C.shadowmap_pars_fragment = `${a.slice(0, i)}\n#ifdef INSIDE\nshadow=0.;for(int i=0;i<14;i++)shadow+=texture(shadowMap,vec3(shadowCoord.xy+vogelDiskSample(i,14,phi)*radius*.9,shadowCoord.z));shadow/=14.;\n#else\n${a.slice(i, j + 8)}\n#endif\n${a.slice(j + 8)}`; }
+C.clipping_planes_fragment += `
+#if defined(USE_FOG)&&defined(ROOMCUT)
+{vec3 q=roomP(vWp);if(rmA.w>.5&&q.x>-.03&&q.x<rmB.x+.03&&q.z>-rmB.w&&q.z<rmB.z+.03&&q.y>-3.&&q.y<rmB.y)discard;}
 #endif`;
 C.fog_fragment = `#ifdef USE_FOG
 #ifdef GLOWS
 gl_FragColor.rgb*=exp(-length(vWp-cameraPosition)*uFog);
 #else
+#ifdef INSIDE
+gl_FragColor.rgb=mix(inAir(gl_FragColor.rgb,vWp),gl_FragColor.rgb,roomIn(roomP(vWp))*rmK.w);
+#else
 gl_FragColor.rgb=inAir(gl_FragColor.rgb,vWp);
+#endif
 #endif
 #if defined(OPAQUE)
 gl_FragColor.a=1.+gMirror;
@@ -70,6 +102,9 @@ gl_FragColor.a=1.+gMirror;
 C.emissivemap_fragment += `
 #if defined(USE_FOG)&&defined(STANDARD)
 gWn=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+#ifdef INSIDE
+gDry=max(gDry,roomIn(roomP(vWp)));
+#endif
 #ifndef DRY
 {float up=gWn.y,w=uWet*(1.-gDry)*(1.-metalnessFactor)*smoothstep(-.4,.35,up);diffuseColor.rgb*=mix(1.,.58,w);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.34),w*smoothstep(.2,.9,up));
 if(uSnow>.01){float s=n2(vWp.xz*3.1)*.5+n2(vWp.xz*.7)*.5,k=smoothstep(.5,.86,up+(s-.5)*.3)*smoothstep(0.,.22,uSnow-.55*s*(1.-uSnow))*(1.-gDry);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),k);roughnessFactor=mix(roughnessFactor,.82,k);metalnessFactor*=1.-k;gMirror*=1.-k;}}
@@ -85,7 +120,11 @@ clearcoatRadiance*=k;
 #endif`;
 C.aomap_fragment += `
 #if defined(USE_FOG)&&defined(STANDARD)
+#ifdef INSIDE
+{vec3 q=roomP(vWp);float k=roomIn(q);if(uN>.001)reflectedLight.directDiffuse+=material.diffuseColor*lampLight(vWp,gWn)*(1.-k);if(k>.001){vec3 e=normalize(cameraPosition-vWp),sp,l;e=vec3(dot(e.xz,rmT.xy),e.y,-dot(e.xz,rmT.zw));vec3 n=vec3(dot(gWn.xz,rmT.xy),gWn.y,-dot(gWn.xz,rmT.zw));l=roomLight(q,n,e,roughnessFactor,sp);vec3 f=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);f+=(max(vec3(1.-roughnessFactor),f)-f)*pow(1.-max(0.,dot(n,e)),5.);reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,material.diffuseColor*l,k);reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,sp*f,k);}}
+#else
 if(uN>.001)reflectedLight.directDiffuse+=material.diffuseColor*lampLight(vWp,gWn);
+#endif
 #endif`;
 T.Material.prototype.onBeforeCompile = share;
 /** Light that is added to the picture. The picture's alpha stays: above 1 it says how much of a mirror the ground is. */

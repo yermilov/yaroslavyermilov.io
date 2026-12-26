@@ -5,6 +5,8 @@ import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './b
 import { crossed, cycleway, door, find, footway, side } from './nav.js';
 import { around, person, stand, stopNear, trip } from './life.js';
 import { SKIES, busy, clock } from './time.js';
+import { Guests } from './guests.js';
+import { ROOMS } from './rooms.js';
 export { bot, route, side } from './nav.js';
 export const DT = 1 / 60;
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
@@ -26,7 +28,7 @@ export function boxed(b, x, z, r) {
 const same = c => ({ type: c.type, paint: c.paint, dents: c.dents, look: c.look, tag: c.tag ?? c.id ?? c.x });
 export class Game {
   constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1 } = {}) {
-    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null;
+    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this);
     const q = this.onRoad(-313, -282);
     this.me = { x: q.x, z: q.z, y: q.y, a: q.a, v: 0, vy: 0, step: 0, air: false };
     this.traffic = []; this.loose = []; this.trams = []; this.rolling = []; this.people = []; this.racked = new Set(); this.awake = new Set(); let p; for (let d = 0; d < 80; d += 2) { p = side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, q.e.w / 4 + (q.e.one ? q.e.w / 4 : 0) + 1); if (this.empty(p.x, p.z)) break; } this.loose.push(this.newCar({ type: 1, paint: 4, mine: true, x: p.x, z: p.z, a: q.a }));
@@ -60,7 +62,7 @@ export class Game {
     }
   }
   /** Puts a bicycle on the pavement near a point, or nowhere when there is no room. */
-  leaveBike(x, z, a, more) { for (const r of [1.4, 2.2, 3.2]) for (let k = 0; k < 8; k++) { const X = x + sin(a + k * .785) * r, Z = z + cos(a + k * .785) * r; if (inside(X, Z) || ht(X, Z) < .3 || !finished(X, Z, 6) || roadAt(X, Z).gap < .7 || touch(X, Z, .8, ht(X, Z)).length || this.loose.some(c => hyp(c.x - X, c.z - Z) < 1.6)) continue; const c = weigh({ kind: 'bike', x: X, z: Z, a: a + k * .785 + 1.57, y: ht(X, Z), g: ht(X, Z), v: 0, steer: 0, ...more }); this.loose.push(c); return c; } return null; }
+  leaveBike(x, z, a, more) { for (const r of [1.4, 2.2, 3.2]) for (let k = 0; k < 8; k++) { const X = x + sin(a + k * .785) * r, Z = z + cos(a + k * .785) * r; if (ROOMS.some(R => hyp(R.step.x - X, R.step.z - Z) < 1.9)) continue; if (inside(X, Z) || ht(X, Z) < .3 || !finished(X, Z, 6) || roadAt(X, Z).gap < .7 || touch(X, Z, .8, ht(X, Z)).length || this.loose.some(c => hyp(c.x - X, c.z - Z) < 1.6)) continue; const c = weigh({ kind: 'bike', x: X, z: Z, a: a + k * .785 + 1.57, y: ht(X, Z), g: ht(X, Z), v: 0, steer: 0, ...more }); this.loose.push(c); return c; } return null; }
   onRoad(x, z) {
     const at = (X, Z, long) => { const { e, s } = roadAt(X, Z, e => e.cls !== 'service' && !e.bridge && e.len > long); if (!e) return null; const q = along(e, clamp(s, 3, Math.max(3, e.len - 3))), p = side(q, e.one ? 0 : e.w / 4); return finished(p.x, p.z, 8) ? { ...p, a: q.a, y: floor(p.x, p.z, q.y + 1), e } : null; };
     let r = at(x, z, 0); for (let k = 1; !r && k < 100; k++) for (let i = 0; i < 8 && !r; i++) r = at(x + sin(i * .785) * k * 20, z + cos(i * .785) * k * 20, 8); return r;
@@ -74,9 +76,10 @@ export class Game {
     if (i.stop) { const c = this.ride, car = c?.kind === 'car' || c?.kind === 'bike', v = c?.v || 0; i = { ...i, go: car ? (v > .5 ? -1 : v < -.5 ? 1 : 0) : c ? 0 : i.go, brake: !!c && !car }; } // the one button that only stops
     this.look = i.look ?? this.at.a; this.t += DT; const c = this.ride, m = this.me; if (this.t > (this.nextCount || 0)) { this.nextCount = this.t + 5; this.count(); this.tidy(); }
     if (i.use) this.use(); if (i.back) this.rescue('asked');
-    if (this.talk) { const p = this.talk.p; if (this.ride || p.dead || p.fall || hyp(p.x - m.x, p.z - m.z) > 4.5) this.endTalk('left'); else { i = { ...i, go: 0, turn: 0, run: false, brake: false }; m.a += wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a) * .12; } }
-    if (!this.ride) this.walk(i); else if (this.ride === c) c.kind === 'car' ? this.drive(c, i) : c.kind === 'boat' ? this.sail(c, i) : c.kind === 'bike' ? this.pedal(c, i) : 0;
-    this.rollTrams(i); this.moveCars(); this.moveLoose(); this.movePeople();
+    if (this.talk) { const p = this.talk.p; if (this.ride || p.dead || p.fall || hyp(p.x - m.x, p.z - m.z) > 4.5) this.endTalk('left'); else { i = { ...i, go: 0, turn: 0, run: false, brake: false }; if (!m.sit) m.a += wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a) * .12; } }
+    if (m.hold && (this.ride || this.t - m.since > 420)) m.hold = null;
+    if (m.sit) { if (this.ride || !this.hall || !this.talk && Math.hypot(i.go, i.turn) > .3) this.inner.up(); } else if (!this.ride) this.walk(i); if (!this.ride) 0; else if (this.ride === c) c.kind === 'car' ? this.drive(c, i) : c.kind === 'boat' ? this.sail(c, i) : c.kind === 'bike' ? this.pedal(c, i) : 0;
+    this.rollTrams(i); this.moveCars(); this.moveLoose(); this.inner.tick(); this.movePeople();
     if (this.ride) { m.x = this.ride.x; m.z = this.ride.z; m.y = this.ride.y; m.a = this.ride.a; }
   }
 
@@ -121,7 +124,8 @@ export class Game {
   // --- getting in and out
   near() {
     const m = this.me; if (m.fall) return null; let best = null; const take = (what, d, lim) => { if (d < lim && (!best || d < best.d)) best = { what, d }; };
-    for (const p of this.people) if (p.near < 3 && !p.fall && !p.gate) { const a = Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a)); take(p, hyp(p.x - m.x, p.z - m.z) + a * .5 - .4, 2.6); }
+    const s = this.inner.seat(); if (s) take(s.what, s.d + .25, 1.6);
+    for (const p of this.people) if (p.near < 3 && !p.fall && !p.gate && (p.in?.R || null) === this.hall) { const a = Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a)); take(p, hyp(p.x - m.x, p.z - m.z) + a * .5 - .4, 2.6); }
     for (const c of this.loose) { const k = boxed(c, m.x, m.z, 9); take(c, k ? 9 - k.deep : 99, c.kind === 'boat' ? 6 : 1.7); }
     for (const c of this.bodies(m.x, m.z, 6)) if (c.kind === 'parked') { const k = boxed(c, m.x, m.z, 3); take(c, k ? 3 - k.deep : 99, 1.6); }
     for (const t of this.rolling) if (t.v < 3) for (const q of t.body) if (t.kind === 'tram') take(t, hyp(q.x - m.x, q.z - m.z) - 2.5, 3.4); else { const k = boxed(q, m.x, m.z, 3); take(t, k ? 3 - k.deep : 99, 1.9); }
@@ -135,8 +139,8 @@ export class Game {
       if (!out) return this.say('noland'); if (liner(c)) { c.hold = 5; c.mine = false; }
       Object.assign(m, out, { v: 0, vy: 0, air: false }); this.ride = null; return this.say('out', { what: c });
     }
-    if (this.talk) return this.endTalk('bye'); const n = this.near(); if (!n) return; let c = n.what;
-    if (c.kind === 'person') return this.startTalk(c);
+    if (this.talk) return this.endTalk('bye'); const n = this.near(); if (!n) return m.sit ? this.inner.up() : undefined; let c = n.what;
+    if (c.kind === 'person') return this.startTalk(c); if (c.kind === 'seat') return this.inner.down(c);
     if (c.kind === 'parked') c = this.unpark(c); c.owner = null;
     if (liner(c)) { c.mine = true; c.hold = 0; c.door = 0; c.idle = 9; } if (c.kind === 'bike') { c.mine = true; c.down = 0; c.v = 0; }
     this.ride = c; this.still = 0; c.drown = 0; this.say('in', { what: c });
@@ -365,7 +369,7 @@ export class Game {
       const goes = hyp(from.x - m.x, from.z - m.z) < 320, s = goes ? stopNear(from.x, from.z, 520, along, inside) : stopNear(to.x, to.z, 520, along, inside), car = goes && t.p.age > 21 && this.rand() < .8 ? this.ownCar(from) : null;
       if (car) { more.car = car; more.drive = to; more.final = to; to = { x: car.x - cos(car.a) * -1.5, z: car.z + sin(car.a) * -1.5 }; } else if (!s) { if (t.long > 900) return; } else if (goes) { if (this.people.filter(p => p.stop?.spot === s.spot).length > 6) return; more.stop = s; more.final = to; const k = (this.rand() - .5) * 7; to = { x: s.spot.x + sin(s.spot.a) * k, z: s.spot.z + cos(s.spot.a) * k }; } else from = { ...s.spot, stop: s };
     }
-    const way = more.bike ? cycleway(from, to) : this.free(from, to); if (!way) return; let k = 0; if (more.bike) more.pace = 4.1 + t.p.pace * .7;
+    if (from.poi?.shop && this.inner.R?.place === from.poi.shop) return; const way = more.bike ? cycleway(from, to) : this.free(from, to); if (!way) return; let k = 0; if (more.bike) more.pace = 4.1 + t.p.pace * .7;
     if (!more.car && this.rand() < .75 && !way.some(q => hyp(q[0] - m.x, q[1] - m.z) < 95)) return; // most of them pass by where somebody looks
     const d = hyp(from.x - m.x, from.z - m.z), at = i => hyp(way[i][0] - m.x, way[i][1] - m.z);
     if (first || d > 230 || (d > 60 && this.rand() < .3) || !from.nx || more.bike) { const lo = first ? 7 : 95, l = []; for (let i = 0; i < way.length - 1; i++) { const q = at(i); if (q > lo && q < 200 && !inside(way[i][0], way[i][1])) l.push(i); } if (!l.length) return; k = l[this.rand() * l.length | 0]; }
@@ -378,9 +382,9 @@ export class Game {
   startTalk(p) { this.talk = { p, t: this.t }; p.talk = true; const k = this.known.get(p.id); this.known.set(p.id, { uid: p.uid, times: (k?.times || 0) + 1, name: k?.name || false }); this.say('talk', { p, again: !!k }); }
   endTalk(why) { const t = this.talk; if (!t) return; t.p.talk = false; t.p.late = 2; this.talk = null; this.say('talked', { p: t.p, why }); }
   movePeople() {
-    const m = this.at, car = this.ride && this.ride.kind !== 'boat' ? this.ride : null, V = car ? hyp(car.vx ?? 0, car.vz ?? 0) || Math.abs(car.v || 0) : 0; if (this.people.length < this.wantPeople && this.rand() < .16) this.spawnPerson();
+    const m = this.at, car = this.ride && this.ride.kind !== 'boat' ? this.ride : null, V = car ? hyp(car.vx ?? 0, car.vz ?? 0) || Math.abs(car.v || 0) : 0; if (this.people.length < this.wantPeople + this.inner.list().length && this.rand() < .16) this.spawnPerson();
     for (const p of this.people) {
-      p.near = hyp(p.x - m.x, p.z - m.z); if (p.near > 260 && !p.talk) { p.dead = true; continue; } if (p.fall) { this.tumble(p); continue; }
+      p.near = hyp(p.x - m.x, p.z - m.z); p.sx = (p.sx || 0) * .9; p.sz = (p.sz || 0) * .9; /* a push dies away in everybody, also in those who stand, sit or are indoors */ if (p.near > 260 && !p.talk) { p.dead = true; continue; } if (p.fall) { this.tumble(p); continue; } if (p.in) { this.inner.step(p); continue; }
       if (p.gate > 0) { p.gate -= DT / 1.5; p.v = .9; p.x += p.from.nx * .9 * DT; p.z += p.from.nz * .9 * DT; p.step += .9 * DT; p.y = floor(p.x, p.z, p.y + .5); if (p.gate <= 0) p.gate = 0; continue; }
       if (p.gate < 0) { p.gate -= DT; p.x -= (p.to.nx || 0) * .9 * DT; p.z -= (p.to.nz || 0) * .9 * DT; p.step += .9 * DT; if (p.gate < -1.4) p.dead = true; continue; }
       // out of the way of whatever comes too fast
@@ -390,14 +394,14 @@ export class Game {
       else if (p.talk) p.a += p.bike ? 0 : wrap(Math.atan2(this.me.x - p.x, this.me.z - p.z) - p.a) * .14; else if (p.crash) { p.a += wrap(Math.atan2(m.x - p.x, m.z - p.z) - p.a) * .08; if (p.crash.dead || p.crash.hit === undefined) p.dead = true; }
       else if (p.wait) { p.a += wrap(p.wait.spot.a + Math.PI / 2 + sin(p.uid + this.t * .05) * .6 - p.a) * .04; if (this.t - p.since > 420) p.dead = p.near > 60; }
       else if (p.k < p.way.length) { if (this.idle(p)) continue; to = p.way[p.k]; want = p.pace; if (p.cross > 0) { p.cross -= DT; want = 0; if (p.near < 25) p.a += wrap(Math.atan2(m.x - p.x, m.z - p.z) - p.a) * .1; } if (p.late > 0) { p.late -= DT; want *= 1.2; } }
-      else { if (p.bike) { p.bike = false; this.leaveBike(p.x, p.z, p.a, { paint: p.uid % 8 }); this.say('bike', { x: p.x, z: p.z }); this.dismount(p); continue; } if (p.stop && !p.wait) { p.wait = p.stop; p.since = this.t; continue; } if (p.drive) { this.leave(p); continue; } if (p.to.nx !== undefined || p.to.poi) { p.gate = -.01; if (p.near < 30) this.say('door', { x: p.x, z: p.z }); if (p.to.nx === undefined) { const a = p.a; p.to = { ...p.to, nx: -sin(a), nz: -cos(a) }; } continue; } this.rest(p); continue; }
+      else { if (p.bike) { p.bike = false; this.leaveBike(p.x, p.z, p.a, { paint: p.uid % 8 }); this.say('bike', { x: p.x, z: p.z }); this.dismount(p); continue; } if (p.stop && !p.wait) { p.wait = p.stop; p.since = this.t; continue; } if (p.drive) { this.leave(p); continue; } if (this.inner.take(p)) continue; if (p.to.nx !== undefined || p.to.poi) { p.gate = -.01; if (p.near < 30) this.say('door', { x: p.x, z: p.z }); if (p.to.nx === undefined) { const a = p.a; p.to = { ...p.to, nx: -sin(a), nz: -cos(a) }; } continue; } this.rest(p); continue; }
       let dx = 0, dz = 0; if (to) { dx = to[0] - p.x; dz = to[1] - p.z; const d = hyp(dx, dz); if (d < (p.bike ? 2.4 : p.k < p.way.length - 1 ? 1.3 : p.to.poi && !p.stop && !p.drive ? 2.1 : .45) && !p.board || p.bike && p.k < p.way.length - 1 && d < 5 && dx * sin(p.a) + dz * cos(p.a) < 0) p.k++; if (d > .01) { dx /= d; dz /= d; }
         if (p.near < 90 && want && !p.bike) { // look before stepping on the road
           const g = roadAt(p.x + dx * 1.3, p.z + dz * 1.3, e => e.cls !== 'service'), h = roadAt(p.x, p.z, e => e.cls !== 'service'); if (g.gap < 0 && h.gap >= -.2 && (p.held || 0) < 9) { let come = false; for (const c of [...this.traffic, ...this.rolling, ...(car ? [car] : [])]) { const X = p.x + dx * 3 - c.x, Z = p.z + dz * 3 - c.z, v = Math.abs(c.v || 0), f = X * sin(c.a) + Z * cos(c.a); if (v > 2.5 && f > 0 && f < v * 2.6 + 3 && Math.abs(-X * cos(c.a) + Z * sin(c.a)) < 4.5) come = true; } if (come) { want = 0; p.held = (p.held || 0) + DT; } } else if (h.gap > .5) p.held = 0; } }
       if (p.bike) { const aim = to ? Math.atan2(dx, dz) : p.a, ex = sin(aim), ez = cos(aim); let da = wrap(aim - p.a), round = 0, near = 99; if (want) for (const o of [...this.traffic, ...this.rolling.flatMap(t => t.body), ...this.loose, ...this.people, this.at]) { if (o === p || Math.abs(o.x - p.x) > 12 || Math.abs(o.z - p.z) > 12 || o.kind === 'boat') continue; const X = o.x - p.x, Z = o.z - p.z;
         if (Math.abs(o.v || 0) < .4) { const f = X * ex + Z * ez, t = -X * ez + Z * ex, u = o.L ? o.a - aim : 0, r = o.L ? Math.abs(cos(u)) * o.L + Math.abs(sin(u)) * o.W : .3, b = o.L ? Math.abs(sin(u)) * o.L + Math.abs(cos(u)) * o.W : .3; if (f < -r || f - r > 4.5 || f - r > near || Math.abs(t) > b + .55) continue; near = f - r; round = Math.atan2(t < -b * .5 ? -(b + .7 + t) : b + .7 - t, Math.max(.6, near)); want = Math.min(want, near < 1.2 ? 1.3 : 2.4); } // what stands on the way is passed on the left
         else { const f = X * sin(p.a) + Z * cos(p.a), r = o.L || .3; if (f > 0 && f < 2.2 + r + p.v && Math.abs(-X * cos(p.a) + Z * sin(p.a)) < (o.W || .3) + .42) want = Math.min(want, Math.max(0, (f - r - 1.1) * 1.4)); } } da = wrap(da + round); const slow = !round && (p.k < 1 || p.k > p.way.length - 2 || Math.abs(da) > 1.1 || p.idle > .6); /* at the door and in a sharp turn a foot is on the ground */ if (slow) want = Math.min(want, 1.7); want *= 1 - .5 * Math.min(1, Math.abs(da)); p.v += clamp(want - p.v, -4 * DT, 1.3 * DT); const turn = clamp(da * 3.2, -1.9, 1.9) * (slow ? 1 : Math.min(1, p.v / 1.5)); p.a = wrap(p.a + turn * DT); if (!slow) { dx = sin(p.a); dz = cos(p.a); } p.lean += (clamp(-p.v * turn / 9.8, -.4, .4) - p.lean) * .1; p.steer = clamp(-turn / Math.max(1, p.v), -.5, .5); }
-      else p.v += (want - p.v) * .1; const vx = dx * p.v + p.sx, vz = dz * p.v + p.sz; p.sx *= .9; p.sz *= .9; let x = p.x + vx * DT, z = p.z + vz * DT; if (p.near < 75 || inside(x, z)) { const h = this.solid(x, z, .28, p.y, p); if (h) { [x, z] = h; if (h[2] !== undefined && want) { if (!(p.slip > 0)) p.hand = h[3] * vx - h[2] * vz > 0 ? 1 : -1; p.slip = 1.6; } } } if (p.slip > 0) { p.slip -= DT; const h = Math.atan2(dx, dz) - p.hand * 1.25, X = x + sin(h) * 1.1 * DT, Z = z + cos(h) * 1.1 * DT; if (!inside(X, Z)) { x = X; z = Z; } } // round it on one side, without changing the mind
+      else p.v += (want - p.v) * .1; const vx = dx * p.v + p.sx, vz = dz * p.v + p.sz; let x = p.x + vx * DT, z = p.z + vz * DT; if (p.near < 75 || inside(x, z)) { const h = this.solid(x, z, .28, p.y, p); if (h) { [x, z] = h; if (h[2] !== undefined && want) { if (!(p.slip > 0)) p.hand = h[3] * vx - h[2] * vz > 0 ? 1 : -1; p.slip = 1.6; } } } if (p.slip > 0) { p.slip -= DT; const h = Math.atan2(dx, dz) - p.hand * 1.25, X = x + sin(h) * 1.1 * DT, Z = z + cos(h) * 1.1 * DT; if (!inside(X, Z)) { x = X; z = Z; } } // round it on one side, without changing the mind
       p.shut = inside(x, z) || inside(p.x, p.z) ? (p.shut || 0) + DT : Math.max(0, (p.shut || 0) - DT * .3); if (p.shut > .35) { p.shut = 0; const q = p.way[Math.min(p.k, p.way.length - 1)]; if (p.k >= p.way.length - 1) { p.k = p.way.length; continue; } x = q[0]; z = q[1]; p.k++; } // nobody lives inside a wall
       const went = hyp(x - p.x, z - p.z); if (this.dry(x, z, p.y)) { p.x = x; p.z = z; } if (want > .3) { p.stuck = went < want * DT * .3 ? p.stuck + DT : Math.max(0, p.stuck - DT * 2); if (p.stuck > 1.6) { p.stuck = 0; if (p.k < p.way.length - 1) p.k++; p.fails = (p.fails || 0) + 1; if (p.fails > 5) p.dead = p.near > 40 || p.fails > 12; } }
       if (p.v > .15 && to && !p.bike) p.a += wrap(Math.atan2(dx, dz) - p.a) * .13; p.step += p.v * DT; p.y = floor(p.x, p.z, p.y + .5);

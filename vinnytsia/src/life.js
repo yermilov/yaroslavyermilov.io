@@ -42,7 +42,7 @@ export function reasons(c, w) {
   return Object.entries(out).filter(v => v[1] > 0);
 }
 export const draw = (list, r) => { let sum = 0; for (const v of list) sum += v[1]; r *= sum; for (const v of list) if ((r -= v[1]) < 0) return v[0]; return list[0][0]; };
-const spotOf = v => v.kind ? { x: v.x, z: v.z, poi: v } : { ...door(v), home: v };
+const spotOf = v => v.kind ? { x: v.x, z: v.z, poi: v, ...v.shop && { nx: v.nx, nz: v.nz } } : { ...door(v), home: v };
 
 /** A trip that begins or ends near a point: { p, why, from, to, way } or null. `rand` gives the numbers. */
 export function trip(x, z, c, w, rand, far = 260) {

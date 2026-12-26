@@ -1,28 +1,30 @@
 # Vinnytsia, an open city
 
 Source of the lab [/ua/lab/vinnytsia/](https://yaroslavyermilov.io/ua/lab/vinnytsia/): a 3D game in the browser
-in which 9.2 × 4 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
+in which 10 × 5.2 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
-talk to them. The hour and the weather are those of
+talk to them, go into a grocery, a bakery, a cafe or a bookshop, buy something and sit down. The hour and the weather are those of
 the real city at this moment. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
-plaster, brick) are CC0 photographs, people and vehicles are free models, thinned and repainted (`models/NOTICE.md`).
+plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted
+(`models/NOTICE.md`). The four shops are invented: their houses are real, the names and the insides are not.
 Photos on Wikimedia Commons were only looked at.
 
 Not a workspace package: `npm ci` in this folder, never `pnpm`.
 
 ```bash
 npm ci
-tools/check.sh                             # the rules, with bots, in four processes: half a minute. ALL=1 prints the numbers
+tools/check.sh                             # the rules, with bots, in up to eight processes: about a minute. ALL=1 prints the numbers
 node tools/check.mjs "tram"                # only the checks with this in their name
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
 node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # the real page, real keys
 TOUCH=1 DPR=2 node tools/shot.mjs $G OUT tools/play.mjs 390x700 "lang=en&touch"
 URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/play.mjs 1280x800   # inside the site
-ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses of Soborna street described by hand
+node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # into every shop with real keys: buy, sit, leave, the shut door at night; also TOUCH=1, ONLY=cafe
+ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 DAY=rain+snow ONLY=soborna,drive node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step          # pictures by weather and place
 TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH
-node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame; run it alone
+node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame, street, river, bridge and the four rooms; run it alone. ONLY=cafe, DAY='12,{like:"clear"}'
 node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # three rounds of the city; memory must stay level
 ```
 
@@ -39,13 +41,15 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; ten sights |
 | `src/city.js` | brings squares in and out around the player, a few milliseconds a frame |
 | `src/kit.js`, `tex.js`, `sky.js`, `post.js` | materials that get wet, snowed on and lit by lamps; surfaces; sky and light; mirrors, corners, glow, tone |
+| `src/railway.js` | ballast, sleepers and rails of the main lines and the station; streets cross them on the level |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
-| `src/soborna.js`, `front.js` | what the houses of Soborna street look like, one line for each; the builder that turns such a line into a front |
+| `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |
+| `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: walls, furniture, ways and hours; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
 | `src/models.js`, `skin.js`, `people.js`, `cars.js`, `bikes.js`, `trams.js` | reading the packed models; bodies from distance fields (umbrellas, the dog); people and their clothes by weather; vehicles |
-| `models/*.py` | free models → `cars.js` and `people.js` of the page (Blender, then `pack.py`) |
+| `models/*.py` | free models → `cars.js`, `people.js` and `rooms.js` of the page (Blender, then `pack.py`) |
 | `src/view.js`, `chart.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
-`world`, `nav`, `body`, `sim`, `time`, `life` and `talk` never import three.js, so the checks run them without a
+`world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests` and `goods` never import three.js, so the checks run them without a
 browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
 
 ## Making the city bigger
@@ -63,15 +67,25 @@ browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles ar
 The page loads `tex.js`, `base.js` (every street) and `far.js` (distant blocks) at the start, and then only the
 squares around the player. A wider city makes the first files grow, but not the work in a frame.
 
+The railway is main lines, sidings and the station's tracks. Branches into plants stay out.
+
 What stays out on purpose: military, energy and government sites are neither named nor marked.
 
 ## Giving a house its real face
 
-A house of Soborna street is one line in `src/soborna.js`: its OpenStreetMap way, colours, heights of the floors, and a
+A house is one line in `src/soborna.js` or `src/streets.js`: its OpenStreetMap way, colours, heights of the floors, and a
 row of letters for each floor (`w` window, `p` pair, `s` shop, `D` door, `b` iron balcony after a letter, and so on).
 `front.js` builds walls, windows, balconies, columns, gables and turrets from it. Look at public photographs of the
 address, write the line, look at it with `tools/fronts.mjs`. `check.mjs "described by hand"` tells when a number, a side
 or a letter is wrong. The rest of the city gets its fronts from the shader in `build.js`.
+
+## A shop one can walk into
+
+A room is one entry in `src/rooms.js`: the house (OpenStreetMap way), which wall and which door, width, depth and
+height, floor and walls, hours, furniture with its places to stand and sit. `check.mjs` then tries it: the room fits the
+house, one can walk to every seat and shelf and out again, guests come, buy and leave, nobody is locked in at night,
+no car drives in. Goods and the words people use for them are in `src/goods.js`. A house with a room must not change its
+walls one by one (`walls` in its line), because the hole for the door is cut in the common description.
 
 ## Data and licences
 
@@ -82,7 +96,7 @@ or a letter is wrong. The rest of the city gets its fronts from the shader in `b
 | trees | Meta and World Resources Institute, canopy height | CC BY 4.0 |
 | relief | Copernicus GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA | free, with this notice |
 | weather now | Open-Meteo.com, asked by the visitor's browser every 15 minutes | CC BY 4.0, free for non-commercial use |
-| surfaces | Poly Haven | CC0 |
+| surfaces, furniture and goods | Poly Haven | CC0 |
 | people | Microsoft Rocketbox | MIT, text in `models/NOTICE.md` |
 | cars and buses | Comrade1280, Daniel Zhabotinsky, Vanya Dzhus, PolyLabs on Sketchfab; links in `models/NOTICE.md` | CC BY 4.0 |
 | renderer | three.js | MIT |

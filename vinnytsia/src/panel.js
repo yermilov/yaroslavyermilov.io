@@ -1,6 +1,6 @@
 // The panels: a talk with a passer-by, the hour and the weather, words that people shout in the street.
 import * as T from 'three';
-import { TOPICS, Talk, cry } from './talk.js';
+import { Talk, cry } from './talk.js';
 import { named } from './time.js';
 import { say, t } from './words.js';
 
@@ -16,9 +16,9 @@ export class Chat {
     $('#ask').placeholder = t('query'); $('#ask').setAttribute('aria-label', t('query')); $('#send').setAttribute('aria-label', t('send')); $('#bye').addEventListener('click', () => this.game?.endTalk('bye')); $('#bye').setAttribute('aria-label', t('close'));
   }
   open(game, p, again) { this.game = game; this.over = 0; this.talk = new Talk(game, p, again); this.box.hidden = false; document.body.classList.add('talking'); $('#ask').value = ''; this.put('', this.talk.hello()); }
-  put(q, line) { const k = this.talk; put($('#talk b'), say(k.who())); put($('#you'), q); put($('#line'), say(line)); this.keys = this.over ? [] : k.options(); $('#opts').replaceChildren(...this.keys.map((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`; b.lastChild.textContent = say(TOPICS[o]); b.addEventListener('click', () => this.ask(o, say(TOPICS[o]))); return b; })); $('#own').hidden = !!this.over; this.voice(k.p, say(line)); }
+  put(q, line) { const k = this.talk; put($('#talk b'), say(k.who())); put($('#you'), q); put($('#line'), say(line)); this.keys = this.over ? [] : k.options(); $('#opts').replaceChildren(...this.keys.map((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`; b.lastChild.textContent = say(k.label(o)); b.addEventListener('click', () => this.ask(o, say(k.label(o)))); return b; })); $('#own').hidden = !!this.over; this.voice(k.p, say(line)); }
   ask(what, shown) { if (!this.talk || this.over) return; const r = this.talk.ask(what); if (r.to) this.mark({ x: r.to.x, z: r.to.z, name: r.to.name }); if (r.end) this.over = 1.2 + say(r.text).length * .045; this.put(shown, r.text); if (r.end) $('#ask').blur(); }
-  pick(i) { if (this.keys?.[i]) this.ask(this.keys[i], say(TOPICS[this.keys[i]])); }
+  pick(i) { if (this.keys?.[i]) this.ask(this.keys[i], say(this.talk.label(this.keys[i]))); }
   tick(dt) { if (this.over && (this.over -= dt) <= 0) { this.over = 0; this.game.endTalk('bye'); } }
   close() { this.talk = null; this.over = 0; this.box.hidden = true; document.body.classList.remove('talking'); if (this.box.contains(document.activeElement)) document.activeElement.blur(); }
 }

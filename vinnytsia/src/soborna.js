@@ -1,8 +1,9 @@
 // Soborna street house by house. Every line was written after looking at public photographs of that very address (Wikimedia Commons, categories "NN Soborna Street, Vinnytsia"); no photograph is stored or shown.
-// [OSM way, centre x, centre z, looks to: 1 south, -1 north, description for front.js]. Rows go from the ground up, bays from left to right as seen from the street.
+// [OSM way, centre x, centre z, looks to: 1 south, -1 north, or [x, z] of the way the main wall faces, description for front.js]. Rows go from the ground up, bays from left to right as seen from the street.
 // Letters: w window, p pair, t three, q wide, a aa aaa arched, n narrow, s shop, A arched shop, D E door, G gateway, v stairs, _ nothing; then a hood ^ ~ - =, then a balcony b iron, B stone, c shallow, g glazed.
-// State and telecom buildings keep the ordinary look on purpose.
-export const LIST = [
+// State and telecom buildings keep the ordinary look on purpose. The other streets are in streets.js.
+import { STREETS } from './streets.js';
+const SOBORNA = [
   // --- the south side, from the river up
   [47127764, -2, -120, -1, { wall: '#cdc5b6', trim: '#c2b8a6', ground: '#86736a', floors: [4.4, 3.5, 3.4], rows: ['s s s D s s s s s s s G', 'w w wg w w w wb w w wg w w', 'w w wg w w w wb w w w w w'], cornice: 'bracket', top: [['posts', 0, 12, .8], ...[.16, .5, .84].map(a => ['gable', a, 3.4, 2.1, { k: 'bell', o: 1, r: .38 }]), ['chim', .3, .62]] }],
   [47127755, -61, -109, -1, { wall: '#a88c5c', trim: '#b9a276', floors: [4.0, 3.9], rows: ['s D s s', 'p a:1.2 p p'], brick: 1, sign: true, cornice: 'dentil' }],
@@ -39,11 +40,25 @@ export const LIST = [
   [49040748, -869, -261, 1, { wall: '#d8c9ab', trim: '#e9e3d5', ground: '#cfc3ad', floors: [3.5, 3.8, 3.6], rows: ['n n n D n n n n n', 'w w= w w= w w= w w= w', 'w w w w w w w w w'], pil: [0, 2, 4, 5, 7, 9], pilw: .8, cornice: 'dentil', sign: false, top: [['chim', .2, .45, .85]] }],
   [49040750, -889, -259, 1, { wall: '#c69a80', trim: '#dccdad', ground: '#c98d74', floors: [4.4, 5.1], rows: ['s D s', 'a~ a~ a~:1.25 a~ a~'], frame: 2, glass: 'white', pil: [0, 1, 2, 3, 4, 5], pilw: .5, cornice: 'bracket', top: [['posts', 0, 5, .8, { wall: 1 }], ['gable', .5, 2.8, 1.7, { o: 1, r: .4 }], ...[.04, .96].map(a => ['turret', a, .75, 11.0, { from: 9.6, d: -.3, shape: 'cone', roof: '#6b4438', dome: 1.4 }])] }],
 ];
+export const LIST = [...SOBORNA, ...STREETS];
+/** The way the main wall of a house looks, as [x, z]. */
+export const facing = look => Array.isArray(look) ? look.map(v => v / Math.hypot(...look)) : [0, look];
 
 /** What a letter of a row means: width and height as parts of the bay and the floor, height above its floor, kind of glass bars, arch. */
 export const KIND = { w: { n: 1, w: 1.12 }, p: { n: 2, w: .86, gap: .26 }, t: { n: 3, w: .78, gap: .20 }, q: { n: 1, w: 2.3, bars: 2 }, a: { n: 1, w: 1.15, arch: 1 }, aa: { n: 2, w: .92, gap: .24, arch: 1 }, aaa: { n: 3, w: .84, gap: .20, arch: 1 }, n: { n: 1, w: .62 }, r: { n: 1, w: .95, round: 1 },
   s: { n: 1, shop: 1 }, A: { n: 1, shop: 1, arch: 1 }, D: { n: 1, w: 1.5, door: 1 }, E: { n: 1, w: 1.7, door: 1, arch: 1 }, G: { n: 1, w: 3.3, gate: 1 }, H: { n: 1, w: 3.2, gate: 1, arch: 1 }, v: { n: 1, w: 1.5, tall: 1, bars: 2 }, l: { n: 1, w: 2.2, bars: 2, loggia: 1 } };
 export const TOKEN = /^(aaa|aa|[wptqanrsADEGHvl_])([\^~=-]?)([bBcg]?)(?::([\d.]+))?$/;
+
+/** The bays of floor k between u0 and u1: { K, a: the letter, hood, bal: balcony, m: the middle, bw: the width }. */
+export function bays(f, k, u0, u1) {
+  const src = (f.rows[Math.min(k, f.rows.length - 1)] || '_').split(' '), auto = f.auto && src.length < 8 && !f.rows[k]?.includes(':'), n = auto ? Math.max(1, Math.round((u1 - u0) / f.auto)) : src.length, tok = Array.from({ length: n }, (_, i) => TOKEN.exec(src[i % src.length]) || [0, '_', '', '']), all = tok.reduce((s, q) => s + +(q[4] || 1), 0); let u = u0;
+  return tok.map(([, a, hood, bal, wt]) => { const bw = (u1 - u0) * (+(wt || 1)) / all, m = u + bw / 2; u += bw; return { K: KIND[a], a, hood, bal, m, bw }; });
+}
+/** One opening of such a bay: its width, and how high above the floor it begins and ends. */
+export function opening({ K, bal, bw }, H, f) {
+  const w = K.shop ? K.arch ? Math.min(2.5, bw * .7) : bw - .42 : Math.min(K.w * (f.wide || 1), (bw - .2) / K.n), lo = K.shop ? .42 : K.door || K.gate ? .02 : bal === 'b' || bal === 'B' || bal === 'c' ? .14 : H * (f.sill || .26), hi = K.shop ? Math.min(3.1, H * .74) : K.door ? Math.min(2.9, H * .74) : K.gate ? Math.min(3.7, H * .86) : H * (f.head || .80);
+  return { w, lo, hi: K.arch && !K.shop && !K.gate ? Math.min(H * .88, hi + w * .22) : hi };
+}
 
 const HOUSES = new Map(); for (const [way, x, z, look, f] of LIST) { const k = way % 9973; HOUSES.set(k, [...HOUSES.get(k) || [], { way, x, z, look, f: { ...f, h: f.h || f.floors.reduce((a, b) => a + b, 0) } }]); }
 /** The description of the house with this number and these walls, if somebody has described it. */
@@ -52,12 +67,12 @@ export function known(id, a) { const l = HOUSES.get(id); if (!l) return null; le
 const only = (top, l) => (top || []).filter(t => t[0] === 'posts' || t[0] === 'mansard').map(t => t[0] === 'posts' ? [t[0], 0, Math.max(1, Math.round(l / 3)), t[3], t[4]] : t);
 /** Which walls of the house get a drawn front and what stands on each: [{ i, x, z, l, t: along, n: outwards, f }], the main one first. `front` lists the walls that look at a street. */
 export function plan(a, front, { look, f }) {
-  if (!f.floors) return [];
+  if (!f.floors) return []; const L = facing(look), to = e => e.n[0] * L[0] + e.n[1] * L[1];
   const n = a.length / 2, E = Array.from({ length: n }, (_, i) => { const j = (i + 1) % n, x = a[i * 2], z = a[i * 2 + 1], X = a[j * 2] - x, Z = a[j * 2 + 1] - z, l = Math.hypot(X, Z) || 1e-6; return { i, x, z, l, t: [X / l, Z / l], n: [-Z / l, X / l] }; }), out = [], put = (e, d) => { if (!out.some(q => q.i === e.i)) out.push({ ...e, f: { ...f, ...d } }); };
   const many = f.count > 3, loose = f.rows.map(r => r.split(' ').filter(t => !/^[_DEGHv]/.test(t)).slice(0, 3).map(t => t.replace(/:.*/, '')).join(' ') || 'w'), plain = { auto: f.auto || 3, pil: null, cols: null, out: null };
-  const main = E.filter(e => e.n[1] * look > (many ? .1 : .6) && e.l > (many ? 2.2 : 3)).sort((p, q) => q.l + 99 * front.includes(q.i) - p.l - 99 * front.includes(p.i)).slice(0, f.count || 1), tower = f.tower ? [f.tower] : []; if (!main.length) return [];
+  const main = E.filter(e => to(e) > (many ? .1 : .6) && e.l > (many ? 2.2 : 3)).sort((p, q) => q.l + 99 * front.includes(q.i) - p.l - 99 * front.includes(p.i)).slice(0, f.count || 1), tower = f.tower ? [f.tower] : []; if (!main.length) return [];
   main.forEach((e, k) => put(e, k === 0 ? { top: [...f.top || [], ...tower] } : { ...e.l < main[0].l * .7 ? { rows: loose, auto: f.auto || 3 } : {}, cols: null, out: null, top: [...only(f.top, e.l), ...k < 2 ? tower : []] }));
-  if (f.corner) { const run = d => { const r = []; for (let i = main[0].i + d; r.length < 6; i += d) { const e = E[(i + n) % n]; if (e.l > 8 || e.n[1] * look < -.3 && !front.includes(e.i)) break; r.push(e); } return r; }, r = run(1), q = run(-1).reverse();
+  if (f.corner) { const run = d => { const r = []; for (let i = main[0].i + d; r.length < 6; i += d) { const e = E[(i + n) % n]; if (e.l > 8 || to(e) < -.3 && !front.includes(e.i)) break; r.push(e); } return r; }, r = run(1), q = run(-1).reverse();
     for (const c of [q, r]) c.forEach((e, k) => { const cut = o => o && (o.n[0] * e.n[0] + o.n[1] * e.n[1]) > .5 ? Math.tan(Math.acos(Math.min(1, o.n[0] * e.n[0] + o.n[1] * e.n[1])) / 2) : 0; put(e, { ...plain, auto: 0, edge: .1, top: [], quoin: 0, ends: [k === 0, k === c.length - 1], cut: [cut(c[k - 1]), cut(c[k + 1])], ...f.corner }); }); }
   if (f.side) for (const e of E) if (front.includes(e.i) && e.l > 5) put(e, { ...plain, rows: f.side === 1 ? loose : f.side, top: only(f.top, e.l) });
   return out;

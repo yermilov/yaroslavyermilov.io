@@ -5,6 +5,7 @@ import { canvas, col, share, texture } from './kit.js';
 import { TEX } from './tex.js';
 import { Front, paint } from './front.js';
 import { known, plan } from './soborna.js';
+import { ROOMS } from './rooms.js';
 
 const PLASTER = ['#d9c79c', '#d3b286', '#c39b84', '#ddd3bf', '#aebcad', '#cdb9a6', '#c9ae72', '#b07c65', '#9fb3ba', '#d8c8b2', '#b8a392', '#c4c8bd', '#cfc0a4', '#bfa98c'].map(col), PANEL = ['#d6d1c6', '#cbc4b6', '#dedad0', '#c6b59f', '#d3c4b0'].map(col);
 const HOME = ['#e4d6bd', '#d9c19a', '#efe8da', '#c7b9a4', '#b98468', '#a9705a', '#d8cdb8', '#cdd2c8'].map(col), SHED = ['#a79d8f', '#8f8a82', '#a08669', '#8d6350', '#9aa19a'].map(col), MODERN = ['#c9ccce', '#8c9094', '#d9d2c6'].map(col);
@@ -19,13 +20,15 @@ let wallM; const wallMaterial = () => {
 varying vec4 vF;varying vec3 vW,wN;float gG=0.,gRough=.9;vec2 gT=vec2(0.);vec3 gE=vec3(0);${TEX}
 float bx(vec2 q,vec2 r,vec2 a){vec2 d=r-abs(q);return smoothstep(-a.x,a.x,d.x)*smoothstep(-a.y,a.y,d.y);}
 float ln(float x,float w,float a){return smoothstep(w+a,max(0.,w-a),abs(x));}
+/* what a shop sells: under .35 clothes, under .7 boxes, else shelves; a front with a sign says it in gS */
+float gS=0.;float sort_(float H){return gS>.1?gS:fract(H*5.3);}
 /* a room behind the glass: g on the glass, V to the eye, H its number */
 vec3 room(vec2 g,vec2 r,vec3 V,float H,float shop){float w=shop>.5?r.x+.2:r.x+.7+.8*fract(H*3.),lo=shop>.5?-r.y-.35:-r.y-.8,hi=r.y+(shop>.5?.9:.45),D=shop>.5?5.5:2.6+2.4*fract(H*17.);vec3 d=vec3(-V.xy,max(V.z,.05));float a=((d.x>0.?w:-w)-g.x)/d.x,b=((d.y>0.?hi:lo)-g.y)/d.y,e=D/d.z,t=min(min(a,b),e);vec3 p=vec3(g,0.)+d*t;
 float k=fract(H*7.7);vec3 wall=k<.3?vec3(.72,.62,.46):k<.55?vec3(.66,.68,.60):k<.8?vec3(.74,.56,.44):vec3(.58,.64,.70),c;if(shop>.5)wall=vec3(.78,.75,.70);
-if(t==b)c=d.y>0.?vec3(.86,.84,.80):shop>.5?vec3(.46,.42,.38):vec3(.34,.22,.13);else{c=wall;vec2 q=t==e?vec2(p.x,p.y-lo):vec2(p.z,p.y-lo);float n=h12(floor(vec2(q.x/ (shop>.5?.9:1.1)+H*40.,shop>.5?q.y/.42:0.)));if(shop>.5){float F=fract(H*5.3);if(q.y<1.95){vec2 g_=floor(q*vec2(9.,2.4)+H*9.);float s_=h12(g_),u_=h12(g_+7.);vec3 goods=mix(vec3(.62,.58,.52),F<.35?mix(vec3(.55,.22,.16),vec3(.80,.72,.50),u_):F<.7?mix(vec3(.16,.18,.22),vec3(.74,.70,.66),u_):mix(vec3(.24,.38,.34),vec3(.76,.62,.40),u_),.75);c=mix(vec3(.30,.27,.23),goods*(.55+.5*s_),step(.16,fract(q.y/.42))*step(.10,fract(q.x*9.+H*9.))*step(.18,s_));}}else if(q.y<(.7+1.2*n)&&n>.35)c=mix(vec3(.26,.17,.10),vec3(.50,.40,.30),fract(n*11.));else if(n>.75&&abs(fract(q.x/1.1+H*40.)-.5)<.26&&abs(q.y-1.7)<.3)c=vec3(.30,.36,.36)+.3*fract(n*19.);}
+if(t==b)c=d.y>0.?vec3(.86,.84,.80):shop>.5?vec3(.46,.42,.38):vec3(.34,.22,.13);else{c=wall;vec2 q=t==e?vec2(p.x,p.y-lo):vec2(p.z,p.y-lo);float n=h12(floor(vec2(q.x/ (shop>.5?.9:1.1)+H*40.,shop>.5?q.y/.42:0.)));if(shop>.5){float F=sort_(H);if(q.y<1.95){vec2 g_=floor(q*vec2(9.,2.4)+H*9.);float s_=h12(g_),u_=h12(g_+7.);vec3 goods=mix(vec3(.62,.58,.52),F<.35?mix(vec3(.55,.22,.16),vec3(.80,.72,.50),u_):F<.7?mix(vec3(.16,.18,.22),vec3(.74,.70,.66),u_):mix(vec3(.24,.38,.34),vec3(.76,.62,.40),u_),.75);c=mix(vec3(.30,.27,.23),goods*(.55+.5*s_),step(.16,fract(q.y/.42))*step(.10,fract(q.x*9.+H*9.))*step(.18,s_));}}else if(q.y<(.7+1.2*n)&&n>.35)c=mix(vec3(.26,.17,.10),vec3(.50,.40,.30),fract(n*11.));else if(n>.75&&abs(fract(q.x/1.1+H*40.)-.5)<.26&&abs(q.y-1.7)<.3)c=vec3(.30,.36,.36)+.3*fract(n*19.);}
 vec3 l=vec3(0.,hi-.35,D*.5);vec3 v=p-l;float s=shop>.5?1.15:1.5/(.55+dot(v,v)*.62);if(shop<.5&&length(vec2(length(cross(d,l-vec3(g,0.)))))<.16)s=9.;return c*s;}
 /* what stands in a shop window close behind the glass: rgb and how solid it is */
-vec4 display(vec2 g,vec2 r,float H,vec2 a){float F=fract(H*5.3),y=g.y+r.y,n=max(1.,floor(r.x*2./(F<.35?.95:F<.7?.62:.8)+.5)),w=r.x*2./n,i=floor((g.x+r.x)/w),x=g.x+r.x-(i+.5)*w,h=h12(vec2(i+H*50.,3.7)),k=h12(vec2(i+H*50.,8.1));vec4 o=vec4(0.);
+vec4 display(vec2 g,vec2 r,float H,vec2 a){float F=sort_(H),y=g.y+r.y,n=max(1.,floor(r.x*2./(F<.35?.95:F<.7?.62:.8)+.5)),w=r.x*2./n,i=floor((g.x+r.x)/w),x=g.x+r.x-(i+.5)*w,h=h12(vec2(i+H*50.,3.7)),k=h12(vec2(i+H*50.,8.1));vec4 o=vec4(0.);
  vec3 cl=k<.2?vec3(.46,.10,.09):k<.4?vec3(.10,.16,.27):k<.55?vec3(.62,.52,.34):k<.7?vec3(.12,.24,.17):k<.85?vec3(.62,.60,.56):vec3(.07,.07,.08);
  if(F<.35){float b=y-.34,wd=b<.80?.05+.17*smoothstep(-.05,.75,b)*step(.12,b):b<1.02?.15:mix(.23,.17,smoothstep(1.02,1.42,b));float s=step(b,1.42)*step(0.,b)*smoothstep(wd+a.x,wd-a.x,abs(x));o=vec4(cl*(.75+.5*n2(vec2(x*40.,y*5.))),s);if(b<.35&&k>.5)o.rgb=vec3(.10,.09,.08);float hd=smoothstep(.10+a.x,.10-a.x,length(vec2(x,(b-1.58)*.8)))+bx(vec2(x,b-1.46),vec2(.045,.06),a);o=mix(o,vec4(.74,.68,.60,1.),clamp(hd,0.,1.)*step(.25,h));}
  else if(F<.7){float y0=.34;for(int j=0;j<3;j++){float fj=float(j),bw=w*(.42-.09*fj),bh=.15+.10*h12(vec2(i+fj,H*90.));if(j>1&&k>.5)break;float xo=(h12(vec2(i*3.+fj,H*21.))-.5)*w*.16;vec2 b_=vec2(x-xo,y-y0-bh);float s=bx(b_,vec2(bw,bh),a),m=h12(vec2(fj+i*3.,H*70.));vec3 cc=mix(cl,m<.5?vec3(.62,.50,.34):vec3(.70,.66,.58),step(.35,m));cc*=1.-.25*ln(b_.y-bh*.55,.012,a.y);cc=mix(cc,mix(vec3(.80,.77,.70),cl*.7,step(.6,m)),bx(b_+vec2(0.,bh*.15),vec2(bw*.45,bh*.38),a)*.85);cc*=1.-.35*bx(b_-vec2(bw*.86,0.),vec2(bw*.14,bh),a);o=mix(o,vec4(cc,1.),s);y0+=bh*2.;}}
@@ -75,7 +78,7 @@ void plaster(inout vec3 c,vec2 p,float kind,float id){float D=length(cameraPosit
  if(kind>.5){float a=fwidth(p.y)+.002,far=clamp(1.4-a*6.,0.,1.),r=floor(p.y/.46),s=ln(fract(p.y/.46)*.46-.23,.215,a),j=ln(mod(p.x+.45*mod(r,2.),.9)-.45,.435,fwidth(p.x)+.002);c*=mix(1.,.72,far*(1.-min(s,j)));}}
  c*=.93+.14*fbm(vec2(p.x*.5+id,p.y*.22));c*=1.-.12*smoothstep(.45,.8,n2(vec2(p.x*3.+id,p.y*.6)));c*=mix(.76,1.,smoothstep(-.2,3.,p.y+(vWp.y-groundAt(vWp.xz)-p.y)));}
 /* one opening of a front that was described by hand: vW half its size and what it is: glass bars, +10 arch, +30 round, +100 shop, +200 door, +300 gateway, +1000 wood, +2000 dark frame */
-void pane(inout vec3 c){float D=length(cameraPosition-vWp),st=vW.z,wood=floor(st/1000.),m=mod(st,1000.),what=floor(m/100.),ar=step(9.5,mod(m,100.)),rnd_=step(29.5,mod(m,100.)),bars=mod(m,10.),h=h12(vec2(vF.w,3.1));vec2 q=vF.xy,r=vW.xy,a=vec2(length(vec2(dFdx(q.x),dFdy(q.x))),length(vec2(dFdx(q.y),dFdy(q.y))))*.7+.002;
+void pane(inout vec3 c){float D=length(cameraPosition-vWp),st=vW.z,wood=floor(st/1000.),m=mod(st,1000.),what=floor(m/100.),ar=step(9.5,mod(m,100.)),rnd_=step(29.5,mod(m,100.)),bars=floor(mod(m,10.)+.01),h=h12(vec2(vF.w,3.1));gS=what>.5&&what<1.5?fract(st):0.;vec2 q=vF.xy,r=vW.xy,a=vec2(length(vec2(dFdx(q.x),dFdy(q.x))),length(vec2(dFdx(q.y),dFdy(q.y))))*.7+.002;
  vec3 N=normalize(wN),t=vec3(N.z,0,-N.x),e=normalize(cameraPosition-vWp),V=vec3(dot(e,t),e.y,dot(e,N)),L=vec3(dot(uSun,t),uSun.y,dot(uSun,N)),fr=wood<.5?vec3(.86,.85,.82):wood<1.5?vec3(.17,.085,.045):vec3(.13,.13,.14),w=c;if(V.z<0.)return;plaster(w,q+vF.w,0.,1.);
  float in_=1.;if(rnd_>.5)in_=smoothstep(r.x+a.x,r.x-a.x,length(q));else if(ar>.5){float R=min(r.x,r.y*1.6);in_=max(step(q.y,r.y-R),smoothstep(R+a.x,R-a.x,length(vec2(q.x,q.y-r.y+R))));}
  c=mix(c,vec3(.72,.70,.66),.35);
@@ -96,7 +99,7 @@ if(gG<.5&&vF.z>-3.&&vF.z<6.){vec3 N=normalize(wN),t=vF.z<-1.5?vec3(1,0,0):normal
 };
 
 class Mesher {
-  constructor(eaves = false) { this.eaves = eaves; this.p = []; this.n = []; this.c = []; this.f = []; this.w = []; }
+  constructor(eaves = false) { this.eaves = eaves; this.rooms = []; this.p = []; this.n = []; this.c = []; this.f = []; this.w = []; }
   v(p, n, c, f, w) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.c.push(c.r, c.g, c.b); this.f.push(f[0], f[1], f[2], f[3]); this.w.push(w[0], w[1], w[2]); }
   /** A flat piece. uv: distance along `axis` and up from `base`; the normal is turned up when `up` is set. */
   tri(a, b, d, c, kind, id, axis = null, base = 0) {
@@ -116,8 +119,8 @@ export function grow(a, d) {
 const paintOf = (wall, id) => pick(wall === 0 ? PLASTER : wall === 1 ? PANEL : wall === 2 ? SHED : wall === 3 ? MODERN : HOME, id);
 const pts = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push(new T.Vector2(a[i], a[i + 1])); return o; };
 
-function house(M, S, b) {
-  const F = known(b[7], b[0]), [a, h0, g0, roof, wall0, extra, front, id] = b, h = F ? F.f.h : h0, wall = F ? F.f.kind ?? 0 : wall0, n = a.length / 2, top = g0 + h, old = wall === 0 && h > 5.5, drawn = new Set(); if (F) for (const e of plan(a, front, F)) { drawn.add(e.i); new Front(M, S, { ...e, g: g0 }, e.f, id + e.i).build(); }
+function house(M, S, b, key) {
+  const F = known(b[7], b[0]), [a, h0, g0, roof, wall0, extra, front, id] = b, h = F ? F.f.h : h0, wall = F ? F.f.kind ?? 0 : wall0, n = a.length / 2, top = g0 + h, old = wall === 0 && h > 5.5, drawn = new Set(); if (F) plan(a, front, F).forEach((e, w) => { drawn.add(e.i); const room = ROOMS.find(R => R.key === key && R.place.way === F.way && R.place.wall === w); if (room) M.rooms.push([room, room.drawn = new Mesher()]); new Front(M, S, { ...e, g: g0, room, drawn: room?.drawn }, e.f, id + e.i).build(); });
   const wc = F ? paint(F.f.wall) : paintOf(wall, id), rc = F?.f.roof ? paint(F.f.roof) : roof ? pick(ROOF, id + .5) : col(wall === 2 ? '#77726a' : '#807a72'), sum = wall === 1 && h > 24;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n, x = a[i * 2], z = a[i * 2 + 1], X = a[j * 2], Z = a[j * 2 + 1], l = Math.hypot(X - x, Z - z); if (l < .05) continue; const N = [-(Z - z) / l, 0, (X - x) / l], f = front.includes(i) ? 1 : 0;
@@ -162,8 +165,8 @@ function dress(M, S, w, wc) {
     M.quad([at(m - W, d, y), at(m + W, d, y), at(m + W, d, y + 1), at(m - W, d, y + 1)], N, dk, [[0, 0], [2 * W, 0], [2 * W, 1], [0, 1]], 7, id); for (const s of [-1, 1]) M.quad([at(m + W * s, 0, y), at(m + W * s, d, y), at(m + W * s, d, y + 1), at(m + W * s, 0, y + 1)], [tx * s, 0, tz * s], dk, [[0, 0], [d, 0], [d, 1], [0, 1]], 7, id); }
 }
 export function* housesOf(s) {
-  const M = new Mesher(true), S = [], g = new T.Group(); S.glow = g.userData.glow = []; let k = 0; for (const b of s.b) { house(M, S, b); if (++k % 24 === 0) yield; }
-  if (M.p.length) g.add(M.mesh()); yield;
+  const M = new Mesher(true), S = [], g = new T.Group(); S.glow = g.userData.glow = []; let k = 0; for (const b of s.b) { house(M, S, b, s.key); if (++k % 24 === 0) yield; }
+  if (M.p.length) g.add(M.mesh()); for (const [R, m] of M.rooms) { const o = m.mesh(); g.add(o); R.fake = [o]; delete R.drawn; } yield; // the drawn windows of a shop go away when its real room is there
   if (S.length) { const p = [], n = [], uv = []; for (const [q, N, [u, v]] of S) for (const i of [0, 1, 2, 0, 2, 3]) { p.push(...q[i]); n.push(...N); uv.push(u + (i === 1 || i === 2 ? .498 : .002), v + (i > 1 ? .123 : .002)); } const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); const m = new T.Mesh(G, signs()); m.receiveShadow = true; g.add(m); }
   return g;
 }

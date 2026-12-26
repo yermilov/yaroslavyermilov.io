@@ -37,3 +37,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Rooms: `rooms.js`, models and surfaces of Poly Haven (https://polyhaven.com), CC0
+
+Furniture, lamps, plants, pastry, fruit, tins and books; the names of the models are in `inside.py`. Changed here: fewer corners, other sizes, smaller pictures.
