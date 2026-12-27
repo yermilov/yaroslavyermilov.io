@@ -1,29 +1,12 @@
 // The places people know: drawn by hand after public photographs (looked at, not copied). Local frame: +z looks to the street, y from the ground.
 import * as T from 'three';
-import { B, floor, ht } from './world.js';
+import { B, floor, ht, railAt } from './world.js';
 import { SIGHTS } from './talk.js';
-import { Shape, U, canvas, col, glowing, plain, share, texture } from './kit.js';
+import { Shape, U, canvas, glowing, plain, texture } from './kit.js';
+import { Site, beam, facing, flag, lit, mid, stoneM } from './site.js';
+import { station } from './station.js';
 
-const lit = (m, k, warm = 'vec3(1.,.72,.42)') => { m.onBeforeCompile = s => { share(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vY;varying vec3 vNn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvY=position.y;vNn=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vY;varying vec3 vNn;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uN*${k.toFixed(2)}*${warm}*(.35+.9*exp(-mod(vY,9.)*.32))*(1.-.7*abs(vNn.y));`); }; m.customProgramCacheKey = () => 'lit' + k + warm; return m; };
-const brickMap = () => { const [c, g] = canvas(256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); for (let j = 0; j < 32; j++) for (let i = 0; i < 9; i++) { const l = 205 + Math.random() * 50 | 0; g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(i * 32 + (j % 2 ? -16 : 0) + 1, j * 8 + 1, 30, 6.4); } const t = texture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
-const glassM = new T.MeshStandardMaterial({ vertexColors: true, roughness: .12, metalness: .55, emissive: '#ffb765', emissiveIntensity: 0 }), goldM = new T.MeshStandardMaterial({ vertexColors: true, roughness: .24, metalness: .92 });
-const wallM = lit(plain({ roughness: .86, side: T.DoubleSide }), .55), stoneM = lit(plain({ roughness: .9, side: T.DoubleSide }), .8, 'vec3(1.,.56,.2)');
-export const lightMarks = k => { glassM.emissiveIntensity = k * .8; };
-
-class Site { // three materials, one place
-  constructor(m = wallM) { this.w = new Shape(); this.g = new Shape(); this.o = new Shape(); this.m = m; }
-  /** A window or door on a wall that looks along +z (turn: other walls), with a frame that stands proud. */
-  win(x, y, z, w, h, { turn = 0, frame = '#efe9dc', arch = false, glass = '#39434c', f = .16, deep = .12 } = {}) {
-    const a = new Shape(), q = new Shape(); a.box(w + f * 2, f, deep * 2, 0, h + f / 2 - (arch ? w * .08 : 0), 0, frame).box(f, h, deep * 2, -w / 2 - f / 2, h / 2, 0, frame).box(f, h, deep * 2, w / 2 + f / 2, h / 2, 0, frame).box(w + f * 3, f * .8, deep * 3, 0, -f * .4, 0, frame).box(.07, h, .08, 0, h / 2, .02, frame).box(w, .07, .08, 0, h * .66, .02, frame);
-    if (arch) for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI, u = (i + 1) / 8 * Math.PI, R = w / 2 + f, r = w / 2, P = (k, s) => [Math.cos(s) * k, h + Math.sin(s) * k * .9, deep]; a.quad(P(R, t), P(R, u), P(r, u), P(r, t), frame); const flat = s => [...P(r, s).slice(0, 2), .01]; q.tri([0, h, .01], flat(t), flat(u), glass); }
-    q.box(w, h, .04, 0, h / 2, 0, glass); const X = x, Z = z; this.w.add(a, X, y, Z, turn); this.g.add(q, X, y, Z, turn); return this;
-  }
-  cross(x, y, z, k = 1) { this.o.box(.12 * k, 1.7 * k, .12 * k, x, y + .85 * k, z, '#f2c860').box(.8 * k, .12 * k, .12 * k, x, y + 1.15 * k, z, '#f2c860').lathe([[0, 0], [.2 * k, .1 * k], [.2 * k, .3 * k], [0, .4 * k]], 8, x, y - .15, z, '#f2c860'); return this; }
-  put(x, y, z, a) { const g = new T.Group(); g.add(this.w.mesh(this.m)); if (this.g.p.length) g.add(this.g.mesh(glassM, false)); if (this.o.p.length) g.add(this.o.mesh(goldM)); g.position.set(x, y, z); g.rotation.y = a; return g; }
-}
-const mid = m => { const r = m.rr; return [(r[0] + r[4]) / 2, (r[1] + r[5]) / 2]; };
-/** Turned so that local +z looks from the middle of the rectangle to the middle of its side k. */
-const facing = (m, k) => { const r = m.rr, [x, z] = mid(m), X = (r[k * 2] + r[(k * 2 + 2) % 8]) / 2, Z = (r[k * 2 + 1] + r[(k * 2 + 3) % 8]) / 2; const side = (i) => Math.hypot(r[i * 2] - r[(i * 2 + 2) % 8], r[i * 2 + 1] - r[(i * 2 + 3) % 8]); return { x, z, a: Math.atan2(X - x, Z - z), w: side(k), l: side((k + 1) % 4) }; };
+const { max, min } = Math;
 
 function tower(m) {
   const S = new Site(stoneM), w = S.w, [x, z] = mid(m), R = 7.1, O = { smooth: false, turn: Math.PI / 8 }, red = '#9c6550', dark = '#83503f', pale = '#cdb5a6', cos = Math.cos(Math.PI / 8);
@@ -42,7 +25,7 @@ function tower(m) {
   const [c, k] = canvas(256), face = texture(c), draw = d => { k.fillStyle = '#5c1f16'; k.beginPath(); k.arc(128, 128, 127, 0, 7); k.fill(); k.strokeStyle = '#efc36a'; k.lineWidth = 8; k.stroke(); k.fillStyle = '#f7dfa4'; for (let i = 0; i < 12; i++) { k.save(); k.translate(128, 128); k.rotate(i * Math.PI / 6); k.fillRect(-5, -112, 10, i % 3 ? 20 : 32); k.restore(); } for (const [t, l, w] of [[d % 720 / 360, 60, 13], [d % 60 / 30, 92, 8]]) { k.save(); k.translate(128, 128); k.rotate(t * Math.PI); k.fillRect(-w / 2, -l, w, l + 14); k.restore(); } face.needsUpdate = true; }; draw(0);
   const M = new T.MeshStandardMaterial({ map: face, emissiveMap: face, emissive: '#fff', emissiveIntensity: .25, roughness: .5 }); for (let i = 0; i < 8; i += 2) { const a = i * Math.PI / 4, q = new T.Mesh(new T.CircleGeometry(1.45, 32), M), r = (R + .55) * cos + .1; q.position.set(Math.sin(a) * r, 20.4, Math.cos(a) * r); q.rotation.y = a; g.add(q); const o = new T.Mesh(new T.RingGeometry(1.4, 1.75, 32), plain()); o.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(66).fill([.42, .2, .13]).flat(), 3)); o.position.set(Math.sin(a) * (r + .02), 20.4, Math.cos(a) * (r + .02)); o.rotation.y = a; g.add(o); }
   let last = 0; g.userData.set = h => { const d = Math.floor(h * 60 + 1e-6); if (d !== last) draw(last = d); }; // the hands show the hour of the game
-  const [fc, fg] = canvas(64, 32); fg.fillStyle = '#2a62b8'; fg.fillRect(0, 0, 64, 16); fg.fillStyle = '#f5cf3a'; fg.fillRect(0, 16, 64, 16); const flag = new T.Mesh(new T.PlaneGeometry(2.4, 1.4, 12, 1).translate(1.2, 0, 0), new T.MeshStandardMaterial({ map: texture(fc), side: T.DoubleSide })); flag.material.onBeforeCompile = s => { share(s); s.uniforms.uT = U.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z+=sin(position.x*3.-uT*6.)*.16*position.x;'); }; flag.position.y = 35.2; flag.rotation.y = -.9; flag.castShadow = true; g.add(flag); return g;
+  g.add(flag(0, 35.2, 0, -.9)); return g;
 }
 function cathedral(m) {
   const { x, z, a, w: W, l: L } = facing(m, 3), S = new Site(), w = S.w, h = 14, cream = '#efdca2', white = '#f4f0e6', roof = '#5f6b66', F = L / 2, hw = W / 2;
@@ -112,22 +95,26 @@ void main(){float a=(.75-.55*h)*mix(.35,1.,n(vec2(q.x*2.,q.y*1.6-uT*11.)));vec3 
   const I = new T.InstancedMesh(geo, m, N + 7), k = new Float32Array((N + 7) * 2), o = new T.Object3D(); for (let i = 0; i < N + 7; i++) { const c = i >= N, t = (i - N) / 6 * 6.283; o.position.set(c ? (i === N ? 0 : Math.cos(t) * 3.4) : (i / (N - 1) - .5) * (L - 3), .3, c && i > N ? Math.sin(t) * 3.4 : 0); o.updateMatrix(); I.setMatrixAt(i, o.matrix); k.set([c ? .5 : i / (N - 1), i === N ? 1 : 0], i * 2); } geo.setAttribute('k', new T.InstancedBufferAttribute(k, 2)); I.frustumCulled = false; I.renderOrder = 3;
   I.name = 'jets'; g.add(S.mesh(plain()), I); g.position.set(x, 0, z); g.rotation.y = a; return g;
 }
-/** Bridges with a road deck: arches over the river, parapets, lanterns are the street's own. */
+/** Bridges with a road deck: arches over the river, a straight beam on posts over the railway; parapets, lanterns are the street's own. The bridge of the railway itself: steel girders. */
 function bridges() {
   const S = new Shape(), R = new Shape(), stone = '#b9b2a4', dark = '#989184'; for (const b of B.over) {
     const p = b.p, n = Math.ceil(b.len / 2), q = []; for (let i = 0; i <= n; i++) { const s = b.len * i / n, r = b.run; let j = 1; while (j < r.length - 1 && r[j] < s) j++; const t = (s - r[j - 1]) / (r[j] - r[j - 1]), o = j * 3, v = c => p[o - 3 + c] + (p[o + c] - p[o - 3 + c]) * t; q.push({ s, x: v(0), z: v(1), y: v(2), a: Math.atan2(p[o] - p[o - 3], p[o + 1] - p[o - 2]) }); }
-    let w0 = q.findIndex(c => ht(c.x, c.z) < 0), w1 = q.length - 1; while (w1 > 0 && ht(q[w1].x, q[w1].z) >= 0) w1--; const A = q[w0].s - 3, Z = q[w1].s + 3, k = Math.max(2, Math.round((Z - A) / 36)), span = (Z - A) / k, rise = Math.min(4.4, q[w0].y - 1.4);
-    const under = c => { if (c.s < A || c.s > Z) return c.y - 1.1; const u = ((c.s - A) % span) / span * 2 - 1; return c.y - 1 - rise * Math.min(1, Math.abs(u) ** 2.4); }, at = (c, o, y) => [c.x - Math.cos(c.a) * o, y, c.z + Math.sin(c.a) * o], h = b.half, rd = Math.min(h - 1.6, h * .8);
+    let w0 = q.findIndex(c => ht(c.x, c.z) < 0), w1 = q.length - 1; const dry = w0 < 0; if (dry) w0 = 0; else while (w1 > 0 && ht(q[w1].x, q[w1].z) >= 0) w1--; const A = q[w0].s - 3, Z = q[w1].s + 3, k = Math.max(2, Math.round((Z - A) / 36)), span = (Z - A) / k, rise = Math.min(4.4, q[w0].y - 1.4);
+    const under = c => { if (dry) { const g = ht(c.x, c.z); return c.y - g < 3 ? g - .6 : c.y - 1.2; } if (c.s < A || c.s > Z) return c.y - 1.1; const u = ((c.s - A) % span) / span * 2 - 1; return c.y - 1 - rise * Math.min(1, Math.abs(u) ** 2.4); }, at = (c, o, y) => [c.x - Math.cos(c.a) * o, y, c.z + Math.sin(c.a) * o], h = b.half, rd = Math.min(h - 1.6, h * .8);
     for (let i = 0; i < n; i++) { const c = q[i], d = q[i + 1], u = under(c), v = under(d); R.quad(at(c, -rd, c.y + .01), at(c, rd, c.y + .01), at(d, rd, d.y + .01), at(d, -rd, d.y + .01), '#55555a');
       for (const s of [-1, 1]) { const f = (a, e, g, i2, c0) => s > 0 ? S.quad(a, e, g, i2, c0) : S.quad(i2, g, e, a, c0); f(at(c, s * rd, c.y), at(c, s * rd, c.y + .16), at(d, s * rd, d.y + .16), at(d, s * rd, d.y), '#cbc5b8'); f(at(c, s * rd, c.y + .16), at(c, s * h, c.y + .16), at(d, s * h, d.y + .16), at(d, s * rd, d.y + .16), '#aaa294'); f(at(c, s * h, c.y + .3), at(c, s * (h + .3), c.y + .3), at(d, s * (h + .3), d.y + .3), at(d, s * h, d.y + .3), stone); f(at(c, s * (h + .3), c.y + .3), at(c, s * (h + .3), c.y - .6), at(d, s * (h + .3), d.y - .6), at(d, s * (h + .3), d.y + .3), stone); f(at(c, s * h, c.y - .6), at(c, s * h, u), at(d, s * h, v), at(d, s * h, d.y - .6), dark);
         f(at(c, s * h, c.y + 1.02), at(c, s * h, c.y + 1.1), at(d, s * h, d.y + 1.1), at(d, s * h, d.y + 1.02), '#4c565c'); for (let j = 0; j < 5; j++) { const t = j / 5, X = at({ x: c.x + (d.x - c.x) * t, z: c.z + (d.z - c.z) * t, a: c.a }, s * h, 0), y = c.y + (d.y - c.y) * t; S.box(.05, .8, .05, X[0], y + .65, X[2], '#4c565c'); } S.box(.16, 1.1, .16, at(c, s * h, 0)[0], c.y + .65, at(c, s * h, 0)[2], '#4c565c'); }
       S.quad(at(c, h, u), at(c, -h, u), at(d, -h, v), at(d, h, v), dark); }
-    for (let i = 0; i <= k; i++) { const s = A + i * span, c = q[Math.min(n, Math.round(s / b.len * n))]; S.box(h * 2 + 1.4, c.y + 4.2, 2.6, c.x, c.y / 2 - 2.7, c.z, dark, { turn: c.a }); }
+    if (dry) for (let i = 2, last = -9; i < n - 1; i++) { const c = q[i], g = ht(c.x, c.z); if (c.s - last < 11 || c.y - g < 3.4 || [-1, 0, 1].some(e => railAt(...[0, 2].map(d => at(c, e * h * .7, 0)[d])) < 3.1)) continue; last = c.s; for (const e of [-1, 0, 1]) { const [x, , z] = at(c, e * h * .7, 0); S.box(.7, c.y - 1.2 - g + 1, .7, x, (c.y - 1.2 + g - 1) / 2, z, dark, { turn: c.a }); } S.box(h * 2, .6, 1, c.x, c.y - 1.4, c.z, stone, { turn: c.a }); }
+    else for (let i = 0; i <= k; i++) { const s = A + i * span, c = q[Math.min(n, Math.round(s / b.len * n))]; S.box(h * 2 + 1.4, c.y + 4.2, 2.6, c.x, c.y / 2 - 2.7, c.z, dark, { turn: c.a }); }
     if (rd > 4) for (let i = 0; i < n; i++) if (i % 4 < 2) for (const o of [-rd * .52, rd * .52]) { const c = q[i], d = q[i + 1]; R.quad(at(c, o - .07, c.y + .03), at(c, o + .07, c.y + .03), at(d, o + .07, d.y + .03), at(d, o - .07, d.y + .03), '#dcdad2'); }
   }
+  for (const b of B.spans) { const p = b.p, h = b.half, green = '#4d5f56', at = (i, o, y) => { const j = max(0, i - 1) * 3, l = min(p.length / 3 - 1, i + 1) * 3, a = Math.atan2(p[l] - p[j], p[l + 1] - p[j + 1]); return [p[i * 3] - Math.cos(a) * o, p[i * 3 + 2] + y, p[i * 3 + 1] + Math.sin(a) * o]; }, n = p.length / 3;
+    for (let i = 0; i + 1 < n; i++) { S.quad(at(i, -h, -.12), at(i, h, -.12), at(i + 1, h, -.12), at(i + 1, -h, -.12), '#7d776e').quad(at(i, -h, -.75), at(i, h, -.75), at(i + 1, h, -.75), at(i + 1, -h, -.75), green); for (const s of [-1, 1]) { const A = at(i, s * h, 0), Z = at(i + 1, s * h, 0), m = 4; beam(S, [A[0], A[1] - .45, A[2]], [Z[0], Z[1] - .45, Z[2]], .3, 1.3, green); beam(S, [A[0], A[1] + 1.15, A[2]], [Z[0], Z[1] + 1.15, Z[2]], .06, .06, green); for (let k = 0; k < m; k++) { const t = k / m, x = A[0] + (Z[0] - A[0]) * t, y = A[1] + (Z[1] - A[1]) * t, z = A[2] + (Z[2] - A[2]) * t; beam(S, [x, y, z], [x, y + 1.15, z], .06, .06, green); } } }
+    for (const [i, k] of [[0, 1], [n - 1, n - 2]]) { let e = i; while (e !== (n >> 1) && at(e, 0, 0)[1] - ht(at(e, 0, 0)[0], at(e, 0, 0)[2]) < 2.6) e += Math.sign(k - i); const c = at(e, 0, 0), d = at(i, 0, 0), a = Math.atan2(c[0] - d[0], c[2] - d[2]), l = Math.hypot(c[0] - d[0], c[2] - d[2]); S.box(h * 2 - .5, 8, l + 1, (c[0] + d[0]) / 2, min(c[1], d[1]) - 4.75, (c[2] + d[2]) / 2, dark, { turn: a }); } }
   const g = new T.Group(); g.add(S.mesh(plain({ side: T.DoubleSide, roughness: .92 })), R.mesh(plain({ roughness: .9, side: T.DoubleSide }), false)); return g;
 }
 export function marks() {
-  const g = new T.Group(), M = B.marks, L = SIGHTS().find(p => p.key === 'liverpool');  for (const [k, f] of Object.entries({ tower, cathedral, capuchin, savoy, nicholas })) if (M[k]) { const q = f(M[k]); q.name = k; g.add(q); }
+  const g = new T.Group(), M = B.marks, L = SIGHTS().find(p => p.key === 'liverpool');  for (const [k, f] of Object.entries({ tower, cathedral, capuchin, savoy, nicholas, station })) if (M[k]) { const q = f(M[k]); q.name = k; g.add(q); }
   if (L) { const q = four(); q.position.set(L.x, floor(L.x, L.z, 99), L.z); q.rotation.y = 2.6; g.add(q); } if (B.raft) g.add(fountain(B.raft)); g.add(bridges()); return g;
 }

@@ -1,12 +1,14 @@
 // The rules: walking, driving, trams, boats, traffic, people and their errands. No picture and no clock of its own:
 // game.step(input) moves everything by 1/60 s. input = { go, turn, run, brake, use, back, look } (look: where the camera faces).
-import { B, along, clamp, deck, finished, floor, ht, inside, lamp, lane, project, push, rnd, roadAt, squareAt, squares, touch, wrap } from './world.js';
+import { B, along, clamp, deck, finished, floor, ht, inside, lamp, lane, project, push, rnd, roadAt, squareAt, squares, touch, tramAt, wrap } from './world.js';
 import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
 import { crossed, cycleway, door, find, footway, side } from './nav.js';
 import { around, person, stand, stopNear, trip } from './life.js';
 import { SKIES, busy, clock } from './time.js';
 import { Guests } from './guests.js';
 import { ROOMS } from './rooms.js';
+import { boxes, carriages, coming, onTheWay, tracksAt } from './trains.js';
+import { Platform } from './platform.js';
 export { bot, route, side } from './nav.js';
 export const DT = 1 / 60;
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
@@ -31,12 +33,12 @@ export class Game {
     this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this);
     const q = this.onRoad(-313, -282);
     this.me = { x: q.x, z: q.z, y: q.y, a: q.a, v: 0, vy: 0, step: 0, air: false };
-    this.traffic = []; this.loose = []; this.trams = []; this.rolling = []; this.people = []; this.racked = new Set(); this.awake = new Set(); let p; for (let d = 0; d < 80; d += 2) { p = side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, q.e.w / 4 + (q.e.one ? q.e.w / 4 : 0) + 1); if (this.empty(p.x, p.z)) break; } this.loose.push(this.newCar({ type: 1, paint: 4, mine: true, x: p.x, z: p.z, a: q.a }));
+    this.trains = []; this.beside_ = null; this.wagons = []; this.horned = new Map(); this.traffic = []; this.loose = []; this.trams = []; this.rolling = []; this.people = []; this.racked = new Set(); this.awake = new Set(); let p; for (let d = 0; d < 80; d += 2) { p = side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, q.e.w / 4 + (q.e.one ? q.e.w / 4 : 0) + 1); if (this.empty(p.x, p.z)) break; } this.loose.push(this.newCar({ type: 1, paint: 4, mine: true, x: p.x, z: p.z, a: q.a }));
     for (const o of [2.4, 3, 3.6, -2.4, 0]) { const at = d => side({ x: p.x + sin(q.a) * d, z: p.z + cos(q.a) * d, a: q.a }, o), s = at(-4); Object.assign(this.me, { x: s.x, z: s.z, y: floor(s.x, s.z, q.y + 1) }); if ([-4, -2, 0, 2, 4, 6, 8].every(d => { const n = at(d); return !this.solid(n.x, n.z, .4, this.me.y, this.me); })) break; } // beside it, with room to walk
     for (const [x, z] of [[640, -205], [-240, 378], [80, -640]]) { const p = this.shore(x, z); if (p) this.loose.push(weigh({ kind: 'boat', x: p.x, z: p.z, y: 0, a: p.a, steer: 0, home: p })); }
     let n = 0; this.trams = B.transit.flatMap((l, i) => { const many = l.kind === 'tram' ? trams : trams && buses && Math.max(1, Math.round(l.len / 2600 * buses)); return Array.from({ length: many }, (_, k) => ({ kind: l.kind, id: n++, line: i, s: Math.min(l.len - 30, l.len * (k + .2 + .6 * rnd(i)) / many + 21), v: 0, hold: 0, door: 0, on: 6 + rnd(i * 3 + k) * 20 | 0, next: 0, bell: 0, shift: 0, fresh: true })); });
     for (const t of this.trams) this.placeTram(t);
-    this.taken = new Map(); this.rollTrams(null, true); this.maxCars = cars; this.maxPeople = people; this.count();
+    this.platform = new Platform(this); this.taken = new Map(); this.rollTrains(); this.rollTrams(null, true); this.maxCars = cars; this.maxPeople = people; this.count();
     for (let i = 0; i < this.wantCars * 60 && this.traffic.length < this.wantCars; i++) this.spawnCar(40, 300);
     for (let i = 0; i < this.wantPeople * 20 && this.people.length < this.wantPeople; i++) this.spawnPerson(true);
   }
@@ -79,7 +81,7 @@ export class Game {
     if (this.talk) { const p = this.talk.p; if (this.ride || p.dead || p.fall || hyp(p.x - m.x, p.z - m.z) > 4.5) this.endTalk('left'); else { i = { ...i, go: 0, turn: 0, run: false, brake: false }; if (!m.sit) m.a += wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a) * .12; } }
     if (m.hold && (this.ride || this.t - m.since > 420)) m.hold = null;
     if (m.sit) { if (this.ride || !this.hall || !this.talk && Math.hypot(i.go, i.turn) > .3) this.inner.up(); } else if (!this.ride) this.walk(i); if (!this.ride) 0; else if (this.ride === c) c.kind === 'car' ? this.drive(c, i) : c.kind === 'boat' ? this.sail(c, i) : c.kind === 'bike' ? this.pedal(c, i) : 0;
-    this.rollTrams(i); this.moveCars(); this.moveLoose(); this.inner.tick(); this.movePeople();
+    this.rollTrains(); this.rollTrams(i); this.moveCars(); this.moveLoose(); this.inner.tick(); this.platform.tick(); this.movePeople();
     if (this.ride) { m.x = this.ride.x; m.z = this.ride.z; m.y = this.ride.y; m.a = this.ride.a; }
   }
 
@@ -98,7 +100,7 @@ export class Game {
     const near = o => Math.abs(o.x - x) < r && Math.abs(o.z - z) < r;
     for (const c of this.traffic) if (near(c)) yield c; for (const c of this.loose) if (near(c)) yield c;
     for (const s of squares.values()) if (x > s.x0 - r && x < s.x0 + B.tile + r && z > s.z0 - r && z < s.z0 + B.tile + r) for (const c of s.parked) if (!c.gone && near(c)) { if (!c.m) { weigh(Object.assign(c, { kind: 'parked', y: ht(c.x, c.z) })); } yield c; }
-    for (const t of this.rolling) for (const q of t.body) if (near(q)) yield q;
+    for (const t of this.rolling) for (const q of t.body) if (near(q)) yield q; for (const q of this.wagons) if (near(q)) yield q;
   }
   /** Is there room for a car? */
   empty(x, z, but = null) { if (touch(x, z, 1, 1e3).length) return false; for (const b of this.bodies(x, z, 6)) if (b !== but && hyp(b.x - x, b.z - z) < 5) return false; return true; }
@@ -282,9 +284,11 @@ export class Game {
     if (here && t.door > .95 && t.served !== stop) { t.served = stop; if (hand) { t.next = stop + 1; t.hold = Math.max(t.hold, i ? 0 : 7); } const off = Math.min(t.on, this.rand() * 3.6 | 0); t.on -= off; if (hyp(t.x - this.at.x, t.z - this.at.z) < 260) for (let k = 0; k < off; k++) this.alight(t, k); let n = 0; for (const p of this.people) if (p.wait && !p.board && hyp(p.x - t.x, p.z - t.z) < 45 && (p.wait.n === t.line || cos(p.wait.spot.a - t.a) > .5)) { p.board = t; n++; } if (n) t.hold = Math.max(t.hold, 9); if (hand) { const more = this.rand() * 3 | 0; this.carried += more; t.on += more; t.got = more; t.from = next; } else t.on += this.rand() * 3 | 0; }
     if (hand && t.ask && here && t.door > .9 && t.hold < 4) return this.use(); if (hand && t.from && !here && t.door < .3) { this.say('board', { n: t.got, stop: t.from }); t.from = null; } if (!hand) t.from = null; // told when the doors have closed: only then is it known who got in
     if (t.s > l.len - 1) { t.end = (t.end || 0) + DT; t.s = l.len - 1; t.v = 0; if (hand && t.end < DT * 1.5) this.say('terminus'); if (t.end > (hand ? 2 : .5)) { this.turn(t); if (hand) this.say('turn'); } }
-    this.placeTram(t); if (t.v > .2) for (const b of t.body) for (const o of this.bodies(b.x, b.z, K.L + 4)) if (!o.part) { if (o.kind === 'parked') { if (meet(b, o)) this.awake.add(this.unpark(o)); } else { const h = pair(b, o, (h, x, z) => h > .9 && this.say('bump', { hard: h, x, z, mine: o === this.ride || t === this.ride })); if (h > .5) { this.wake(o, h, t === this.ride ? this.ride : b); t.v *= 1 - Math.min(.2, h * .012); } } }
+    this.placeTram(t); if (t.v > .2) for (const b of t.body) this.shove(b, K.L + 4, t === this.ride, h => { t.v *= 1 - Math.min(.2, h * .012); });
     if (t.v > 1) for (const b of t.body) { for (const p of this.people) if (p.near < 80 && !p.gate) this.run(b, p); if (!this.ride) this.run(b, this.me); }
   }
+  /** Something heavy on rails pushes whatever stands in its way; `felt` is told how hard. */
+  shove(b, r, mine, felt) { for (const o of this.bodies(b.x, b.z, r)) if (!o.part) { if (o.kind === 'parked') { if (meet(b, o)) this.awake.add(this.unpark(o)); } else { const h = pair(b, o, (h, x, z) => h > .9 && this.say('bump', { hard: h, x, z, mine: mine || o === this.ride })); if (h > .5) { this.wake(o, h, mine ? this.ride : b); felt?.(h); } } } }
   /** The places before the doors where people get in and out. */
   doors(t, o = .4) { if (t.kind === 'tram') return t.at; const q = t.at[0], K = LINER[t.kind]; return K.doors.map(d => ({ ...side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, K.W + o), a: q.a })); }
   /** How far the nose is from somebody on the way. */
@@ -295,6 +299,19 @@ export class Game {
     if (!((t.wait || 0) > 18 && t.id % 2 === 0)) for (const o of this.rolling) if (o !== t) for (const q of o.body) for (const k of [-.84, 0, .84]) test({ x: q.x + sin(q.a) * k * q.L, z: q.z + cos(q.a) * k * q.L, y: q.y, vx: q.vx, vz: q.vz }, o, road && o.kind !== 'tram' ? 2.05 : 1.7); return best; // two that wait for each other: the even one goes
   }
 
+  // --- trains
+  /** The clock says where every train is (trains.js); here is what it meets. Only carriages near the player have a body. */
+  rollTrains() {
+    const m = this.at; this.trains = onTheWay(this.now + this.t * 1000); this.wagons = [];
+    if (!this.beside_ || this.t > this.beside_.t + .5 || hyp(m.x - this.beside_.x, m.z - this.beside_.z) > 30) this.beside_ = { t: this.t, x: m.x, z: m.z, on: Object.entries(B.track).map(([track, l]) => ({ track, ...project(l, m.x, m.z) })).filter(q => q.d < 190) };
+    for (const { track, s } of this.beside_.on) for (const t of this.trains) if (t.track === track && s > t.s - t.len - 190 && s < t.s + 190) {
+      const l = carriages(t, s - 110, s + 110).flatMap(c => boxes(c, t.v)); this.wagons.push(...l); if (t.v < .05) continue;
+      for (const b of l) { this.shove(b, b.L + 4, false); for (const p of this.people) if (p.near < 110 && !p.gate && !p.in) this.hurl(b, p, t.v); if (!this.ride) this.hurl(b, this.me, t.v); }
+      const c = this.ride && this.ride.kind !== 'boat' ? this.ride : this.me, on = tracksAt(c.x, c.z, 2.7).find(q => q.track === track && q.s > t.s && t.till(q.s) < 8); if (on && Math.abs((c.y || 0) - on.y) < 2 && !(this.horned.get(t.no) > this.t)) { this.horned.set(t.no, this.t + 4); const n = along(B.track[track], t.s); this.say('horn', { x: n.x, z: n.z, left: t.till(on.s) }); }
+    }
+  }
+  /** A train throws whoever it hits off the rails, never along them. */
+  hurl(b, p, v) { const k = Math.abs(p.x - b.x) < 7 && Math.abs(p.z - b.z) < 7 && Math.abs((p.y || 0) - b.y) < 1.7 && boxed(b, p.x, p.z, .3); if (!k) return; const o = -(p.x - b.x) * cos(b.a) + (p.z - b.z) * sin(b.a), side = o < 0 ? -1 : 1, X = -cos(b.a) * side, Z = sin(b.a) * side; if (v < 2.4 || p.fall || k.nx * sin(b.a) + k.nz * cos(b.a) < .5) { p.x += k.nx * k.deep; p.z += k.nz * k.deep; if (p.fall) { p.fall.vx = X * 4; p.fall.vz = Z * 4; } return; } this.knock(p, X * 6 + b.vx * .3, Z * 6 + b.vz * .3, Math.min(v, 14)); }
   // --- traffic
   lane(c, s) { const e = c.e, q = along(e, c.dir > 0 ? s : e.len - s); if (c.dir < 0) q.a += Math.PI; return { ...side(q, c.off - (c.round > 0 ? 2.7 : 0) + (c.aside > 0 ? 2.6 : 0) + (c.pull || 0)), y: q.y, a: q.a }; }
   offset(e, r) { return e.one ? (e.w > 6 ? (r < .5 ? -1 : 1) * e.w / 4 : 0) : e.w > 12.4 ? (r < .5 ? e.w * .125 : e.w * .375) : e.w / 4; }
@@ -350,7 +367,7 @@ export class Game {
   /** Leave the car at the kerb by the door the driver came for. True when the car is no longer traffic. */
   park(c, m) {
     const stop = c.dir > 0 ? c.end : c.e.len - c.end, left = stop - c.s; if (left > 26) return false; c.blink = 1; const full = c.e.w / 2 + 1.05 - c.off; c.pull = clamp((26 - left) / 16, 0, 1) * full;
-    const p = this.lane({ ...c, pull: full }, Math.min(c.e.len - 3, stop)); if (left > 3) { let free = !touch(p.x, p.z, 1.1, c.y).length; if (free) for (const b of this.bodies(p.x, p.z, 5.6)) if (b !== c && hyp(b.x - p.x, b.z - p.z) < 5.4) { free = false; break; } if (!free && left < 14) { c.end += c.dir * 6; if (c.end < 6 || c.end > c.e.len - 6) { c.goal = null; c.pull = 0; c.way = null; c.blink = 0; } return false; } }
+    const p = this.lane({ ...c, pull: full }, Math.min(c.e.len - 3, stop)); if (left > 3) { let free = !touch(p.x, p.z, 1.1, c.y).length && tramAt(p.x, p.z) > 2.9; if (free) for (const b of this.bodies(p.x, p.z, 5.6)) if (b !== c && hyp(b.x - p.x, b.z - p.z) < 5.4) { free = false; break; } if (!free && left < 14) { c.end += c.dir * 6; if (c.end < 6 || c.end > c.e.len - 6) { c.goal = null; c.pull = 0; c.way = null; c.blink = 0; } return false; } }
     const want = Math.sqrt(Math.max(0, 2.4 * left)); if (left > .25) { c.v = Math.min(c.v, want + .15); return false; }
     c.dead = true; const k = this.newCar({ ...same(c), x: c.x, z: c.z, a: c.a, y: c.y, owner: c.id }); k.since = this.t; this.loose.push(k);
     const homes = c.goal.home ? [c.goal.home] : around('homes', c.x, c.z, 900), h = homes[this.rand() * homes.length | 0]; if (h) { const who = person(h.n, this.rand() * 8 | 0), out = side({ x: c.x, z: c.z, a: c.a }, -c.W - .5), way = footway(out, c.goal); if (way) this.addPerson({ ...who, age: Math.max(21, who.age), job: who.age < 22 ? 'coder' : who.job }, c.goal.home ? 'home' : c.goal.poi.kind, { ...out }, c.goal, way, { car: k }); } this.say('door', { x: c.x, z: c.z }); return true;
@@ -384,20 +401,22 @@ export class Game {
   startTalk(p) { this.talk = { p, t: this.t }; p.talk = true; const k = this.known.get(p.id); this.known.set(p.id, { uid: p.uid, times: (k?.times || 0) + 1, name: k?.name || false }); this.say('talk', { p, again: !!k }); }
   endTalk(why) { const t = this.talk; if (!t) return; t.p.talk = false; t.p.late = 2; this.talk = null; this.say('talked', { p: t.p, why }); }
   movePeople() {
-    const m = this.at, car = this.ride && this.ride.kind !== 'boat' ? this.ride : null, V = car ? hyp(car.vx ?? 0, car.vz ?? 0) || Math.abs(car.v || 0) : 0; if (this.people.length < this.wantPeople + this.inner.list().length && this.rand() < .16) this.spawnPerson();
+    const m = this.at, car = this.ride && this.ride.kind !== 'boat' ? this.ride : null, V = car ? hyp(car.vx ?? 0, car.vz ?? 0) || Math.abs(car.v || 0) : 0; if (this.people.length < this.wantPeople + this.inner.list().length + this.platform.count && this.rand() < .16) this.spawnPerson();
     for (const p of this.people) {
       p.near = hyp(p.x - m.x, p.z - m.z); p.sx = (p.sx || 0) * .9; p.sz = (p.sz || 0) * .9; /* a push dies away in everybody, also in those who stand, sit or are indoors */ if (p.near > 260 && !p.talk) { p.dead = true; continue; } if (p.fall) { this.tumble(p); continue; } if (p.in) { this.inner.step(p); continue; }
-      if (p.gate > 0) { p.gate -= DT / 1.5; p.v = .9; p.x += p.from.nx * .9 * DT; p.z += p.from.nz * .9 * DT; p.step += .9 * DT; p.y = floor(p.x, p.z, p.y + .5); if (p.gate <= 0) p.gate = 0; continue; }
-      if (p.gate < 0) { p.gate -= DT; p.x -= (p.to.nx || 0) * .9 * DT; p.z -= (p.to.nz || 0) * .9 * DT; p.step += .9 * DT; if (p.gate < -1.4) p.dead = true; continue; }
+      if (p.gate > 0) { p.gate -= DT / 1.5; p.v = .9; p.x += p.from.nx * .9 * DT; p.z += p.from.nz * .9 * DT; p.step += .9 * DT; p.y = floor(p.x, p.z, p.y + (p.from.down ? 2.2 : .5)) - (p.from.down ? Math.max(0, p.gate) * 1.7 : 0); if (p.gate <= 0) p.gate = 0; continue; }
+      if (p.gate < 0) { p.gate -= DT; p.x -= (p.to.nx || 0) * .9 * DT; p.z -= (p.to.nz || 0) * .9 * DT; p.step += .9 * DT; if (p.to.down) p.y -= 1.15 * DT; if (p.gate < -1.4) { p.dead = true; p.gone = 'door'; } continue; }
       // out of the way of whatever comes too fast
       for (const c of car && V > 2.5 ? [car] : []) if (p.near < 3.2 + V * .34 && p.hop <= 0) { const X = p.x - c.x, Z = p.z - c.z, f = X * sin(c.a) + Z * cos(c.a), o = -X * cos(c.a) + Z * sin(c.a); if (f > -1 && Math.abs(o) < 2.1 && this.rand() < .16) { const k = o < 0 ? -1 : 1; p.hop = 1.1; p.hx = -cos(c.a) * k; p.hz = sin(c.a) * k; this.shout(p, 'hey'); } }
       if (p.hop > 0) { p.hop -= DT; const k = p.hop > .55 ? 5.2 : 0, h = this.solid(p.x + p.hx * k * DT, p.z + p.hz * k * DT, .28, p.y, p) || [p.x + p.hx * k * DT, p.z + p.hz * k * DT]; if (this.dry(h[0], h[1], p.y)) { p.x = h[0]; p.z = h[1]; } p.a += wrap(Math.atan2(p.hx, p.hz) - p.a) * .3; p.v = k; p.step += k * DT; p.y = floor(p.x, p.z, p.y + .5); continue; }
       let to = null, want = 0; if (p.board) { const t = p.board, bus = t.kind !== 'tram', q = this.doors(t).reduce((a, b) => hyp(a.x - p.x, a.z - p.z) < hyp(b.x - p.x, b.z - p.z) ? a : b); to = [q.x, q.z]; want = p.pace * 1.3; if (t.door > .3 && (hyp(q.x - p.x, q.z - p.z) < (bus ? .75 : 1.9) || !bus && Math.abs(-(p.x - q.x) * cos(q.a) + (p.z - q.z) * sin(q.a)) < 1.65 && Math.abs((p.x - q.x) * sin(q.a) + (p.z - q.z) * cos(q.a)) < 3.6)) { t.on++; p.dead = true; if (t === this.ride) { this.carried++; t.got = (t.got || 0) + 1; } continue; } if (t.door < .3) p.board = null; }
       else if (p.talk) p.a += p.bike ? 0 : wrap(Math.atan2(this.me.x - p.x, this.me.z - p.z) - p.a) * .14; else if (p.crash) { p.a += wrap(Math.atan2(m.x - p.x, m.z - p.z) - p.a) * .08; if (p.crash.dead || p.crash.hit === undefined) p.dead = true; }
+      else if (p.rail) { const r = this.platform.step(p); if (r === 'in') { p.dead = true; p.gone = 'train'; continue; } if (r) [to, want] = r; else p.a += wrap(Math.PI / 2 * (p.uid % 2 ? 1 : -1) + this.platform.plan.a + Math.PI / 2 + sin(p.uid + this.t * .05) * .7 - p.a) * .04; }
       else if (p.wait) { p.a += wrap(p.wait.spot.a + Math.PI / 2 + sin(p.uid + this.t * .05) * .6 - p.a) * .04; if (this.t - p.since > 420) p.dead = p.near > 60; }
       else if (p.k < p.way.length) { if (this.idle(p)) continue; to = p.way[p.k]; want = p.pace; if (p.cross > 0) { p.cross -= DT; want = 0; if (p.near < 25) p.a += wrap(Math.atan2(m.x - p.x, m.z - p.z) - p.a) * .1; } if (p.late > 0) { p.late -= DT; want *= 1.2; } }
       else { if (p.bike) { p.bike = false; this.leaveBike(p.x, p.z, p.a, { paint: p.uid % 8 }); this.say('bike', { x: p.x, z: p.z }); this.dismount(p); continue; } if (p.stop && !p.wait) { p.wait = p.stop; p.since = this.t; continue; } if (p.drive) { this.leave(p); continue; } if (this.inner.take(p)) continue; if (p.to.nx !== undefined || p.to.poi) { p.gate = -.01; if (p.near < 30) this.say('door', { x: p.x, z: p.z }); if (p.to.nx === undefined) { const a = p.a; p.to = { ...p.to, nx: -sin(a), nz: -cos(a) }; } continue; } this.rest(p); continue; }
-      let dx = 0, dz = 0; if (to) { dx = to[0] - p.x; dz = to[1] - p.z; const d = hyp(dx, dz); if (d < (p.bike ? 2.4 : p.k < p.way.length - 1 ? 1.3 : p.to.poi && !p.stop && !p.drive ? 2.1 : .45) && !p.board || p.bike && p.k < p.way.length - 1 && d < 5 && dx * sin(p.a) + dz * cos(p.a) < 0) p.k++; if (d > .01) { dx /= d; dz /= d; }
+      let dx = 0, dz = 0; if (to) { dx = to[0] - p.x; dz = to[1] - p.z; const d = hyp(dx, dz); if (d < (p.bike ? 2.4 : p.rail ? 0 : p.k < p.way.length - 1 ? 1.3 : p.to.poi && !p.stop && !p.drive ? 2.1 : .45) && !p.board || p.bike && p.k < p.way.length - 1 && d < 5 && dx * sin(p.a) + dz * cos(p.a) < 0) p.k++; if (d > .01) { dx /= d; dz /= d; }
+        p.halt = p.near < 110 && want && !p.rail && this.beside_.on.length && !tracksAt(p.x, p.z, 2).length && coming(p.x + dx * 1.8, p.z + dz * 1.8, this.trains, 2.4, 9, p.y); if (p.halt) want = 0; // nobody steps before a train
         if (p.near < 90 && want && !p.bike) { // look before stepping on the road
           const g = roadAt(p.x + dx * 1.3, p.z + dz * 1.3, e => e.cls !== 'service'), h = roadAt(p.x, p.z, e => e.cls !== 'service'); if (g.gap < 0 && h.gap >= -.2 && (p.held || 0) < 9) { let come = false; for (const c of [...this.traffic, ...this.rolling, ...(car ? [car] : [])]) { const X = p.x + dx * 3 - c.x, Z = p.z + dz * 3 - c.z, v = Math.abs(c.v || 0), f = X * sin(c.a) + Z * cos(c.a); if (v > 2.5 && f > 0 && f < v * 2.6 + 3 && Math.abs(-X * cos(c.a) + Z * sin(c.a)) < 4.5) come = true; } if (come) { want = 0; p.held = (p.held || 0) + DT; } } else if (h.gap > .5) p.held = 0; } }
       if (p.bike) { const aim = to ? Math.atan2(dx, dz) : p.a, ex = sin(aim), ez = cos(aim); let da = wrap(aim - p.a), round = 0, near = 99; if (want) for (const o of [...this.traffic, ...this.rolling.flatMap(t => t.body), ...this.loose, ...this.people, this.at]) { if (o === p || Math.abs(o.x - p.x) > 12 || Math.abs(o.z - p.z) > 12 || o.kind === 'boat') continue; const X = o.x - p.x, Z = o.z - p.z;
@@ -419,7 +438,7 @@ export class Game {
   }
   /** Walks and gets no nearer, whatever the reason (a wall across the way, a fence, a crowd)? After five seconds: into the house if it is the last one, else back where they came from. Otherwise the city fills up with people who mark time, and nobody new comes out. */
   idle(p) {
-    const q = p.way[p.k], d = hyp(q[0] - p.x, q[1] - p.z); if (p.mark !== p.k || d < p.least - .5) { p.mark = p.k; p.least = d; p.idle = 0; return false; } if (p.cross > 0 || p.held > 0 && p.v < .3 || (p.idle += DT) < 5) return false; p.idle = 0;
+    const q = p.way[p.k], d = hyp(q[0] - p.x, q[1] - p.z); if (p.mark !== p.k || d < p.least - .5) { p.mark = p.k; p.least = d; p.idle = 0; return false; } if (p.halt || p.cross > 0 || p.held > 0 && p.v < .3 || (p.idle += DT) < 5) return false; p.idle = 0;
     if (p.k > p.way.length - 2 && p.drive && d < 4) { p.k = p.way.length; return true; }
     if (p.k > p.way.length - 2 && d < 16 && !p.stop && !p.drive && (p.to.nx !== undefined || p.to.poi)) { p.to = { ...p.to, nx: (p.x - q[0]) / d, nz: (p.z - q[1]) / d }; p.k = p.way.length; return true; }
     if (p.drive) p.car.kept = false; const back = p.back ? [] : p.way.slice(0, p.k).reverse(), end = back.at(-1); Object.assign(p, { back: true, mark: -1, drive: null, car: null, stop: null, final: null, why: p.why === 'dog' ? 'dog' : 'stroll', to: !end ? { x: p.x, z: p.z } : hyp(end[0] - p.from.x, end[1] - p.from.z) < 2 ? p.from : { x: end[0], z: end[1] }, way: back.length ? back : [[p.x, p.z]], k: back.length ? 0 : 1 }); return true;

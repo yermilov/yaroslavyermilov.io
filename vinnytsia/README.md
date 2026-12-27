@@ -1,12 +1,12 @@
 # Vinnytsia, an open city
 
 Source of the lab [/ua/lab/vinnytsia/](https://yaroslavyermilov.io/ua/lab/vinnytsia/): a 3D game in the browser
-in which 10 × 5.2 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
+in which 10.8 × 8.4 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
 talk to them, go into a grocery, a bakery, a cafe or a bookshop, buy something and sit down. The hour and the weather are those of
-the real city at this moment. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
+the real city at this moment. Trains call at the railway station, and people wait for them, get in and get out. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
 plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted
-(`models/NOTICE.md`). The four shops are invented: their houses are real, the names and the insides are not.
+(`models/NOTICE.md`). The four shops are invented: their houses are real, the names and the insides are not. So is the timetable of the trains.
 Photos on Wikimedia Commons were only looked at. Monuments and murals are our own simple drawings after the title
 and the theme of the real work, not copies of it: the originals belong to their authors.
 
@@ -16,6 +16,7 @@ Not a workspace package: `npm ci` in this folder, never `pnpm`.
 npm ci
 tools/check.sh                             # the rules, with bots, in up to eight processes: about a minute. ALL=1 prints the numbers
 node tools/check.mjs "tram"                # only the checks with this in their name
+node tools/broken.mjs --named              # breaks the rules of tools/broken.json one by one in a copy: every check named there must turn red
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
 node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # the real page, real keys
@@ -25,7 +26,7 @@ node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # int
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 DAY=rain+snow ONLY=soborna,drive node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step          # pictures by weather and place
 TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH
-node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame, street, river, bridge and the four rooms; run it alone. ONLY=cafe, DAY='12,{like:"clear"}'
+node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame, street, river, bridge, station and the four rooms; run it alone. ONLY=cafe, DAY='12,{like:"clear"}'
 node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # three rounds of the city; memory must stay level
 ```
 
@@ -39,11 +40,14 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/world.js`, `nav.js` | heights, walls, streets, squares in memory; ways for wheels and for feet |
 | `src/body.js` | anything that can be hit: weight, blows, friction, dents |
 | `src/sim.js` | the rules at a fixed 1/60 s: walking, driving, cycling, trams, trolleybuses, buses, boat, traffic, people |
-| `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; ten sights |
+| `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; eleven sights |
 | `src/city.js` | brings squares in and out around the player, a few milliseconds a frame |
 | `src/kit.js`, `tex.js`, `sky.js`, `post.js` | materials that get wet, snowed on and lit by lamps; surfaces; sky and light; mirrors, corners, glow, tone |
 | `src/sights.js`, `monuments.js` | how much ground each monument takes; monuments, people of bronze and the pictures of the murals |
-| `src/railway.js` | ballast, sleepers and rails of the main lines and the station; streets cross them on the level |
+| `src/railway.js` | ballast, sleepers and rails, masts and the wire over the main lines; where a street crosses the tracks |
+| `src/trains.js`, `platform.js` | the invented timetable (where every train is, from the clock alone), carriages and doors; who waits, gets in and gets out |
+| `src/wagons.js` | what the trains look like and how they light the way |
+| `src/site.js`, `station.js` | the kit all landmarks are built from; the station: house, porch, stairs, platforms, roofs |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |
 | `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: walls, furniture, ways and hours; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
@@ -51,7 +55,8 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `models/*.py` | free models → `cars.js`, `people.js` and `rooms.js` of the page (Blender, then `pack.py`) |
 | `src/view.js`, `chart.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
-`world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests` and `goods` never import three.js, so the checks run them without a
+`world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
+`trains` and `platform` never import three.js, so the checks run them without a
 browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
 
 ## Making the city bigger
@@ -70,6 +75,15 @@ The page loads `tex.js`, `base.js` (every street) and `far.js` (distant blocks) 
 squares around the player. A wider city makes the first files grow, but not the work in a frame.
 
 The railway is main lines, sidings and the station's tracks. Branches into plants stay out.
+
+## Trains
+
+`trains` in `zone.json` lists the OpenStreetMap ways of the three lines trains run on, end to end, the bridges over and
+under them, the platforms and the point where trains stop. `bake.py` gives a line one smooth height from end to end (at most 25 ‰), pulls
+the ground after it, cuts the platforms 1.8 m from the middle of the track and keeps fences 2 m away: the map is a metre
+off here and there. A train is a line in `PLAN` of `src/trains.js`: track, kind, second of the twenty minutes at which it
+enters, speed, seconds at the platform. Two trains on one track must not meet: `check.mjs "trains keep apart"` tells.
+Rails and trains are drawn at the height of the line (`bed` in `world.js`), never at the height of the ground.
 
 What stays out on purpose: military, energy and government sites are neither named nor marked.
 

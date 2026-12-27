@@ -5,8 +5,8 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import { Shape, canvas, plain, share, texture } from './kit.js';
 
 /** A body pulled over cross-sections. Each section: [z, [[x, y], ...]] for one side, from the middle below to the middle above. */
-function loft(S, secs, colour) { for (let i = 0; i + 1 < secs.length; i++) for (let j = 0; j + 1 < secs[i][1].length; j++) { const c = colour(i, j); if (!c) continue; const [z, a] = secs[i], [Z, b] = secs[i + 1]; for (const s of [1, -1]) { const q = [[a[j][0] * s, a[j][1], z], [b[j][0] * s, b[j][1], Z], [b[j + 1][0] * s, b[j + 1][1], Z], [a[j + 1][0] * s, a[j + 1][1], z]]; if (s > 0) q.reverse(); S.quad(q[0], q[1], q[2], q[3], c); } } return S; }
-const soft = (S, k = .7) => toCreasedNormals(S.geometry(), k);
+export function loft(S, secs, colour) { for (let i = 0; i + 1 < secs.length; i++) for (let j = 0; j + 1 < secs[i][1].length; j++) { const c = colour(i, j); if (!c) continue; const [z, a] = secs[i], [Z, b] = secs[i + 1]; for (const s of [1, -1]) { const q = [[a[j][0] * s, a[j][1], z], [b[j][0] * s, b[j][1], Z], [b[j + 1][0] * s, b[j + 1][1], Z], [a[j + 1][0] * s, a[j + 1][1], z]]; if (s > 0) q.reverse(); S.quad(q[0], q[1], q[2], q[3], c); } } return S; }
+export const soft = (S, k = .7) => toCreasedNormals(S.geometry(), k);
 
 // --- the Zurich tram that came to work in Vinnytsia
 export class Tram {

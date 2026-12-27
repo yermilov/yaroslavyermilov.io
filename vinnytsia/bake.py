@@ -6,7 +6,7 @@
 
 What is baked is set by zone.json. To make the city bigger, widen `columns` or `rows` there and run this again.
 Metres; x east, z south, y up from the level of the river; the origin is zone.json's. Sources and licences: README.md."""
-import argparse, base64, collections, heapq, json, math, os, re, sys, time, urllib.parse, urllib.request, zlib
+import argparse, base64, collections, heapq, itertools, json, math, os, re, sys, time, urllib.parse, urllib.request, zlib
 import numpy as np
 import rasterio, shapely
 from rasterio.warp import transform_bounds
@@ -16,7 +16,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 from shapely import contains_xy
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box as Box
-from shapely.ops import polygonize, unary_union
+from shapely.ops import nearest_points, polygonize, unary_union
 
 os.environ.update(AWS_NO_SIGN_REQUEST='YES', GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,7 +59,7 @@ SHOP = dict(supermarket='food', convenience='food', bakery='food', butcher='food
             hairdresser='care', beauty='care', car_repair='car', car='car', car_parts='car', tyres='car')
 PRIVATE = re.compile(r'(?i)\b(фоп|пп|тов|військ|штаб|тцк|поліц|суд|прокурат|сбу|дснс|лікарн|шпитал)\b|військов|поліці|лікарня')
 # A stop often carries the name of what stands behind it. Where that is a hospital, a plant, a grid or an office of the state, the game says the street instead.
-GUARDED = re.compile(r'(?i)військ|оборон|лікарн|шпитал|госпітал|клінічн|податков|поліц|прокурат|штаб|електромереж|\b(мем|впз|тец|сбу|тцк|дснс|мвс|рвк|тп)\b|підстанц|водоканал|завод|обленерго|адміністрац')
+GUARDED = re.compile(r'(?i)військ|оборон|лікарн|шпитал|госпітал|клінічн|податков|поліц|прокурат|штаб|електромереж|\b(мем|впз|тец|сбу|тцк|дснс|мвс|рвк|тп)\b|підстанц|водоканал|завод|казарм|обленерго|адміністрац')
 def overpass():
     d = 100; b = f'{LAT - (FZ1 + d) / KY},{LON + (FX0 - d) / KX},{LAT - (FZ0 - d) / KY},{LON + (FX1 + d) / KX}'
     q = f'''[out:json][timeout:175];(way["building"]({b});relation["building"]({b});way["highway"]({b});way["railway"]({b});
@@ -96,12 +96,14 @@ def atlas():
 
 
 def raster(url, x0, x1, z0, z1):
+    f = os.path.join(CACHE, f'{CACHE_KEY}_{url.rsplit("/", 1)[-1]}.npy')
+    if os.path.exists(f): return np.load(f)
     b = (LON + x0 / KX, LAT - z1 / KY, LON + x1 / KX, LAT - z0 / KY)
     with rasterio.open('/vsicurl/' + url) as r:
         w = from_bounds(*transform_bounds('EPSG:4326', r.crs, *b), r.transform)
         if w.col_off < 0 or w.row_off < 0 or w.col_off + w.width > r.width or w.row_off + w.height > r.height:
             sys.exit(f'the zone crosses the edge of {url.rsplit("/", 1)[-1]}')
-        return r.read(1, window=w).astype(float)
+        d = r.read(1, window=w).astype('f4'); np.save(f, d); return d
 
 
 def quadkey(lat, lon, z=9):
@@ -173,11 +175,15 @@ at = lambda x, z: nd.map_coordinates(Y, [(np.atleast_1d(z) - FZ0) / G, (np.atlea
 
 pieces = [p.intersection(whole) for e in E if T(e).get('natural') == 'water' for p in [poly(e)] if p]
 water = unary_union([w for w in pieces if w.area > 200]); WATERS = parts(water); river = max(WATERS, key=lambda g: g.area)
-wet = contains_xy(river, MX, MZ); LEVEL = float(np.percentile(Y[wet], 25)); Y -= LEVEL
+def pool(p):
+    """The part of the grid around a piece of water, and which of its points are wet. Only that part: a hundred ponds against millions of points each took minutes."""
+    x0, z0, x1, z1 = p.bounds; w = np.s_[max(0, int((z0 - FZ0) // G)):max(0, int((z1 - FZ0) // G) + 2), max(0, int((x0 - FX0) // G)):max(0, int((x1 - FX0) // G) + 2)]; shapely.prepare(p); return w, contains_xy(p, MX[w], MZ[w])
+wet = np.zeros(Y.shape, bool); w, q = pool(river); wet[w] = q; LEVEL = float(np.percentile(Y[wet], 25)); Y -= LEVEL
 bank = nd.distance_transform_edt(~wet) * G; deep = nd.distance_transform_edt(wet) * G
 Y = np.where(wet, -np.minimum(.4 + deep * .16, 3.2), np.maximum(Y, np.minimum(.35 + bank * .11, 3.4)))
 for p in WATERS:                                                                     # ponds lie where the ground lies
-    if p is not river and (q := contains_xy(p, MX, MZ)).any(): Y[q] = Y[q].min() - .5
+    w, q = pool(p)
+    if p is not river and q.any(): Y[w][q] = Y[w][q].min() - .5
 
 step('ground')
 # --- streets as one graph ------------------------------------------------------------------------------------------
@@ -204,13 +210,17 @@ pos = {}                                                                        
 for e, _ in ways:
     for n, g in zip(e['nodes'], e['geometry']): pos[n] = m(g['lat'], g['lon'])
 trams = [e for e in E if e['type'] == 'way' and T(e).get('railway') == 'tram']
-for e in trams:
+# the railway: main lines and the tracks of the station, no branches into plants
+RAIL = Z['trains']; HELD = {i for l in RAIL['lines'].values() for i in l}
+rail = [e for e in E if e['type'] == 'way' and T(e).get('railway') == 'rail' and len(e['geometry']) > 1 and (e['id'] in HELD or T(e).get('service') in (None, 'siding', 'yard', 'crossover') and T(e).get('usage') not in ('industrial', 'military'))
+        and LineString(geom(e)).intersects(whole)]
+for e in [*trams, *rail]:
     for n, g in zip(e['nodes'], e['geometry']): pos[n] = m(g['lat'], g['lon'])
 
 # Heights along the streets: every street is smoothed as a line, and streets that meet share the point where they meet.
 pt = []; px = []; rows, cols, vals, rhs = [], [], [], []; nid = {}; chains = []; row = 0
 def point(x, z): px.append((x, z)); return len(px) - 1
-for e, c in [*ways, *((e, 'tram') for e in trams)]:
+for e, c in [*ways, *((e, 'tram') for e in trams), *((e, 'rail') for e in rail)]:
     ids = []; g = e['nodes']
     for n, k in zip(g, g[1:]):
         if n not in nid: nid[n] = point(*pos[n])
@@ -226,6 +236,18 @@ for e, c, ids in chains:
         low = Z['bridges'].get(str(e['id']), {}).get('min', 6.2 if c == 'tram' else 4)
         on_bridge[ids[1:-1]] = True; weight[ids[1:-1]] = 1e-6
         for i in (ids[0], ids[-1]): want[i] = max(want[i], low); weight[i] = 400
+chain_of = {e['id']: ids for e, _, ids in chains}
+for e, c, ids in chains:
+    if c == 'rail': weight[ids] = np.minimum(weight[ids], .04)                       # a train climbs far more gently than a street: the line crosses a valley on a bank and a hill in a cutting
+def meets(a, b):
+    """The two points, one of each way, where one passes over the other."""
+    a, b = [i for w in a for i in chain_of[w]], [i for w in b for i in chain_of[w]]; d, k = cKDTree(px[b]).query(px[a]); return a[int(d.argmin())], b[int(k[d.argmin()])]
+apart, still = [], []                                                                           # (upper point, lower point, metres between them)
+for i, q in RAIL['over'].items():                                                    # a street over the tracks
+    ids = chain_of[int(i)]; on_bridge[ids[1:-1]] = True; weight[ids] = 1e-6
+    for w in q['tracks']: a, b = meets([int(i)], [w]); apart += [(a, b, q['clear']), (ids[0], b, q['clear'] - .4), (ids[-1], b, q['clear'] - .4)]; still.append(a)
+for q in RAIL['under']:                                                              # a street under them
+    for w in q['ways']: ids = chain_of[w]; on_bridge[ids[1:-1]] = True; a, b = meets([w], q['streets']); apart.append((a, b, q['clear'])); still.append(b)
 def eq(terms, r, w):
     global row
     for i, v in terms: rows.append(row); cols.append(i); vals.append(v * w)
@@ -234,23 +256,40 @@ for i in range(len(px)): eq([(i, 1)], want[i], math.sqrt(weight[i]))
 for e, c, ids in chains:
     for i, j, k in zip(ids, ids[1:], ids[2:]):
         d1, d2 = np.hypot(*(px[j] - px[i])) + .5, np.hypot(*(px[k] - px[j])) + .5
-        eq([(i, 8 / d1), (j, -8 / d1 - 8 / d2), (k, 8 / d2)], 0, 14)
+        eq([(i, 8 / d1), (j, -8 / d1 - 8 / d2), (k, 8 / d2)], 0, 1200 if c == 'rail' else 14)
+ends = collections.defaultdict(list)                                                 # a line goes on without a kink from one way of the map into the next
+for n, (e, c, ids) in enumerate(chains):
+    if c == 'rail':
+        for k, i in enumerate(ids): ends[i] += [(n, j) for j in ids[max(0, k - 1):k + 2] if j != i]
+for i, l in ends.items():
+    for (n, j), (m_, k) in itertools.combinations(l, 2):
+        d1, d2 = np.hypot(*(px[j] - px[i])) + .5, np.hypot(*(px[k] - px[i])) + .5
+        if n != m_ and (px[j] - px[i]) @ (px[k] - px[i]) < -.9 * (d1 - .5) * (d2 - .5): eq([(i, -8 / d1 - 8 / d2), (j, 8 / d1), (k, 8 / d2)], 0, 1200)
+on_rails = np.unique([i for e, c, ids in chains if c == 'rail' for i in ids]); of_rail = collections.defaultdict(set)
+for n, (e, c, ids) in enumerate(chains):
+    if c == 'rail':
+        for i in ids: of_rail[i].add(n)
+for a, b in cKDTree(px[on_rails]).query_pairs(7):                                    # tracks side by side lie level
+    a, b = on_rails[a], on_rails[b]
+    if not of_rail[a] & of_rail[b]: eq([(a, 1), (b, -1)], 0, 12)
+for a, b, clear in apart: eq([(a, 1), (b, -1)], clear, 60)
+for i in still: eq([(i, 1)], want[i], 30)                                            # where they cross it is the street that lies as the map says, and the line that gives way
 M = sparse.csr_matrix((vals, (rows, cols)), (row, len(px))); py = spsolve((M.T @ M).tocsc(), M.T @ np.array(rhs))
 
 step('street heights')
 # The ground goes to meet the street, so a street is level from kerb to kerb.
-dense = []; half = []
+dense = []; half = []; slope = []; small = [LineString(geom(e)).buffer(9) for e in rail if T(e).get('bridge') and not any(e['id'] in q['ways'] for q in RAIL['under'])]; lost = contains_xy(unary_union(small), *px.T)   # a cart track under a small bridge of the railway: the bank goes on
 for e, c, ids in chains:
-    w = 1.3 if c == 'tram' else width(T(e), c) / 2
+    w = 1.3 if c == 'tram' else 1.9 if c == 'rail' else width(T(e), c) / 2
     for i, j in zip(ids, ids[1:]):
-        if on_bridge[i] or on_bridge[j] or (T(e).get('bridge') and weight[i] > 9 and weight[j] > 9): continue
+        if on_bridge[i] or on_bridge[j] or (c != 'rail' and (lost[i] or lost[j])) or (T(e).get('bridge') and weight[i] > 9 and weight[j] > 9): continue
         s = max(1, int(np.hypot(*(px[j] - px[i])) / 2))
-        for k in range(s + 1): dense.append((*(px[i] + (px[j] - px[i]) * k / s), py[i] + (py[j] - py[i]) * k / s)); half.append(w)
-dense = np.array(dense); half = np.array(half); tree = cKDTree(dense[:, :2])
+        for k in range(s + 1): dense.append((*(px[i] + (px[j] - px[i]) * k / s), py[i] + (py[j] - py[i]) * k / s)); half.append(w); slope.append(c == 'rail')
+dense = np.array(dense); half = np.array(half); slope = np.array(slope); tree = cKDTree(dense[:, :2])
 D, I = tree.query(np.stack([MX.ravel(), MZ.ravel()], 1), k=6, distance_upper_bound=26)
 I = np.minimum(I, len(half) - 1); gap = np.where(np.isfinite(D), D - half[I], 99); best = gap.argmin(1)[:, None]
-gap = np.take_along_axis(gap, best, 1)[:, 0].reshape(Y.shape); road_y = dense[np.take_along_axis(I, best, 1)[:, 0], 2].reshape(Y.shape)
-t = np.clip((gap - 3.4) / 11, 0, 1); t = t * t * (3 - 2 * t); keep = wet & (gap > 0)
+gap = np.take_along_axis(gap, best, 1)[:, 0].reshape(Y.shape); I = np.take_along_axis(I, best, 1)[:, 0]; road_y = dense[I, 2].reshape(Y.shape); foot = np.where(slope[I].reshape(Y.shape), np.clip(np.abs(road_y - Y) * 1.7, 11, 21), 11)   # the higher the bank, the wider its foot
+t = np.clip((gap - 3.4) / foot, 0, 1); t = t * t * (3 - 2 * t); keep = wet & (gap > 0)
 Y = np.where(keep, Y, road_y * (1 - t) + Y * t)
 Y = np.where(gap < 3, Y, nd.gaussian_filter(Y, .7))
 
@@ -274,12 +313,12 @@ def line_of(q):
     p = np.round(np.array([(*px[i], py[i]) for i in thin(q)]) * 100).astype(int); return np.concatenate([p[:1], np.diff(p, axis=0)]).ravel().tolist()
 for e, c, ids in chains:
     t = T(e)
-    if c == 'tram': continue
+    if c in ('tram', 'rail'): continue
     back = t.get('oneway') == '-1'; one = 1 if t.get('oneway') in ('yes', '-1') or t.get('junction') == 'roundabout' else 0
     br = bool(on_bridge[ids].any() or (t.get('bridge') and len(ids) == 2)); w = width(t, c)
     if br:
         line = LineString(px[ids])
-        if whole.intersects(line): bridges.append(dict(half=Z['bridges'].get(str(e['id']), {}).get('half', w / 2 + 1.2), w=round(w, 1), p=[round(float(v), 2) for i in ids for v in (*px[i], py[i])], big=int(str(e['id']) in Z['bridges'])))
+        if whole.intersects(line): bridges.append(dict(half={**Z['bridges'], **RAIL['over']}.get(str(e['id']), {}).get('half', w / 2 + 1.2), w=round(w, 1), p=[round(float(v), 2) for i in ids for v in (*px[i], py[i])], big=int(str(e['id']) in Z['bridges'] or str(e['id']) in RAIL['over'])))
     start = 0; nodes_at = [nid[n] for n in e['nodes']]; stop = {nid[n]: n for n in e['nodes'] if seen[n] > 1}
     for k in range(1, len(ids)):
         if ids[k] in stop:
@@ -292,10 +331,26 @@ for e, c, ids in chains:
 # tram: chains joined where they meet, only what lies inside the finished squares and a little beyond
 tracks = [[nid[e['nodes'][0]], nid[e['nodes'][-1]], [round(float(v), 2) for i in ids for v in (*px[i], py[i])]] for e, c, ids in chains if c == 'tram'
           and LineString(px[ids]).intersects(finished.buffer(60))]
-# the railway: main lines and the tracks of the station, no branches into plants; it lies on the ground, streets cross it on the level
-railway = [g for e in E if e['type'] == 'way' and T(e).get('railway') == 'rail' and T(e).get('service') in (None, 'siding', 'yard', 'crossover') and T(e).get('usage') not in ('industrial', 'military')
-           and len(e['geometry']) > 1 for g in parts(LineString(geom(e)).intersection(finished)) if g.geom_type == 'LineString' and g.length > 12]
-main = [k for k in bridges if k['big']]
+for q in RAIL['under']:                                                              # the tracks on their own bridge: one deck for all of them, its middle between the outer two
+    a, b = (np.array([(*px[i], py[i]) for i in chain_of[w]]) for w in (q['ways'][0], q['ways'][-1])); b = b if np.hypot(*(a[0] - b[0])[:2]) < np.hypot(*(a[0] - b[-1])[:2]) else b[::-1]
+    a, b = (np.concatenate([[v[0] + (v[0] - v[1]) / np.hypot(*(v[0] - v[1])[:2]) * 9], v[1:-1], [v[-1] + (v[-1] - v[-2]) / np.hypot(*(v[-1] - v[-2])[:2]) * 9]]) for v in (a, b))   # and a little on to the bank
+    k = np.linspace(0, 1, 9); at_ = lambda v: np.stack([np.interp(k, np.linspace(0, 1, len(v)), v[:, d]) for d in range(3)], 1); bridges.append(dict(half=q['half'], w=q['half'] * 2, p=np.round((at_(a) + at_(b)) / 2, 2).ravel().tolist(), big=1, rail=1))
+railway = [g for e in rail for g in parts(LineString(geom(e)).intersection(finished)) if g.geom_type == 'LineString' and g.length > 12]
+# the map draws the edges of platforms up to a metre off: here every edge along a track lies 1.8 m from its middle, so that a carriage passes and one can step in
+beds = unary_union([LineString(geom(e)) for e in rail]); platforms = [p for i in RAIL['platforms'] for o in [poly(next(e for e in E if e['type'] == 'way' and e['id'] == i))] for p in parts(o.union(o.buffer(1.4, join_style=2).intersection(beds.buffer(3.3))).difference(beds.buffer(1.8))) if p.area > 60]
+# the lines that trains run on, each as one path in the order of its ways, with the heights of the rails
+held_up = unary_union([LineString(np.array(b['p']).reshape(-1, 3)[:, :2]).buffer(9) for b in bridges if b.get('rail')])
+def path_of(ids):
+    q = [next(e for e in rail if e['id'] == i) for i in ids]; out = []; n = None
+    for a, b in zip(q, [*q[1:], None]):
+        g = a['nodes']; to = next(k for k in g if k in b['nodes']) if b else g[-1] if n is None or n == g[0] else g[0]
+        n = n if n is not None else g[0] if g.index(to) else g[-1]; ids_ = chain_of[a['id']]; u, v = (ids_.index(nid[k]) for k in (n, to)); part = ids_[u:v + 1] if u <= v else ids_[v:u + 1][::-1]; out += part[1:] if out else part; n = to
+    keep = [i for i in out if FX0 < px[i][0] < FX1 and FZ0 < px[i][1] < FZ1]; v = [px[j] - px[i] for i, j in zip(keep, keep[1:])]; turn = max(abs(math.remainder(math.atan2(*q[::-1]) - math.atan2(*p[::-1]), math.tau)) for p, q in zip(v, v[1:]) if np.hypot(*p) > .5 and np.hypot(*q) > .5)
+    up = contains_xy(held_up, *px[keep].T); low = np.where(up, py[keep], at(*px[keep].T)); py[keep] = np.where(up, low, nd.gaussian_filter1d(low, 2))   # as the ground came out
+    worst = max(range(len(keep) - 5), key=lambda i: abs(py[keep[i + 5]] - py[keep[i]]) / np.hypot(*(px[keep[i + 5]] - px[keep[i]]))); print('line', f'{sum(np.hypot(*k) for k in v):.0f} m, sharpest bend {math.degrees(turn):.0f}°, steepest {max(abs(py[j] - py[i]) / np.hypot(*(px[j] - px[i])) for i, j in zip(keep, keep[5:])) * 1000:.0f} ‰ at', px[keep[worst]].round()); return [round(float(v), 2) for i in thin(keep, .02) for v in (*px[i], py[i])]
+train_lines = {k: path_of(v) for k, v in RAIL['lines'].items()}
+for a, b, clear in apart: print('apart', f'{py[a] - py[b]:.1f} m of {clear}, rails or street above at {py[a]:.1f}')
+main = [k for k in bridges if k['big'] and not k.get('rail')]
 def deck(x, z):
     for b in main:
         p = np.array(b['p']).reshape(-1, 3); l = LineString(p[:, :2]); s = l.project(Point(x, z))
@@ -544,7 +599,7 @@ print(len(sights), 'monuments and murals')
 
 # --- names: shops, cafes, parks. Each gets a place on the wall for its sign and a point in front of its door --------
 walls = shapely.STRtree([h[0] for h in housed]); solids = unary_union(solid); shapely.prepare(solids); taken = collections.defaultdict(list); poi = []
-strolls = unary_union([lines[i] for i in lines] + [LineString(geom(e)) for e in E if e['type'] == 'way' and T(e).get('highway') in ('footway', 'pedestrian', 'path', 'steps') and len(e['geometry']) > 1]); seen_poi = set()
+strolls = shapely.STRtree([lines[i] for i in lines] + [LineString(geom(e)) for e in E if e['type'] == 'way' and T(e).get('highway') in ('footway', 'pedestrian', 'path', 'steps') and len(e['geometry']) > 1]); seen_poi = set()
 for e in sorted(E, key=lambda e: e['type'] != 'node'):
     t = T(e); n = t.get('name:uk') or t.get('name', ''); a_, s_ = t.get('amenity'), t.get('shop')
     cat = AMENITY.get(a_) or (SHOP.get(s_, 'shop') if s_ else None) or {'park': 'park', 'fitness_centre': 'sport', 'sports_centre': 'sport', 'stadium': 'sport'}.get(t.get('leisure')) or {'museum': 'culture', 'hotel': 'hotel'}.get(t.get('tourism'))
@@ -566,7 +621,7 @@ for e in sorted(E, key=lambda e: e['type'] != 'node'):
             d /= l; out = np.array([-d[1], d[0]]); need = min(l - .4, .9 + len(n) * .34); w = float(np.clip((np.array([P.x, P.y]) - u) @ d, need / 2 + .2, l - need / 2 - .2)); q0 = u + d * w
             if shapely.contains_xy(solids, *(q0 + out * 2.4)): continue
             free_ = all(abs(w - k) > (need + r) / 2 + .2 for k, r in taken[sq, bi, q])
-            score = math.dist(q0, (P.x, P.y)) + .6 * strolls.distance(Point(q0 + out * 2)) + (0 if free_ else 30)
+            score = math.dist(q0, (P.x, P.y)) + .6 * float(strolls.query_nearest(Point(q0 + out * 2), return_distance=True, all_matches=False)[1][0]) + (0 if free_ else 30)
             if best is None or score < best[0]: best = (score, sq, bi, q, w, need, q0 + out * 1.3, free_)
     if best:
         _, sq, bi, q, w, need, door, free_ = best; row_[3:5] = [round(float(v), 1) for v in door]
@@ -574,7 +629,7 @@ for e in sorted(E, key=lambda e: e['type'] != 'node'):
     poi.append(row_)
 # two names that nobody in the city uses for a place to walk
 district = [[T(e).get('name:uk') or T(e)['name'], T(e).get('name:en') or latin(T(e)['name']), *(round(v) for v in m(e['lat'], e['lon']))] for e in E
-            if e['type'] == 'node' and T(e).get('place') in ('suburb', 'neighbourhood', 'quarter') and T(e).get('name') and T(e)['name'] not in ('Електромережа', 'Медгородок') and finished.contains(Point(m(e['lat'], e['lon'])))]
+            if e['type'] == 'node' and T(e).get('place') in ('suburb', 'neighbourhood', 'quarter') and T(e).get('name') and T(e)['name'] not in ('Електромережа', 'Медгородок') and not GUARDED.search(T(e)['name']) and finished.contains(Point(m(e['lat'], e['lon'])))]
 
 step('names')
 # --- everything flat: paths, lawns, squares, car parks -------------------------------------------------------------
@@ -621,7 +676,7 @@ step('areas')
 # --- kerbs, crossings, fences, small things ------------------------------------------------------------------------
 cross = [(e, Point(m(e['lat'], e['lon']))) for e in E if e['type'] == 'node' and T(e).get('highway') == 'crossing']
 line_tree = shapely.STRtree([lines[i] for i in range(len(edges))]); drives = unary_union([lines[i].buffer(k[2] / 2 + .5) for i, k in enumerate(edges) if CLS[k[3]] == 'service'] + [p.buffer(2.6) for _, p in cross])
-edge_line = kerbed.simplify(.12).boundary.difference(drives).difference(unary_union([LineString(np.array(b['p']).reshape(-1, 3)[:, :2]).buffer(b['half'] + 2) for b in bridges]))
+edge_line = kerbed.simplify(.12).boundary.difference(drives).difference(unary_union([LineString(np.array(b['p']).reshape(-1, 3)[:, :2]).buffer(b['half'] + 2) for b in bridges if not b.get('rail')]))
 share(edge_line, lambda q, g: g.length > 2 and q['kerb'].append(flat(g.coords, 2)))
 def nearest_edge(p, among=lambda k: True):
     best = min(((lines[i].distance(p), int(i)) for i in line_tree.query(p.buffer(60)) if among(edges[i])), default=(99, 0)); i = best[1]
@@ -647,12 +702,21 @@ for e in E:
     elif t.get('amenity') == 'fountain': prop('fountain', p)
     elif t.get('amenity') == 'waste_basket': prop('bin', p)
     elif t.get('advertising') in ('billboard', 'column', 'poster_box'): d, i, q, ang = nearest_edge(p); prop('board', p, round(ang, 2), int(t['advertising'] == 'billboard'))
+def aside(l): # a fence along a track stands at least two metres from its middle (between two tracks: in the middle), and leaves a gap where it would cross one
+    if l.distance(beds) > 2: return [l]
+    out = []; near = beds.intersection(l.buffer(12))
+    for p in (l.interpolate(s) for s in np.linspace(0, l.length, max(2, int(l.length / 4) + 1))):
+        for _ in range(2):
+            q = nearest_points(near, p)[0]; d = p.distance(q)
+            if .3 < d < 2: p = Point(q.x + (p.x - q.x) * 2 / d, q.y + (p.y - q.y) * 2 / d)
+        out.append(p)
+    return [g for g in parts(LineString(out).simplify(.05).difference(beds.buffer(1.9))) if g.length > 1]
 FENCE = dict(fence=0, wall=1, retaining_wall=1, hedge=2, city_wall=1)
 asphalt = [lines[i].buffer(k[2] / 2 + 1.2) for i, k in enumerate(edges) if not k[6] & 1] + WATERS; asphalt_tree = shapely.STRtree(asphalt)
 for e in E:
     t = T(e)
     if e['type'] == 'way' and t.get('barrier') in FENCE and len(e['geometry']) > 1:
-        L = LineString(geom(e)).simplify(.3); L = L.difference(unary_union([asphalt[i] for i in asphalt_tree.query(L, 'intersects')]))
+        L = unary_union(aside(LineString(geom(e)).simplify(.3))); x0, z0, x1, z1 = L.bounds; L = L.difference(unary_union([shapely.clip_by_rect(asphalt[i], x0 - 1, z0 - 1, x1 + 1, z1 + 1) for i in asphalt_tree.query(L, 'intersects')]))
         share(L, lambda q, g: g.geom_type == 'LineString' and g.length > 1.5 and q['fence'].append([FENCE[t['barrier']], num(t.get('height')) or (1.1 if t['barrier'] == 'hedge' else 1.6), flat(g.coords)]))
 
 step('kerbs and things')
@@ -660,9 +724,15 @@ step('kerbs and things')
 C = raster(f'https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{quadkey(LAT, LON)}.tif', FX0, FX1, FZ0, FZ1).astype('f4')
 S = nd.gaussian_filter(C, 1.2); ty, tx = np.nonzero((S == nd.maximum_filter(S, size=7)) & (S > 3.2))
 TX = (tx + .5) * (FX1 - FX0) / C.shape[1] + FX0; TZ = (ty + .5) * (FZ1 - FZ0) / C.shape[0] + FZ0
-rails = unary_union([LineString(np.array(k[2]).reshape(-1, 3)[:, :2]).buffer(2.4) for k in tracks] + [g.buffer(3.2) for g in railway])
+rails = unary_union([LineString(np.array(k[2]).reshape(-1, 3)[:, :2]).buffer(2.4) for k in tracks] + [g.buffer(3.2) for g in railway] + [p.buffer(.6) for p in platforms])
 paved = unary_union([LineString(geom(e)).buffer(1.3) for e in E if e['type'] == 'way' and T(e).get('highway') in PW and len(e['geometry']) > 1])
-no = unary_union([*solid, *stands, tarmac.buffer(.8), rails, water, paved]); shapely.prepare(no); free = ~contains_xy(no, TX, TZ)
+wide_ = [tarmac.buffer(.8), rails, water, paved]; small = shapely.STRtree([*solid, *stands]); [shapely.prepare(g) for g in wide_]
+def taken(x, z):
+    """Which of these points lie on something else. Asked piece by piece: joining it all into one shape first takes far longer."""
+    out = np.zeros(len(x), bool); out[small.query(shapely.points(x, z), 'intersects')[0]] = True
+    for g in wide_: out |= contains_xy(g, x, z)
+    return out
+free = ~taken(TX, TZ)
 tops = np.stack([TX, TZ, S[ty, tx]], 1)[free]; tops = tops[np.argsort(-tops[:, 2])]; near = cKDTree(tops[:, :2]); gone = np.zeros(len(tops), bool)
 for i, (x, z, h) in enumerate(tops):                                                 # in a wood the crowns touch: keep the taller of two
     if not gone[i]:
@@ -671,8 +741,7 @@ trees = [(x, z, h, 0) for x, z, h in tops[~gone]]; have = cKDTree([v[:2] for v i
 for e in E:
     if T(e).get('natural') == 'tree':
         x, z = m(e['lat'], e['lon'])
-        if finished.contains(Point(x, z)) and not contains_xy(no, x, z) and have.query((x, z))[0] > 3: trees.append((x, z, num(T(e).get('height')) or 7, 1))
-        shapely.prepare(no)
+        if finished.contains(Point(x, z)) and not taken(np.array([x]), np.array([z]))[0] and have.query((x, z))[0] > 3: trees.append((x, z, num(T(e).get('height')) or 7, 1))
 big = set()
 for x, z, h, _ in sorted(trees, key=lambda v: -v[2]):
     if (sq := square_of(x, z)) in tile: tile[sq]['t'] += [round(float(x), 1), round(float(z), 1), round(float(h), 1)]
@@ -680,6 +749,41 @@ for x, z, h, _ in sorted(trees, key=lambda v: -v[2]):
         big.add((round(x / 9), round(z / 9))); far[sq]['t'] += [round(float(x)) - sq[0] * TILE, round(float(z)) - sq[1] * TILE, round(float(h))]
 
 step('trees')
+# --- the station: platforms cut into small pieces so that they follow the rails, lamps down their middle; masts that hold the wire
+def across(l, s, r=40):
+    p, q = l.interpolate(s - 1), l.interpolate(s + 1); a = math.atan2(q.x - p.x, q.y - p.y); o = l.interpolate(s); n = np.array([-math.cos(a), math.sin(a)]); o = np.array([o.x, o.y]); return a, o, n, LineString([o - n * r, o + n * r])
+quay = []; C12 = 12
+for p in platforms:
+    x0, z0, x1, z1 = p.bounds; cut = [g for i in range(int(x0 // C12), int(x1 // C12) + 1) for j in range(int(z0 // C12), int(z1 // C12) + 1) for g in parts(p.intersection(Box(i * C12, j * C12, i * C12 + C12, j * C12 + C12))) if g.geom_type == 'Polygon' and g.area > .3]
+    lamps = []; rr = p.minimum_rotated_rectangle; q = np.array(rr.exterior.coords); a, b = (q[0] + q[1]) / 2, (q[2] + q[3]) / 2; a, b = (a, b) if np.hypot(*(b - a)) > np.hypot(*(q[1] - q[0])) else ((q[1] + q[2]) / 2, (q[3] + q[0]) / 2); u = (b - a) / np.hypot(*(b - a)); n = np.array([-u[1], u[0]])
+    for s in np.arange(14, np.hypot(*(b - a)) - 10, 26):
+        c = a + u * s; f = [g for g in parts(LineString([c - n * 40, c + n * 40]).intersection(p)) if g.length > 2.6]
+        if f: k = max(f, key=lambda g: g.length).centroid; lamps.append([round(k.x, 1), round(k.y, 1), round(math.atan2(*u), 2)])
+    quay.append([flat(p.simplify(.1).exterior.coords[:-1]), [flat(g.exterior.coords[:-1]) for g in cut], lamps])
+wired = {k: LineString(np.array(v).reshape(-1, 3)[:, :2]) for k, v in train_lines.items()}; all_rails = [LineString(geom(e)) for e in rail]; rail_at = shapely.STRtree(all_rails); shut = shapely.STRtree([*solid, *parts(tarmac), river])
+over = unary_union([LineString(np.array(b['p']).reshape(-1, 3)[:, :2]).buffer(b['half'] + 5) for b in bridges if b['big']]); masts = []
+def mast(l, s, held, need=False):
+    """need: the wire has gone too far without one, so it may stand further off."""
+    a, o, n, cut = across(l, s); off = sorted({round(float((np.array(g.coords[0]) - o) @ n), 1) for i in rail_at.query(cut, 'intersects') for g in parts(all_rails[i].intersection(cut)) if g.geom_type == 'Point'}); lo = hi = 0.
+    while (k := [v for v in off if hi < v < hi + 8.5]) and k[0] - lo < 34: hi = k[0]
+    while (k := [v for v in off if lo - 8.5 < v < lo]) and hi - k[-1] < 34: lo = k[-1]
+    foot = lambda side, e: next((v for d in np.arange(3, 9 if need else 5.2, .3) for v in [e + side * d] if min(abs(v - k) for k in off + [e]) > 2.7 and not len(shut.query(Point(o + n * v).buffer(.4), 'intersects'))), None)
+    f, g = foot(-1, lo), foot(1, hi); wires = [[list(wired).index(k), round(v, 1)] for k, w in wired.items() for g_ in parts(w.intersection(cut)) if g_.geom_type == 'Point' for v in [float((np.array(g_.coords[0]) - o) @ n)] if lo - .5 <= v <= hi + .5 and not held(k, o + n * v)]
+    if f is None or g is None or not wires or not finished.contains(Point(o)) or over.contains(Point(o)): return None
+    return [round(float(o[0]), 2), round(float(o[1]), 2), round(a, 3), round(float(f), 1), round(float(g), 1), sum(lo <= v <= hi for v in off), wires]
+hung = collections.defaultdict(list)
+for k, l in wired.items():
+    near_ = lambda q, p: any(np.hypot(*(p - h)) < 26 for h in hung[q]); s = 30.
+    while s < l.length - 30:
+        o = l.interpolate(s); p = np.array([o.x, o.y])
+        if near_(k, p): s += 6; continue
+        if v := mast(l, s, near_, min((np.hypot(*(p - h)) for h in hung[k]), default=0) > 58):
+            masts.append(v); n = np.array([-math.cos(v[2]), math.sin(v[2])])
+            for q, d in v[6]: hung[list(wired)[q]].append(np.array(v[:2]) + n * d)
+            s += 48
+        else: s += 4
+print('station', len(quay), 'platforms', sum(len(q[1]) for q in quay), 'pieces', sum(len(q[2]) for q in quay), 'lamps;', len(masts), 'masts of the wire')
+step('railway')
 # --- out -----------------------------------------------------------------------------------------------------------
 def write(name, call, v):
     """The page's frame may load scripts but not read files, so a tile is a call with a deflated JSON inside."""
@@ -698,8 +802,8 @@ size += write('base', 'base', dict(
     origin=[LAT, LON], tile=TILE, squares=[f'{i}_{j}' for i, j in SQ], box=[X0, X1, Z0, Z1], rim=[FX0, FX1, FZ0, FZ1],
     ground=dict(step=G * K, w=coarse.shape[1], h=coarse.shape[0], y=steps(coarse)), land=land, art=[*sights.values()], poi=poi, district=district,
     lights=[[round(v, 1) for v in m(e['lat'], e['lon'])] for e in E if e['type'] == 'node' and (T(e).get('highway') == 'traffic_signals' or T(e).get('crossing') == 'traffic_signals')],
-    river=clip(river.simplify(.6)), ponds=[[*clip(p.simplify(.5))[0], round(float(Y[contains_xy(p, MX, MZ)].min()) + .5, 2) if contains_xy(p, MX, MZ).any() else round(float(at(p.centroid.x, p.centroid.y)[0]), 2)] for p in WATERS if p is not river],
-    names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], railway=[flat(g.simplify(.15).coords) for g in railway], routes=routes_, stops=stops, city=bus_lines, halts=halts, marks=marks, raft=raft))
+    river=clip(river.simplify(.6)), ponds=[[*clip(p.simplify(.5))[0], round(float(Y[w][q].min()) + .5, 2) if q.any() else round(float(at(p.centroid.x, p.centroid.y)[0]), 2)] for p in WATERS if p is not river for w, q in [pool(p)]],
+    names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], railway=[flat(g.simplify(.15).coords) for g in railway], routes=routes_, trains=dict(lines=train_lines, quay=quay, masts=masts, stop=RAIL['stop'], roofs=[flat(geom(next(e for e in E if e['type'] == 'way' and e['id'] == i))[:-1]) for i in RAIL['roofs']]), stops=stops, city=bus_lines, halts=halts, marks=marks, raft=raft))
 size += write('far', 'far', {f'{i}_{j}': [v['b'], v['t']] for (i, j), v in far.items()})
 for (i, j), v in tile.items():
     c, r = (i * TILE - FX0) // G, (j * TILE - FZ0) // G

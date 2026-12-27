@@ -1,6 +1,6 @@
 // The city as the rules see it: height, water, walls, bridges, streets. No three.js here, so tools/check.mjs can run it in node.
 // Metres; x east, z south, y up from the river. A heading `a` looks along (sin a, cos a).
-import { footprint } from './sights.js';
+import { footprint, station } from './sights.js';
 import { ROOMS, atDoor, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
 export async function unpack(b64) { const b = atob(b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return JSON.parse(await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
@@ -12,7 +12,7 @@ export const wrap = a => { a %= 2 * Math.PI; return a > Math.PI ? a - 2 * Math.P
 
 export let B = null;                 // tiles/base.js
 export const squares = new Map();    // 'i_j' -> one finished square with its fine ground, houses, trees, things
-const CELL = 12, OFF = 16800, walls = new Map(), gates = new Map(), posts = new Map(), roads = new Map(), train = new Map(); // OFF keeps cell numbers positive and is a whole number of cells
+const CELL = 12, OFF = 16800, walls = new Map(), gates = new Map(), posts = new Map(), roads = new Map(), train = new Map(), trams = new Map(), ties = new Map(), slabs = new Map(); // OFF keeps cell numbers positive and is a whole number of cells
 const num = (x, z) => ((x + OFF) / CELL | 0) * 4096 + ((z + OFF) / CELL | 0), NONE = [];
 const near = (m, x, z) => m.get(num(x, z)) || NONE;
 const put = (m, k, v, s) => { const l = m.get(k); l ? l.push(v) : m.set(k, [v]); s?.cells.add(k); };
@@ -33,10 +33,22 @@ export function setBase(v) {
   B.out = Array.from({ length: B.nodes }, () => []); B.all = Array.from({ length: B.nodes }, () => []); B.at = [];
   for (const e of B.edges) { const p = e.p; B.at[e.a] = [p[0], p[1]]; B.at[e.b] = [p.at(-3), p.at(-2)]; B.all[e.a].push([e, 1]); B.all[e.b].push([e, -1]); if (e.cls === 'service') continue; B.out[e.a].push([e, 1]); if (!e.one) B.out[e.b].push([e, -1]); }
   for (const b of B.bridges) { b.run = [0]; for (let i = 3; i < b.p.length; i += 3) b.run.push(b.run.at(-1) + Math.hypot(b.p[i] - b.p[i - 3], b.p[i + 1] - b.p[i - 2])); b.len = b.run.at(-1); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < b.p.length; i += 3) { x0 = Math.min(x0, b.p[i]); x1 = Math.max(x1, b.p[i]); z0 = Math.min(z0, b.p[i + 1]); z1 = Math.max(z1, b.p[i + 1]); } b.box = [x0 - 14, x1 + 14, z0 - 14, z1 + 14]; }
-  B.over = B.bridges.filter(b => b.big); B.poi = B.poi.map(([kind, uk, en, x, z], i) => ({ i, kind, name: [uk, en], x, z })); B.art = (B.art || []).map(([kind, uk, en, x, z, a, size]) => ({ kind, name: [uk, en], x, z, a, size, mural: size < 0 }));
-  for (const l of B.railway || []) for (let i = 0; i + 3 < l.length; i += 2) spread(train, l[i], l[i + 1], l[i + 2], l[i + 3], 4, [l[i], l[i + 1], l[i + 2], l[i + 3]]);
-  joinLines(); B.lines = B.tracks.map(p => { const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); return { p, run, len: run.at(-1) }; }); crossings();
+  B.over = B.bridges.filter(b => b.big && !b.rail); B.spans = B.bridges.filter(b => b.rail); B.poi = B.poi.map(([kind, uk, en, x, z], i) => ({ i, kind, name: [uk, en], x, z })); B.art = (B.art || []).map(([kind, uk, en, x, z, a, size]) => ({ kind, name: [uk, en], x, z, a, size, mural: size < 0 }));
+  for (const [to, list, n] of [[train, B.railway || [], 2], [trams, B.tracks, 3]]) for (const l of list) for (let i = 0; i + n + 1 < l.length; i += n) spread(to, l[i], l[i + 1], l[i + n], l[i + n + 1], 4, [l[i], l[i + 1], l[i + n], l[i + n + 1]]);
+  layTracks(); joinLines(); B.lines = B.tracks.map(p => { const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); return { p, run, len: run.at(-1) }; }); crossings();
 }
+/** The lines that trains run on, and what stands along them: { p, run, len } by name; the platforms, by cells; masts, lamps and the pillars of roofs, by squares. */
+function layTracks() {
+  const R = B.trains; B.track = {}; B.stand = new Map(); if (!R) return; for (const [k, p] of Object.entries(R.lines)) { const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); B.track[k] = { p, run, len: run.at(-1) }; for (let i = 0; i + 5 < p.length; i += 3) spread(ties, p[i], p[i + 1], p[i + 3], p[i + 4], 1, [p[i], p[i + 1], p[i + 3], p[i + 4], p[i + 2], p[i + 5]]); }
+  const stand = (x, z, r, kind) => { const k = Math.floor(x / B.tile) + '_' + Math.floor(z / B.tile); (B.stand.get(k) || B.stand.set(k, []).get(k)).push([x, z, r, kind]); };
+  for (const [, pieces, lamps] of R.quay) { for (const a of pieces) { let x = 0, z = 0; for (let i = 0; i < a.length; i += 2) { x += a[i] / a.length * 2; z += a[i + 1] / a.length * 2; } put(slabs, num(x, z), a); } for (const [x, z] of lamps) stand(x, z, .12, 'globe'); }
+  for (const [x, z, a, f, g] of R.masts) for (const o of [f, g]) stand(x - Math.cos(a) * o, z + Math.sin(a) * o, .22, 'mast');
+  for (const [x, z, r] of station(B)?.posts || []) stand(x, z, r, 'pillar');
+}
+/** How far a platform rises above the ground. */
+export const RISE = .34;
+/** Is this on a platform of the railway station? */
+export const onQuay = (x, z) => near(slabs, x, z).some(a => within2(a, x, z));
 /** Homes all over the city, from the blocks of the distant view: where people come from and go to. */
 export function setFar(v) {
   B.far = v; B.homes = []; const T = B.tile; for (const [key, [b, t]] of Object.entries(v)) {
@@ -107,9 +119,11 @@ export function addSquare(key, v) {
   s.rooms = Array.from({ length: 100 }, () => []); for (const a of [...s.b.map(b => b[0]), ...s.marks.map(m => m.r)]) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 2) { x0 = Math.min(x0, a[i]); x1 = Math.max(x1, a[i]); z0 = Math.min(z0, a[i + 1]); z1 = Math.max(z1, a[i + 1]); } const c = (v, o) => clamp((v - o) / T * 10 | 0, 0, 9); for (let p = c(x0, s.x0); p <= c(x1, s.x0); p++) for (let q = c(z0, s.z0); q <= c(z1, s.z0); q++) s.rooms[p * 10 + q].push([x0, x1, z0, z1, a]); }
   openRooms(s); for (const p of s.prop) if (p[0] === 'bus') for (const R of ROOMS) { const [u, v] = local(R, p[1], p[2]), o = u - R.door.u; if (v < 0 && v > -9 && Math.abs(o) < 3.8) [p[1], p[2]] = spot(R, R.door.u + (o < 0 ? -3.8 : 3.8), v); } archways(s); s.b.forEach((b, i) => { const a = b[0], n = a.length; for (let k = 0; k < n; k += 2) { const x = a[k], z = a[k + 1], X = a[(k + 2) % n] - x, Z = a[(k + 3) % n] - z, l = Math.hypot(X, Z) || 1; let u = 0; for (const [p, q] of [...holes(s, i, k / 2), [l, l]]) { if (p > u) wall(s, x + X * u / l, z + Z * u / l, x + X * p / l, z + Z * p / l, 1); u = Math.max(u, q); } } });
   for (const m of s.marks) { const a = m.r, n = a.length; if (Math.floor(a[0] / T) === i && Math.floor(a[1] / T) === j) for (let k = 0; k < n; k += 2) wall(s, a[k], a[k + 1], a[(k + 2) % n], a[(k + 3) % n], 1); }
+  for (const [[x, z], [X, Z]] of station(B)?.walls || []) if (Math.floor(x / T) === i && Math.floor(z / T) === j) wall(s, x, z, X, Z, 0);
   for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0);
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], clamp(s.t[k + 2] * .018, .14, .42), 'tree');
+  for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
   streetThings(s);
   return s;
 }
@@ -146,7 +160,7 @@ function streetThings(s) {
     if (['residential', 'service', 'living_street', 'unclassified'].includes(e.cls) && !e.dirt) for (let d = 14, k = 0; d < e.len - 14; d += 7.5, k++) {
       const h = e.id * 31 + k; if (rnd(h) > (e.cls === 'service' ? .12 : .3)) continue;
       const q = along(e, d), side = rnd(h + .5) < .5 ? 1 : -1, o = e.w / 2 + 1.05, x = q.x - Math.cos(q.a) * o * side, z = q.z + Math.sin(q.a) * o * side;
-      if (!mine(x, z) || roadAt(x, z).gap < .8 || railAt(x, z) < 3.8) continue;
+      if (!mine(x, z) || roadAt(x, z).gap < .8 || railAt(x, z) < 3.8 || tramAt(x, z) < 2.9) continue;
       let free = true; for (const t of [-3, -1.5, 0, 1.5, 3]) for (const u of [-1.2, 0, 1.2]) { const X = x + Math.sin(q.a) * t + Math.cos(q.a) * u, Z = z + Math.cos(q.a) * t - Math.sin(q.a) * u; if (inside(X, Z) || ht(X, Z) < .3 || touch(X, Z, .5).length) free = false; }
       if (free && !s.parked.some(p => Math.hypot(p.x - x, p.z - z) < 5)) s.parked.push({ x, z, a: q.a + (rnd(h + .2) < .5 ? 0 : Math.PI), type: rnd(h + .7) * 4 | 0, paint: rnd(h + .9) * 12 | 0, gone: false });
     }
@@ -162,15 +176,20 @@ export function ht(x, z) {
 }
 function grid(y, w, h, u, v) { u = clamp(u, 0, w - 1.001); v = clamp(v, 0, h - 1.001); const i = u | 0, j = v | 0, k = j * w + i; u -= i; v -= j; return (u + v < 1 ? y[k] + (y[k + 1] - y[k]) * u + (y[k + w] - y[k]) * v : y[k + w + 1] + (y[k + w] - y[k + w + 1]) * (1 - u) + (y[k + 1] - y[k + w + 1]) * (1 - v)) / 50; } // the same two triangles as in the picture
 /** The bridge over this point, or null: how high its road is, how far off the middle we stand. */
-export function deck(x, z) {
-  for (const b of B.over) if (x > b.box[0] && x < b.box[1] && z > b.box[2] && z < b.box[3]) for (let i = 3; i < b.p.length; i += 3) {
+export const deck = (x, z) => over(B.over, x, z);
+/** The bridge of the railway over a street. A car that asks for its place on the street from high above (1e3) means the street. */
+export const span = (x, z, y = 0) => y < 500 ? over(B.spans, x, z) : null;
+/** How high the bed of a railway track lies: as the line of the trains runs, elsewhere on the bridge or on the ground. */
+export function bed(x, z) { let d = .9, y = null; for (const [a, b, c, e, p, q] of near(ties, x, z)) { const X = c - a, Z = e - b, t = clamp(((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1), 0, 1), l = Math.hypot(x - a - X * t, z - b - Z * t); if (l < d) { d = l; y = p + (q - p) * t; } } return y ?? span(x, z)?.y ?? ht(x, z); }
+function over(list, x, z) {
+  for (const b of list) if (x > b.box[0] && x < b.box[1] && z > b.box[2] && z < b.box[3]) for (let i = 3; i < b.p.length; i += 3) {
     const p = b.p, X = p[i] - p[i - 3], Z = p[i + 1] - p[i - 2], n = Math.hypot(X, Z), t = ((x - p[i - 3]) * X + (z - p[i - 2]) * Z) / n; if (t < 0 || t > n) continue;
     const o = ((x - p[i - 3]) * Z - (z - p[i - 2]) * X) / n; if (Math.abs(o) < b.half) return { y: p[i - 1] + (p[i + 2] - p[i - 1]) * t / n, o, half: b.half, nx: Z / n, nz: -X / n, b };
   }
   return null;
 }
 /** What somebody at height y stands on here. */
-export function floor(x, z, y) { const R = roomAt(x, z); if (R) return R.y; const g = ht(x, z), d = deck(x, z); return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }
+export function floor(x, z, y) { const R = roomAt(x, z); if (R) return R.y; const g = ht(x, z) + (onQuay(x, z) ? RISE : 0), d = deck(x, z) || span(x, z, y); return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }
 /** Is this point within the walls of a house? The rooms one can walk into and the archways do not count. */
 export function inside(x, z) {
   const s = here(x, z); if (!s || roomAt(x, z)) return false; const T = B.tile, l = s.rooms[Math.min(9, (x - s.x0) / T * 10 | 0) * 10 + Math.min(9, (z - s.z0) / T * 10 | 0)];
@@ -179,7 +198,7 @@ export function inside(x, z) {
 }
 /** Everything fixed that a circle touches: [{ nx, nz, deep, post }], the normal pointing at the circle's middle. Whoever is on foot fits through a door. */
 export function touch(x, z, r, y = 0, foot = false) {
-  const R = foot && roomAt(x, z); if (R) return within(R, x, z, r); let under; const out = [], d = deck(x, z); if (d && y > d.y - 1) { const lim = d.half - r - .3, k = Math.abs(d.o) - lim; if (k > 0) { const s = Math.sign(d.o); out.push({ nx: -d.nx * s, nz: -d.nz * s, deep: k }); } return out; }
+  const R = foot && roomAt(x, z); if (R) return within(R, x, z, r); let under; const out = [], d = deck(x, z) || span(x, z, y); if (d && y > d.y - 1) { const lim = d.half - r - .3, k = Math.abs(d.o) - lim; if (k > 0) { const s = Math.sign(d.o); out.push({ nx: -d.nx * s, nz: -d.nz * s, deep: k }); } return out; }
   for (const w of near(walls, x, z)) {
     if (foot && w[9] && !w[9].shut) { const l = atDoor(w[9], x, z, r); if (l) { out.push(...l); continue; } }
     const t = clamp(((x - w[0]) * (w[2] - w[0]) + (z - w[1]) * (w[3] - w[1])) / w[6] / w[6], 0, 1), X = x - w[0] - (w[2] - w[0]) * t, Z = z - w[1] - (w[3] - w[1]) * t, side = X * w[4] + Z * w[5], dist = Math.hypot(X, Z); if (dist > Math.max(r, w[7] ? 1.3 : 0)) continue;
@@ -204,6 +223,9 @@ export function roadAt(x, z, among = null) {
   }
   return best;
 }
+const toRail = (m, x, z) => near(m, x, z).reduce((d, [a, b, c, e]) => { const X = c - a, Z = e - b, t = clamp(((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1), 0, 1); return Math.min(d, Math.hypot(x - a - X * t, z - b - Z * t)); }, 99);
 /** Metres to the middle of the nearest railway track, or 99 when none is within four. */
-export const railAt = (x, z) => near(train, x, z).reduce((d, [a, b, c, e]) => { const X = c - a, Z = e - b, t = clamp(((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1), 0, 1); return Math.min(d, Math.hypot(x - a - X * t, z - b - Z * t)); }, 99);
+export const railAt = (x, z) => toRail(train, x, z);
+/** The same for the rails of the tram. */
+export const tramAt = (x, z) => toRail(trams, x, z);
 export const finished = (x, z, m = 0) => x > B.box[0] + m && x < B.box[1] - m && z > B.box[2] + m && z < B.box[3] - m;
