@@ -5,7 +5,7 @@ in which 10.8 × 8.4 km of Vinnytsia are built by code from open map data. There
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
 talk to them, go into a grocery, a bakery, a cafe or a bookshop, buy something and sit down. The hour and the weather are those of
 the real city at this moment. Trains call at the railway station, and people wait for them, get in and get out. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
-plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted
+plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted, and the horse chestnut was grown by TreeGen
 (`models/NOTICE.md`). The four shops are invented: their houses are real, the names and the insides are not. So is the timetable of the trains.
 Photos on Wikimedia Commons were only looked at. Monuments and murals are our own simple drawings after the title
 and the theme of the real work, not copies of it: the originals belong to their authors.
@@ -53,6 +53,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: walls, furniture, ways and hours; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
 | `src/models.js`, `skin.js`, `people.js`, `cars.js`, `bikes.js`, `trams.js` | reading the packed models; bodies from distance fields (umbrellas, the dog); people and their clothes by weather; vehicles |
 | `models/*.py` | free models → `cars.js`, `people.js` and `rooms.js` of the page (Blender, then `pack.py`) |
+| `models/chestnut.mjs` | a tree of TreeGen → `src/chestnut.js`: places of its branches and leaves, and one picture; the page never loads TreeGen |
 | `src/view.js`, `chart.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
 `world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
@@ -108,6 +109,15 @@ row of letters for each floor (`w` window, `p` pair, `s` shop, `D` door, `b` iro
 address, write the line, look at it with `tools/fronts.mjs`. `check.mjs "described by hand"` tells when a number, a side
 or a letter is wrong. The rest of the city gets its fronts from the shader in `build.js`.
 
+## Another kind of tree
+
+Five kinds are grown in `src/trees.js`; the horse chestnut comes from TreeGen, because its crown closes where ours stay torn.
+Every kind is wood and cards, one drawing each, plus its picture for the distance, so a new one is a line in `KINDS`, a share in `treeKind`
+(`world.js`) and, if its trunk is thick, a width in `trunk`. For one more from TreeGen change the species and seed in `models/chestnut.mjs`.
+Keep its `branchCards: 'crossed'`: a full crown of single leaves is 99 600 triangles, of such cards 8 200, and thinned to the 2 600 used here it still looks closed.
+`node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step` with `ONLY=chestnut,chestnut2` shows it; for summer the query is
+`"step&at=2026-07-11T12:00Z"`, since leaves or bare twigs are chosen when the page loads.
+
 ## A shop one can walk into
 
 A room is one entry in `src/rooms.js`: the house (OpenStreetMap way), which wall and which door, width, depth and
@@ -127,5 +137,6 @@ walls one by one (`walls` in its line), because the hole for the door is cut in 
 | weather now | Open-Meteo.com, asked by the visitor's browser every 15 minutes | CC BY 4.0, free for non-commercial use |
 | surfaces, furniture and goods | Poly Haven | CC0 |
 | people | Microsoft Rocketbox | MIT, text in `models/NOTICE.md` |
+| horse chestnut | TreeGen by SamG-Coder and contributors | MIT, text in `models/NOTICE.md` |
 | cars and buses | Comrade1280, Daniel Zhabotinsky, Vanya Dzhus, PolyLabs on Sketchfab; links in `models/NOTICE.md` | CC BY 4.0 |
 | renderer | three.js | MIT |

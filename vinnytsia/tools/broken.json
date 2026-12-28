@@ -26,5 +26,8 @@
   {"file": "src/sim.js", "from": "Math.abs((c.y || 0) - on.y) < 2", "to": "Math.abs((c.y || 0) - floor(c.x, c.z, 0)) < 2", "check": "a train sounds its horn, pushes a car away and throws nobody under the wheels"},
   {"file": "src/trains.js", "from": "const k = q.s <= t.s ? 0 : t.till(q.s);", "to": "const k = Math.max(0, q.s - t.s) / Math.max(t.v, .01);", "check": "nobody steps before a train"},
   {"file": "src/sim.js", "from": "t.till(q.s) < 8);", "to": "q.s < t.s + t.v * 7 + 20);", "check": "a train sounds its horn, pushes a car away and throws nobody under the wheels"},
-  {"file": "src/platform.js", "from": "d.k === p.rail.k && this.free(p, d)", "to": "d.k === p.rail.k", "check": "people wait on the platforms, get in, get out and leave by the stairs"}
+  {"file": "src/platform.js", "from": "d.k === p.rail.k && this.free(p, d)", "to": "d.k === p.rail.k", "check": "people wait on the platforms, get in, get out and leave by the stairs"},
+  {"file": "src/world.js", "from": "broad(tall(h)) * (.0248 + .00046 * tall(h))", "to": "clamp(h * .018, .14, .42)", "check": "a horse chestnut is as thick to the touch as to the eye"},
+  {"file": "src/world.js", "from": "r < .58 && h > 6", "to": "r < .58 && h > 2", "check": "a horse chestnut is as thick to the touch as to the eye"},
+  {"file": "src/world.js", "from": "=== 5 ? girth(x, z) * broad", "to": "=== 5 ? broad", "check": "a horse chestnut is as thick to the touch as to the eye"}
 ]

@@ -8,7 +8,7 @@ import { surfaces } from './tex.js';
 import { lightSigns } from './build.js';
 import { Street, lightStreets } from './things.js';
 import { lightMarks } from './site.js';
-import { forest } from './trees.js';
+import { chestnutLeaves, forest } from './trees.js';
 import { Fleet, LAMPS, garage } from './cars.js';
 import { Tram, boat, lightTrams } from './trams.js';
 import { Wagons } from './wagons.js';
@@ -60,7 +60,7 @@ const weather = dt => { let far = false; for (const k of NUM) { const d = want[k
 
 // --- the start
 async function load() {
-  Object.assign(sea, season(clock(today()))); const asked = learn(), bar = p => { $('#bar i').style.width = p + '%'; }; bar(5); const tex = pictures(), cars = garage(phone, AN), folk = wardrobe(phone, AN); for (const q of [cars, folk]) q.catch(() => {}); await base(); bar(18); await surfaces(await tex.then(v => v), phone, AN); bar(28); await cars; bar(32); await folk; bar(36); const trees = forest(rd, sc, phone, sea); city = new City(sc, trees, phone, AN); street = new Street(sc);
+  Object.assign(sea, season(clock(today()))); const asked = learn(), bar = p => { $('#bar i').style.width = p + '%'; }; bar(5); const tex = pictures(), cars = garage(phone, AN), folk = wardrobe(phone, AN); for (const q of [cars, folk]) q.catch(() => {}); await base(); bar(18); await surfaces(await tex.then(v => v), phone, AN); bar(28); await cars; bar(32); await folk; bar(36); const trees = forest(rd, sc, phone, sea, await chestnutLeaves(sea).catch(e => console.warn('the chestnut takes the leaves of the others', e))); city = new City(sc, trees, phone, AN); street = new Street(sc);
   const X = -313, Z = -282; city.follow(X, Z); const need = B.squares.filter(k => city.away(k, X, Z) < city.IN).length; await new Promise((ok, no) => { let had = 0, moved = performance.now(); /* only squares that failed count against us: on a slow line they come late and all together, and a silent request ends by itself after a minute */ const f = () => { const have = city.jobs.filter(j => j.key).length + city.shown.size; if (have > had) { had = have; moved = performance.now(); } bar(34 + 20 * have / need); if (city.lost && performance.now() - moved > 3e4) no(Error('tiles')); else if (have >= need) ok(); else { if (city.lost) city.follow(X, Z); setTimeout(f, 40); } }; f(); });
   await Promise.race([asked, new Promise(ok => setTimeout(ok, 2500))]); now = { ...want }; game = new Game({ cars: phone ? 24 : 44, people: phone ? 50 : 125, now: today(), sky: now }); chart = new Chart(); fleet = new Fleet(sc, phone); wagons = new Wagons(sc, phone); bikes = new Bikes(sc, phone); crowd = new Crowd(sc, phone); for (const b of game.loose) if (b.kind === 'boat') { const m = boat(); sc.add(m); boats.set(b, m); }
   under(X, Z, true); paintDay(true); const total = city.jobs.length; await new Promise((ok, no) => { const f = () => { try { city.work(40); } catch (e) { return no(e); } bar(54 + (1 - city.jobs.length / total) * 46 * 1.6); (manual ? city.jobs.length : !city.ready(X, Z, 150)) ? setTimeout(f) : ok(); }; f(); });

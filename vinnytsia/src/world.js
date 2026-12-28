@@ -122,7 +122,7 @@ export function addSquare(key, v) {
   for (const [[x, z], [X, Z]] of station(B)?.walls || []) if (Math.floor(x / T) === i && Math.floor(z / T) === j) wall(s, x, z, X, Z, 0);
   for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0);
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
-  for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], clamp(s.t[k + 2] * .018, .14, .42), 'tree');
+  for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], trunk(s.t[k], s.t[k + 1], s.t[k + 2]), 'tree');
   for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
   streetThings(s);
   return s;
@@ -140,6 +140,11 @@ export function holes(s, b, k) {
 const within2 = (a, x, z) => { let q = false; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > z) !== (a[j + 1] > z) && x < (a[j] - a[i]) * (z - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) q = !q; return q; };
 /** The archway over this point, or null. */
 export function gateAt(x, z) { for (const g of near(gates, x, z)) if (x >= g.box[0] && x <= g.box[1] && z >= g.box[2] && z <= g.box[3] && within2(g.a, x, z)) return g; return null; }
+/** What grows here, by its place in KINDS of trees.js: linden, maple, poplar, spruce, birch, horse chestnut. */
+export const treeKind = (x, z, h) => { const r = rnd(x * .7 + z); return h > 13 && r < .15 ? 2 : r > .94 ? 3 : r > .80 ? 4 : r > .42 ? r < .58 && h > 6 ? 5 : 1 : 0; };
+/** A tree of the height map as it is drawn: how high, how much slimmer or wider than its kind, and how wide the crown of a horse chestnut of that height is. */
+export const tall = h => h * 1.08 + 1, girth = (x, z) => .88 + rnd(x * 3.1 + z) * .28, broad = H => Math.min(H, 3.4 + H * .5);
+const trunk = (x, z, h) => treeKind(x, z, h) === 5 ? girth(x, z) * broad(tall(h)) * (.0248 + .00046 * tall(h)) : clamp(h * .018, .14, .42); // the chestnut's is thick, and its foot reaches higher on a tall one: this is as wide as one sees it at a metre
 const post = (s, x, z, r, kind, more) => { const p = { x, z, r, kind, key: s.key, ...more }, home = num(x, z); put(posts, home, p, s); if (r > .5) for (const n of new Set([-r, 0, r].flatMap(a => [-r, 0, r].map(b => num(x + a, z + b))))) if (n !== home) put(posts, n, p, s); return p; }; // a broad one is filed under every cell it reaches
 export function dropSquare(key) { const s = squares.get(key); if (!s) return; squares.delete(key); closeRooms(key); slot(s.i, s.j, null); for (const m of [walls, gates, posts]) for (const k of s.cells) { const l = m.get(k); if (!l) continue; const q = l.filter(v => (m === walls ? v[8] : v.key) !== key); q.length ? m.set(k, q) : m.delete(k); } }
 const slots = new Map(), slot = (i, j, s) => s ? slots.set(i * 256 + j, s) : slots.delete(i * 256 + j), here = (x, z) => slots.get(Math.floor(x / B.tile) * 256 + Math.floor(z / B.tile));
