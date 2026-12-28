@@ -31,6 +31,7 @@ const strings = t(locale);
     if (!img || !counter || !closeBtn || !prevBtn || !nextBtn) return;
 
     let gallery: string[] = [];
+    let captions: string[] = [];
     let index = 0;
     let lastFocus: HTMLElement | null = null;
 
@@ -38,7 +39,9 @@ const strings = t(locale);
       if (!gallery.length || !img || !counter || !prevBtn || !nextBtn) return;
       index = (i + gallery.length) % gallery.length;
       img.src = gallery[index] ?? '';
-      counter.textContent = `${index + 1} / ${gallery.length}`;
+      const caption = captions[index] ?? '';
+      img.alt = caption;
+      counter.textContent = [caption, `${index + 1} / ${gallery.length}`].filter(Boolean).join(' · ');
       const multiple = gallery.length > 1;
       prevBtn.hidden = !multiple;
       nextBtn.hidden = !multiple;
@@ -53,9 +56,10 @@ const strings = t(locale);
       }
     }
 
-    function open(g: string[], i: number) {
+    function open(g: string[], c: string[], i: number) {
       if (!dialog) return;
       gallery = g;
+      captions = c;
       lastFocus = document.activeElement as HTMLElement | null;
       show(i);
       dialog.showModal();
@@ -91,9 +95,11 @@ const strings = t(locale);
     });
 
     // Hook every photo gallery on the page. Each container's <a> links form a gallery.
+    // `data-caption` on a link, where there is one, names the picture beside the counter.
     document.querySelectorAll<HTMLElement>('.photos, .photo-strip').forEach((container) => {
-      const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a'));
-      const urls = links.map((a) => a.getAttribute('href') || '').filter(Boolean);
+      const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href]'));
+      const urls = links.map((a) => a.getAttribute('href') || '');
+      const names = links.map((a) => a.dataset.caption ?? '');
       if (!urls.length) return;
       links.forEach((a, i) => {
         a.addEventListener('click', (e) => {
@@ -101,7 +107,7 @@ const strings = t(locale);
           const me = e as MouseEvent;
           if (me.metaKey || me.ctrlKey || me.shiftKey || me.button === 1) return;
           e.preventDefault();
-          open(urls, i);
+          open(urls, names, i);
         });
       });
     });
@@ -142,6 +148,8 @@ const strings = t(locale);
     position: fixed;
     top: var(--space-2);
     left: var(--space-3);
+    /* a caption stops short of the close button */
+    max-width: calc(100% - 2 * var(--space-3) - 3rem);
     margin: 0;
     color: rgba(244, 244, 244, 0.7);
   }

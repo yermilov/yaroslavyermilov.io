@@ -1,0 +1,264 @@
+---
+/**
+ * A village bus stop after rain: a 3D scene built by code (Tier 3, framed by GameFrame), and under
+ * it the experiment it came from: one brief, built with no, one and three reference pictures.
+ *
+ * public/lab/bus-stop/{index.html,scene.js} is build output, its source is /bus-stop/ at the root of
+ * this repo. compare/*.webp are pictures of the three original builds: the live scene is the third
+ * of them, made lighter, so it may differ from its own pictures in small things. A click on one
+ * opens the site's own lightbox (BaseLayout), which hooks every `.photos` list.
+ */
+import GameFrame from '@components/lab/GameFrame.astro';
+
+interface Props {
+  locale: 'en' | 'ua';
+}
+
+const { locale } = Astro.props;
+const ua = locale === 'ua';
+
+const builds = [
+  { key: 'reference', name: ua ? 'Зразок' : 'Reference' },
+  { key: 'text', name: ua ? 'Лише текст' : 'Text only' },
+  { key: 'one', name: ua ? 'Один зразок' : 'One reference' },
+  { key: 'three', name: ua ? 'Три зразки' : 'Three references' },
+];
+const views = [
+  { key: 'a', name: ua ? 'З-за дороги' : 'From across the road', note: ua ? 'Цей зразок бачили обидві збірки з картинками.' : 'Both builds with pictures saw this reference.' },
+  { key: 'b', name: ua ? 'Уздовж узбіччя' : 'Along the roadside', note: ua ? 'Цей зразок мала лише третя збірка.' : 'Only the third build had this reference.' },
+  { key: 'c', name: ua ? 'Низько над калюжею' : 'Low over the puddle', note: ua ? 'Цей теж мала лише третя.' : 'Again, only the third had it.' },
+  { key: 'd', name: ua ? 'Ззаду, з поля' : 'From the field behind', note: ua ? 'Зразка немає навмисно: тут видно, що модель робить із боком, якого їй не показали.' : 'No reference, on purpose: this shows what the model does with a side nobody drew for it.' },
+];
+const n = (x: string) => (ua ? x.replace('.', ',') : x);
+const scores = [
+  { name: ua ? 'Схоже на задумане місце' : 'Looks like the place intended', values: ['3.0', '6.2', '6.8'] },
+  { name: ua ? 'Схоже на фото' : 'Looks like a photo', values: ['6.1', '6.0', '5.9'] },
+  { name: ua ? 'Схоже на фото ззаду, без зразка' : 'Looks like a photo from behind, with no reference', values: ['6.9', '5.6', '4.4'] },
+  { name: ua ? 'Час роботи, хвилин' : 'Working time, minutes', values: ['45', '38', '36'] },
+];
+---
+
+<div class="bus-stop">
+  <GameFrame
+    src={`/lab/bus-stop/index.html?lang=${locale}`}
+    title={ua ? 'Зупинка після дощу, 3D-сцена' : 'Bus stop after rain, a 3D scene'}
+    background="#2b2a2e"
+  />
+
+  <div class="prose-column">
+    {
+      ua ? (
+        <>
+          <p>
+            Сцену написав Opus 5.6 на three.js. Готових моделей і фотографій у ній немає: бетон, мозаїку, велосипед, хмари й
+            кожен соняшник рахує код, коли ти натискаєш кнопку.
+          </p>
+          <h2>Одне місце, три збірки</h2>
+          <p>
+            Тут перевірено прийом, про який розповів <a href="https://x.com/wyzga/status/2136192492542288048">Dariusz Wyżga</a>:
+            спершу намалювати місце з кількох боків, а тоді віддати картинки моделі, яка пише сцену. Три окремі агенти отримали
+            той самий опис зупинки в метрах і ті самі чотири камери. Перший мав лише текст, другий ще й одну картинку, третій — три.
+            Кожен зробив перший варіант і чотири рази передивився та виправив свою роботу.
+          </p>
+          <p>Зразки намалювала gpt-image-2, тож це не фото справжнього місця. Натисни на картинку, щоб гортати збірки з тієї самої точки.</p>
+        </>
+      ) : (
+        <>
+          <p>
+            Opus 5.6 wrote this scene in three.js. It uses no ready-made models and no photographs: the concrete, the mosaic, the
+            bicycle, the clouds and every sunflower are computed by code when you press the button.
+          </p>
+          <h2>One place, built three times</h2>
+          <p>
+            This tests a method described by <a href="https://x.com/wyzga/status/2136192492542288048">Dariusz Wyżga</a>: first
+            draw the place from several sides, then hand the pictures to the model that writes the scene. Three separate agents
+            got the same description of the bus stop in metres and the same four cameras. The first had only the text, the second
+            also had one picture, the third had three. Each made a first version, then looked at its work and corrected it four times.
+          </p>
+          <p>The references were drawn by gpt-image-2, so they are not photos of a real place. Open a picture to flip through the builds from the same spot.</p>
+        </>
+      )
+    }
+  </div>
+
+  {
+    views.map((v) => (
+      <section class="view">
+        <h3>{v.name}</h3>
+        <p class="note">{v.note}</p>
+        <ul class="photos" role="list">
+          {builds
+            .filter((b) => v.key !== 'd' || b.key !== 'reference')
+            .map((b) => (
+              <li class={b.key}>
+                <a href={`/lab/bus-stop/compare/${v.key}-${b.key}-1536.webp`} data-caption={`${b.name}. ${v.name}`}>
+                  <img
+                    src={`/lab/bus-stop/compare/${v.key}-${b.key}-640.webp`}
+                    srcset={`/lab/bus-stop/compare/${v.key}-${b.key}-640.webp 640w, /lab/bus-stop/compare/${v.key}-${b.key}-1536.webp 1536w`}
+                    sizes="(min-width: 60rem) 15rem, 46vw"
+                    width="1536"
+                    height="1024"
+                    loading="lazy"
+                    decoding="async"
+                    alt=""
+                  />
+                  <span>{b.name}</span>
+                </a>
+              </li>
+            ))}
+        </ul>
+      </section>
+    ))
+  }
+
+  <div class="prose-column">
+    <h2>{ua ? 'Що дали зразки' : 'What the references changed'}</h2>
+    <p>
+      {
+        ua
+          ? 'Кадри наосліп оцінювали судді на Claude і Codex. Бали від 0 до 10, більше краще.'
+          : 'Claude and Codex judges scored the pictures blind. Scores run from 0 to 10, higher is better.'
+      }
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <td></td>
+          {builds.slice(1).map((b) => <th scope="col">{b.name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          scores.map((s) => (
+            <tr>
+              <th scope="row">{s.name}</th>
+              {s.values.map((x) => <td>{n(x)}</td>)}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    {
+      ua ? (
+        <>
+          <p>
+            Зі зразками сцена вийшла ближчою до задуму, але не реалістичнішою. Найбільше дав уже перший. Другий і третій
+            допомогли там, де їх видно, а бік, якого на зразках немає, у третій збірці вийшов найслабшим.
+          </p>
+          <p>
+            Зразки варто звірити між собою до роботи. Тут збіглися дах, мозаїка, лава й велосипед, а сонце ні: на двох картинках
+            захід ліворуч, на третій праворуч, у кінці дороги.
+          </p>
+          <p>
+            Це одна сцена й по одній збірці на варіант, тож малі різниці можуть бути випадкові. Судді теж розійшлися: Claude в
+            середньому вище ставив збірку без картинок, Codex — збірки з картинками.
+          </p>
+          <p>
+            Жива сцена вгорі — це третя збірка, полегшена для телефонів і звичайних відеокарт, а на кадрах усі три такі, якими їх
+            бачили судді. <a href="https://github.com/yermilov/yaroslavyermilov.io/tree/main/bus-stop">Код сцени</a>.
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            References brought the scene closer to what was intended, but not closer to a photo. The first one did most of the
+            work. The second and third helped where they can be seen, and the side no reference shows came out weakest in the third build.
+          </p>
+          <p>
+            Check the references against each other before the work starts. Here the roof, the mosaic, the bench and the bicycle
+            agreed, but the sun did not: it sets on the left in two pictures and on the right, at the end of the road, in the third.
+          </p>
+          <p>
+            This is one scene with one build per variant, so small differences may be chance. The judges disagreed too: on average
+            Claude scored the build without pictures higher, and Codex the builds with them.
+          </p>
+          <p>
+            The live scene above is the third build, made lighter for phones and ordinary graphics cards; the pictures show all
+            three as the judges saw them. <a href="https://github.com/yermilov/yaroslavyermilov.io/tree/main/bus-stop">Source of the scene</a>.
+          </p>
+        </>
+      )
+    }
+  </div>
+</div>
+
+<style>
+  /* The scene is one part of a page that is read on, so the frame keeps the shape of a picture and
+     always leaves some page above or below it: a finger on the live scene does not scroll. */
+  .bus-stop :global(.game-frame) {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    max-height: calc(100vh - 6rem);
+    max-height: calc(100dvh - 6rem);
+    margin-bottom: var(--space-4);
+  }
+  @media (max-width: 40rem) and (orientation: portrait) {
+    .bus-stop :global(.game-frame) {
+      aspect-ratio: 4 / 5;
+    }
+  }
+
+  .view {
+    margin-top: var(--space-4);
+  }
+  .view h3 {
+    margin: 0;
+  }
+  .note {
+    margin: 0 0 var(--space-2);
+    color: var(--ink-muted);
+  }
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .photos a {
+    display: block;
+    border: 0;
+    line-height: 1.35;
+  }
+  .photos img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 0.35rem;
+  }
+  @media (min-width: 60rem) {
+    .photos {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    /* No reference from behind: the builds stay under their own columns. */
+    .photos .text {
+      grid-column: 2;
+    }
+  }
+
+  table {
+    width: 100%;
+    margin: 0 0 var(--space-3);
+    border-collapse: collapse;
+    line-height: 1.35;
+  }
+  th,
+  td {
+    padding: var(--space-1) 0 var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--rule);
+    text-align: right;
+    vertical-align: bottom;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    color: var(--ink-muted);
+  }
+  tbody th,
+  thead td {
+    padding-left: 0;
+    text-align: left;
+  }
+</style>
