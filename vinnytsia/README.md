@@ -17,6 +17,7 @@ npm ci
 tools/check.sh                             # the rules, with bots, in up to eight processes: about a minute. ALL=1 prints the numbers
 node tools/check.mjs "tram"                # only the checks with this in their name
 node tools/broken.mjs --named              # breaks the rules of tools/broken.json one by one in a copy: every check named there must turn red
+HOURLY=1 node tools/cross.mjs 24           # a day of bots at the described crossings: red lights run, wrong lanes, blows, who waits how long. `node tools/cross.mjs 1 kali` for one of them, FROM=15 for the hour to start at, ALL=1 for every case
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
 node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # the real page, real keys
@@ -38,6 +39,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 |---|---|
 | `zone.json`, `bake.py`, `textures.py` | which part of the city; open data → `tiles/`; photographs → `tex.js` |
 | `src/world.js`, `nav.js` | heights, walls, streets, squares in memory; ways for wheels and for feet |
+| `src/junctions.js` | the crossings with traffic lights that are described by hand: lanes, stop lines, phases |
 | `src/body.js` | anything that can be hit: weight, blows, friction, dents |
 | `src/sim.js` | the rules at a fixed 1/60 s: walking, driving, cycling, trams, trolleybuses, buses, boat, traffic, people |
 | `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; eleven sights |
@@ -76,6 +78,59 @@ The page loads `tex.js`, `base.js` (every street) and `far.js` (distant blocks) 
 squares around the player. A wider city makes the first files grow, but not the work in a frame.
 
 The railway is main lines, sidings and the station's tracks. Branches into plants stay out.
+
+## A crossing with traffic lights
+
+Every traffic light of the map works: two streets that cross never have green together, after green come 3 s of
+amber and 2 s when all stand, and people walk over while the street they cross has red. `check.mjs "no two streets"`
+tells. That much is the same for all 91 of them, and it knows nothing of lanes.
+
+Three crossings are described to the end, one record each in `src/junctions.js`: Soborna × Mahistratska,
+Soborna × Kniaziv Koriatovychiv some 44 m further east, and Kalichanska Square where Soborna ends. A record is plain data:
+the streets that lead away (`arms`, by heading), the lanes of every street one may come in by and where each lane may
+go (`lanes`), how far the stop line stands back (`stop`), and the phases in turn (`phases`, each a time and the ways
+that have green). `world.js` reads it into `B.cross` and works out the rest by itself: which ways cross or join
+(`hostile`), who gives way to whom inside one phase (a left turn to those who come towards it, any turn to the people
+it crosses), when each street may be walked over, and the path of every turn. A record that leaves a way without green,
+a lane without an exit or a street without a time to walk over is refused: `check.mjs "every described crossing"`.
+
+In `sim.js` a car picks its lane from where it is going about 75 m before the line, shows the blinker, waits behind
+the line, and lets oncoming traffic and people pass before it turns. Trams, trolleybuses and buses obey the phase of
+the way their line takes. The picture draws the stop lines where the record puts them.
+
+Where no light decides it, the tram goes first: a car takes the rails some 20 m ahead of a moving tram for taken,
+waits at its line while a tram comes whose rails cross its lane further in, and one that pulled over for a tram stays
+at the kerb until it has passed. Two things here are shortcuts of a game and not how a street works: a car that
+would drive deeper into the side of a bus stops at once, harder than a real car can, and trams and buses that wait for each other in a ring (a bus that
+turned over the rails, nose to nose with a tram) are untied by letting the one with the least number drive through.
+
+`node tools/cross.mjs 24` drives a whole day of bots past the three crossings and counts every light run, every turn
+from a wrong lane or without a blinker, everybody touched and everybody who waited longer than three cycles; with
+`HOURLY=1` it prints them hour by hour. `check.mjs` holds eight minutes of that for each crossing, and the stretches
+in which the day once found something. Two counts are told in every sum and kept apart from the collisions: cars that
+touch after both have left the crossing (its two ways out run together again: that corner is the next crossing's), and
+a tram or bus in the place of another.
+
+**The phases are invented.** Where the lights stand, how many lanes a street has and which turns are forbidden comes
+from OpenStreetMap. How long a light is green and in what order is not in any open source, so the times here were
+chosen to let the bots through, not measured in the street. No photographs were consulted for them.
+
+To describe another crossing: find its lights in `B.lights`, write the record, run `node tools/cross.mjs 1 <key>` and
+read what it complains about, then look from above (`ONLY=crossM,crossK,cross2,crossC` of `tools/look.mjs`). Lanes
+squeeze to the right of tram rails by themselves where a street has them in its middle.
+
+What is not there yet: the other 88 lights still know two directions and no lanes; a route does not yet know forbidden
+turns outside these three; the hours when Soborna is closed to cars are not modelled.
+
+And inside the three, what the rules cannot see yet. Who crosses whom is worked out from the lanes of the cars, so
+where the way of a bus line or the rails of another tram cross a tram's rails inside a crossing, nobody gives way: at
+Kalichanska a bus from the west and the tram that leaves westwards have green together and drive through each other,
+and the western stop line stands 5 m before those rails cross its right lane. A lane that starts beside the rails and
+is cut off by the tram's turn is not found either (the rule looks only for lanes that come to the rails from further
+off). Cars that need the other side of a two-lane street change over only on the approach itself, bumper to bumper in
+its mouth. A try at each of these on 28.12.2026 mended one case and broke another: a trolleybus waited for the tram
+behind it, which waited for the trolleybus. What is needed is one model of where two ways cross, run together or run
+side by side, the same for lanes and for lines; `sim.js rails()` is the stopgap it would replace.
 
 ## Trains
 

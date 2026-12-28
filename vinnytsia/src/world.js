@@ -1,6 +1,7 @@
 // The city as the rules see it: height, water, walls, bridges, streets. No three.js here, so tools/check.mjs can run it in node.
 // Metres; x east, z south, y up from the river. A heading `a` looks along (sin a, cos a).
 import { footprint, station } from './sights.js';
+import { JUNCTIONS } from './junctions.js';
 import { ROOMS, atDoor, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
 export async function unpack(b64) { const b = atob(b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return JSON.parse(await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
@@ -61,10 +62,79 @@ function crossings() {
   B.signal = new Map(); const nodes = []; for (let n = 0; n < B.nodes; n++) if (B.out[n].length > 2) nodes.push(n);
   const groups = []; for (const [x, z] of B.lights) { let g = groups.find(g => Math.hypot(g.x - x, g.z - z) < 38); if (!g) groups.push(g = { x, z, n: 0, id: groups.length }); g.x = (g.x * g.n + x) / (g.n + 1); g.z = (g.z * g.n + z) / (g.n + 1); g.n++; }
   for (const g of groups) { g.nodes = nodes.filter(n => Math.hypot(B.at[n][0] - g.x, B.at[n][1] - g.z) < 30); if (!g.nodes.length) continue; let main = null; for (const n of g.nodes) for (const [e, d] of B.all[n]) if (e.cls !== 'service' && (!main || e.w > main.w)) main = { w: e.w, a: heading(e, d) }; g.a = main.a; g.shift = rnd(g.id) * 60; for (const n of g.nodes) B.signal.set(n, g); }
+  B.cross = JUNCTIONS.map(junction); B.app = new Map(); for (const J of B.cross) { for (const n of J.nodes) B.signal.set(n, J); for (const a of J.in.values()) B.app.set(a.key, a); }
 }
 const heading = (e, d) => { const q = along(e, d > 0 ? Math.min(6, e.len) : Math.max(0, e.len - 6)); return q.a; };
-/** 'green', 'amber' or 'red' for a car that comes to junction g with this heading. */
-export function lamp(g, a, t) { const main = Math.abs(Math.sin(a - g.a)) < .7, c = (t + g.shift) % 54, k = main ? c : (c + 25) % 54; return k < 26 ? 'green' : k < 29 ? 'amber' : 'red'; }
+/** A street taken one way, as a number: `d` is 1 from its first end to its second. */
+export const way = (e, d) => e.id * 2 + (d > 0 ? 1 : 0);
+/** A crossing described in junctions.js: its nodes, the ways in (`in`, by street and direction) and out, every way through it that a lane allows (`mv`), and its phases laid out on the clock. `bad` lists what does not fit the map. */
+/** Where a one-way street runs beside another carriageway nearer than both are wide (the fork of a divided road), its lanes keep to the right of what the neighbour needs: the offset of lane k at s metres along street e. */
+export function keep(e, s, off, k = 0) { const t = e.lo; if (!t) return off; const lo = t[Math.min(t.length - 1, Math.max(0, s / 2 | 0))]; return lo < -90 ? off : Math.min(Math.max(off, lo + 2.4 * k), Math.max(off, e.w / 2 - 1)); }
+/** For every two metres of one-way street e: how far left of its middle a car may drive and still leave the carriageway on its left alone; null when nothing is that near. */
+function squeeze(e) {
+  if (!e.one) return null; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < e.p.length; i += 3) { x0 = Math.min(x0, e.p[i]); x1 = Math.max(x1, e.p[i]); z0 = Math.min(z0, e.p[i + 1]); z1 = Math.max(z1, e.p[i + 1]); }
+  const near = B.edges.filter(g => g !== e && g.cls !== 'service' && g.a !== e.b && g.b !== e.b && g.a !== e.a && !(g.b === e.a && !g.one) && (() => { for (let i = 0; i < g.p.length; i += 3) if (g.p[i] > x0 - 40 && g.p[i] < x1 + 40 && g.p[i + 1] > z0 - 40 && g.p[i + 1] < z1 + 40) return true; return false; })());
+  const out = []; let any = false; for (let s = 0; s <= e.len + 1.9; s += 2) { const q = along(e, Math.min(s, e.len)); let lo = -99; for (const g of near) { const p = project(g, q.x, q.z); if (p.s < .7 || p.s > g.len - .7) continue; const r = along(g, p.s), X = r.x - q.x, Z = r.z - q.z, d = Math.hypot(X, Z); if (d < 8 && -X * Math.cos(q.a) + Z * Math.sin(q.a) < -.1 && Math.abs(r.y - q.y) < 3) lo = Math.max(lo, (g.one ? (g.w > 6 ? g.w / 4 : 0) : g.w / 4) + 2.3 - d); } if (lo > 1 - e.w / 2) any = true; if (lo > -.3 - e.w / 4) e.tight = s + 1; out.push(lo); }
+  if (!any) e.tight = 0; return any ? out : null; // tight: so far from its start the street holds one line of cars and not two
+}
+function junction(R) {
+  const J = { ...R, rec: true, id: R.key, x: R.at[0], z: R.at[1], n: 1, nodes: [], in: new Map(), out: [], mv: new Map(), inner: [], bad: [], walks: new Map(), a: (Object.values(R.arms)[0] || 0) * Math.PI / 180 }, inner = new Set();
+  for (let n = 0; n < B.nodes; n++) if (B.at[n] && Math.hypot(B.at[n][0] - J.x, B.at[n][1] - J.z) < R.r && B.all[n].some(([e]) => e.cls !== 'service')) { J.nodes.push(n); inner.add(n); }
+  const arm = h => { let best = null; for (const [k, a] of Object.entries(R.arms)) { const d = Math.abs(wrap(h - a * Math.PI / 180)); if (d < .44 && !(best?.d < d)) best = { k, d }; } return best?.k; };
+  for (const n of J.nodes) for (const [e, d] of B.all[n]) { if (e.cls === 'service') continue; if (inner.has(d > 0 ? e.b : e.a)) { if (d > 0) J.inner.push(e); continue; } const h = wrap(heading(e, d) + (d < 0 ? Math.PI : 0)), k = arm(h); if (!k) { J.bad.push(`street ${e.id} leaves at ${Math.round(h * 180 / Math.PI)} degrees and fits no arm`); continue; }
+    if (!e.one || d < 0) { const l = (R.lanes[k] || []).map(s => s.split(' ')), m = l.length || 1; if (!l.length) J.bad.push(`arm ${k} has a way in and no lanes`); const ap = { J, key: way(e, -d), e, d: -d, n, arm: k, a: wrap(h + Math.PI), lanes: l, stop: R.stop?.[k] ?? 5, offs: l.map((_, i) => e.one ? ((i + .5) / m - .5) * e.w : (i + .5) / m * e.w / 2), mv: [] }; J.in.set(ap.key, ap);
+      // a tram track along the left edge of a one-way street is not a lane: the lanes share what is left to the right of the tram
+      if (e.one) { const q = along(e, ap.d > 0 ? e.len - ap.stop : ap.stop), a = q.a + (ap.d < 0 ? Math.PI : 0); let lo = -e.w / 2; for (const g of B.lines) { const r = along(g, project(g, q.x, q.z).s), t = -(r.x - q.x) * Math.cos(a) + (r.z - q.z) * Math.sin(a); if (Math.hypot(r.x - q.x, r.z - q.z) < e.w && t < 2.3 - e.w / 2) lo = Math.max(lo, t + 1.45); } if (lo > -e.w / 2) { ap.rail = lo; ap.offs = ap.offs.map((v, i) => Math.max(v, lo + 1 + 2.5 * i)); } } } // pushed to the right only as far as needed: the buses keep to the old right lane, and a lane laid between two of theirs is driven into from both sides
+    if (!e.one || d > 0) J.out.push({ e, d, n, arm: k, a: h }); }
+  for (const k of Object.keys(R.lanes)) if (![...J.in.values()].some(a => a.arm === k)) J.bad.push(`lanes of arm ${k}, by which nobody comes`);
+  // a yard or a service road that opens into the crossing has no light and no line in the record: whoever leaves it may take any way out, and gives way to everybody
+  for (const n of J.nodes) for (const [e, d] of B.all[n]) if (e.cls === 'service' && (!e.one || d < 0)) { const ap = { J, key: way(e, -d), e, d: -d, n, arm: 'yard' + e.id, a: wrap(heading(e, d) + (d < 0 ? 0 : Math.PI)), lanes: [Object.keys(R.arms)], stop: Math.min(4, e.len / 2), offs: [e.one ? 0 : e.w / 4], mv: [], minor: true }; J.in.set(ap.key, ap); }
+  const path = (ap, to) => { const q = [[ap.n, []]], seen = new Set([ap.n]); while (q.length) { const [u, p] = q.shift(); for (const [e, d] of B.out[u]) { const x = J.out.find(x => x.e === e && x.d === d), o = d > 0 ? e.b : e.a; if (x) { if (x.arm === to && e !== ap.e) return [x, [...p, [e, d]]]; } else if (inner.has(o) && !seen.has(o)) { seen.add(o); q.push([o, [...p, [e, d]]]); } } } return null; };
+  for (const ap of J.in.values()) for (const to of new Set(ap.lanes.flat())) { const r = path(ap, to), key = ap.arm + '>' + to; if (!r) { if (!ap.minor) J.bad.push(`no way ${key}`); continue; } const t = wrap(r[0].a - ap.a), m = { J, key, ap, ex: r[0], steps: [[ap.e, ap.d], ...r[1]], turn: t > .52 ? 'left' : t < -.52 ? 'right' : 'through' }; m.rank = { through: 0, right: 1, left: 2 }[m.turn]; m.lanes = ap.lanes.map((l, i) => l.includes(to) ? i : -1).filter(i => i >= 0); m.minor = !!ap.minor; ap.mv.push(m); J.mv.set(key, m);
+    // each lane of the way keeps its own side beyond the stop line too: of two lanes that go the same way the left one takes the left lane of a wide street; a single lane takes the side it came by, and the only lane of a street takes the left one for a left turn
+    m.off = {}; for (const l of m.lanes) { const left = m.lanes.length > 1 ? (m.lanes.indexOf(l) + .5) / m.lanes.length < .5 : ap.lanes.length > 1 ? (l + .5) / ap.lanes.length < .5 : m.turn === 'left'; m.off[l] = m.steps.map(([e], i) => !i ? ap.offs[l] : e.one ? (e.w > 6 ? (left ? -1 : 1) * e.w / 4 : 0) : e.w > 12.4 ? e.w * (left ? .125 : .375) : e.w / 4); } }
+  for (const ap of J.in.values()) if (ap.e.one) { ap.e.lo = squeeze(ap.e); for (const [f, d] of B.all[ap.e.a]) if (d < 0 && f.one && f.lo === undefined) f.lo = squeeze(f); }
+  let t = 0; J.ph = R.phases.map(([len, keys]) => { const p = { t0: t, len, span: len + R.amber + R.clear, set: new Set(keys.split(' ')) }; t += p.span; return p; }); J.cycle = t; J.keys = new Set(J.ph.flatMap(p => [...p.set]));
+  const all = [...J.mv.values()]; for (const m of all) { m.foes = new Set(); m.gives = new Set(); m.meet = new Map(); m.tk = {}; m.from = [-(m.steps[0][0].len - m.ap.stop)]; m.steps.forEach(([e], i) => { if (i) m.from.push(m.from[i - 1] + m.steps[i - 1][0].len); }); } J.foes = new Map(all.map(m => [m.key, m.foes])); // from: where each street of the way begins, in metres past the stop line
+  // The line a driver really draws through the crossing from each lane: he looks some metres ahead along his lane and steers there, so he cuts every corner. Drawn by the rule the cars drive by (moveCars in sim.js) at a town pace, from the stop line to fourteen metres out; each point with its metres past the stop line.
+  const spot = (e, d, o, s) => { const q = along(e, d > 0 ? s : e.len - s), a = q.a + (d < 0 ? Math.PI : 0); return { x: q.x - Math.cos(a) * o, z: q.z + Math.sin(a) * o, a }; };
+  const trace = (m, l) => { const V = 5, H = .1, look = 4.5 + V * .45, side = Math.min(2.2, V * .3) * H, pts = []; let i = 0, [e, d] = m.steps[0], s = e.len - m.ap.stop, off = m.off[l][0], { x, z, a } = spot(e, d, off, s);
+    for (let n = 0; n < 2000; n++) { const nx = m.steps[i + 1]; if (n) { const r = project(e, x, z).s, u = d > 0 ? r : e.len - r; if (u > s && u < s + 6) s = u; } if (!nx && s > Math.min(14, e.len - .5)) break; pts.push([x, z, m.from[i] + s]);
+      const t = s + look <= e.len || !nx ? spot(e, d, off, Math.min(e.len, s + look)) : spot(nx[0], nx[1], m.off[l][i + 1], Math.min(nx[0].len, s + look - e.len)), da = wrap(Math.atan2(t.x - x, t.z - z) - a), far = Math.max(2, Math.hypot(t.x - x, t.z - z));
+      a += clamp(2 * Math.sin(da) / far * V, -1.6, 1.6) * H; x += Math.sin(a) * V * H; z += Math.cos(a) * V * H; s += V * H * clamp(Math.cos(da) + .1, .2, 1); { const r = i ? V * .8 * H : side; off += clamp(m.off[l][i] - off, -r, r); }
+      if (s >= e.len) { if (!nx) break; s -= e.len; i++; [e, d] = nx; const q = spot(e, d, 0, s), to = m.off[l][i]; off = clamp(-(x - q.x) * Math.cos(q.a) + (z - q.z) * Math.sin(q.a), Math.min(to, 1 - e.w / 2), Math.max(to, e.w / 2 - 1)); } }
+    return pts; };
+  J.tracks = []; for (const m of all) for (const l of m.lanes) J.tracks.push(m.tk[l] = { m, ln: l, pts: trace(m, l), meet: new Map() });
+  // where the line of one lane comes nearer to another than a car is wide: from which metre to which (third value: they join and stay together). Lanes of one street that lead apart may cross like that with green for both; ways from different streets that do are foes
+  const cut = (a, b) => { let i0 = -1, i1 = -1; a.pts.forEach((p, i) => { if (b.pts.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.4)) { if (i0 < 0) i0 = i; i1 = i; } }); return i0 < 0 ? null : [a.pts[i0][2] - 1, a.pts[i1][2] + 1, i1 === a.pts.length - 1]; };
+  for (const a of J.tracks) for (const b of J.tracks) if (a !== b && !(a.m.ap === b.m.ap && a.ln === b.ln) && !a.meet.has(b)) { const x = cut(a, b), y = cut(b, a); if (x && y) { a.meet.set(b, x); b.meet.set(a, y); } }
+  for (const a of J.tracks) for (const [b, z] of a.meet) if (a.m.ap !== b.m.ap) { const m = a.m, k = b.m.key, was = m.meet.get(k), end = z[2] ? z[0] + 3 : z[1]; m.foes.add(k); m.meet.set(k, was ? [Math.min(was[0], z[0]), Math.max(was[1], end)] : [z[0], end]); }
+  // who turns left on green gives way to those who come towards him and go straight on or to the right: that pair may have green together, no other foes may
+  for (const a of all) if (a.minor) a.gives = new Set(a.foes); else if (a.turn === 'left') for (const k of a.foes) { const b = J.mv.get(k); if (!b.minor && b.turn !== 'left' && Math.abs(wrap(a.ap.a - b.ap.a)) > 2.6) a.gives.add(k); }
+  for (const k of J.keys) { const [a, b] = k.split('>'); if (!(a in R.arms) || !(b in R.arms)) J.bad.push(`phase names ${k}, and there is no such arm`); } for (const [k, m] of J.mv) if (!J.keys.has(k) && !m.minor) J.bad.push(`${k} never has green`);
+  return J;
+}
+/** May these two ways through a described crossing never have green together? */
+export const hostile = (J, a, b) => J.foes.get(a)?.has(b) && !J.mv.get(a).gives.has(b) && !J.mv.get(b).gives.has(a);
+/** 'green', 'amber' or 'red' for a way FROM>TO through a described crossing at second t. */
+export function state(J, key, t) { const c = (((t + (J.offset || 0)) % J.cycle) + J.cycle) % J.cycle; for (let i = 0; i < J.ph.length; i++) { const p = J.ph[i], u = c - p.t0; if (u < 0 || u >= p.span) continue; if (!p.set.has(key)) return 'red'; if (u < p.len) return 'green'; return J.ph[(i + 1) % J.ph.length].set.has(key) ? 'green' : u < p.len + J.amber ? 'amber' : 'red'; } return 'red'; }
+/** The lights of one crossing never show green to both streets: 22 s of green, 3 s of amber, 2 s of red for everybody, then the other street. */
+const BEAT = 54, HALF = 27, GREEN = 22, AMBER = 3;
+/** 'green', 'amber' or 'red' for whoever comes to junction g with this heading. At a described crossing: for the way straight on from the arm that heading comes by. */
+export function lamp(g, a, t) {
+  if (g.rec) { let best = null; for (const p of g.in.values()) { if (p.minor) continue; const d = Math.abs(wrap(p.a - a)); if (!best || d < best.d) best = { d, p }; } return best ? state(g, shown(best.p).key, t) : 'red'; }
+  const main = Math.abs(Math.sin(a - g.a)) < .7, c = (((t + g.shift) % BEAT) + BEAT) % BEAT, k = main ? c : (c + HALF) % BEAT; return k < GREEN ? 'green' : k < GREEN + AMBER ? 'amber' : 'red';
+}
+/** The way a light over an arm stands for: straight on if there is one, else the first. */
+const shown = p => p.mv.find(m => m.turn === 'through') || p.mv[0] || { key: p.arm + '>' };
+/** The colour of a drawn light at x, z that faces drivers who come with heading a. */
+export function lit(g, a, x, z, t) { if (!g.rec) return lamp(g, a, t); let best = null; for (const p of g.in.values()) { if (p.minor) continue; const q = along(p.e, p.d > 0 ? p.e.len - p.stop : p.stop), d = Math.hypot(q.x - x, q.z - z) + Math.abs(wrap(p.a - a)) * 8; if (!best || d < best.d) best = { d, p }; } return best ? state(g, shown(best.p).key, t) : 'red'; }
+/** May somebody on foot step on street e at crossing g, and be over it `need` seconds later? Yes while nobody who drives along it has green: neither who comes in by it, nor who leaves by it straight on, nor who crosses the middle on it. Who turns into it gives way. */
+export function walk(g, e, t, need = 0) {
+  if (!g.rec) { const a = along(e, e.len / 2).a; for (let u = 0; u < need; u += 1.5) if (lamp(g, a, t + u) !== 'red') return false; return lamp(g, a, t + need) === 'red'; }
+  let keys = g.walks.get(e); if (!keys) g.walks.set(e, keys = [...g.mv.values()].filter(m => m.ap.e === e || m.ex.e === e && m.turn === 'through' || m.steps.slice(1, -1).some(s => s[0] === e)).map(m => m.key));
+  for (let u = 0; u < need; u += 1.5) if (keys.some(k => state(g, k, t + u) !== 'red')) return false; return keys.every(k => state(g, k, t + need) === 'red');
+}
 /** Every line one can ride: trams first, then buses and trolleybuses, each one way. `back` is the number of the line that brings it home. */
 export function joinLines() { B.rail = joinRails(B.routes); for (const l of B.rail) { l.kind = 'tram'; l.nose = 7; } const road = joinRoads(B.city || []), n = B.rail.length; for (const l of road) l.back += n; B.transit = [...B.rail, ...road]; for (const l of B.transit) for (const s of l.stops) { const q = along(l, s.s); s.x = q.x; s.z = q.z; } }
 /** The lane a bus keeps to: the outer one, metres to the right of the middle. */

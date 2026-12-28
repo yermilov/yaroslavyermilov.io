@@ -1,6 +1,6 @@
 // Street furniture: kerbs, lamps, fences, benches, stops, signals; tram rails and wires.
 import * as T from 'three';
-import { B, along, floor, ht, lamp as signal, lane } from './world.js';
+import { B, along, floor, ht, lit, lane } from './world.js';
 import { Shape, canvas, glowing, plain, share, texture } from './kit.js';
 
 let M; const mats = () => M ||= { steel: plain({ roughness: .55, metalness: .35 }), stone: stone(), glow: new T.MeshBasicMaterial({ color: '#8d8a84', toneMapped: false }), wire: new T.LineBasicMaterial({ color: '#0c0d0e' }), rail: new T.MeshStandardMaterial({ color: '#77736d', roughness: .28, metalness: .9, side: T.DoubleSide }) };
@@ -63,7 +63,7 @@ export class Street {
   constructor(sc) { const lens = new T.CircleGeometry(.095, 14); this.l = new T.InstancedMesh(lens, new T.MeshBasicMaterial({ toneMapped: false }), 1400); this.l.setColorAt(0, new T.Color()); const b = new Shape(); b.lathe([[.20, 0], [.24, .62], [.25, .66], [.22, .68], [.20, .66]], 12, 0, 0, 0, '#33403a').lathe([[.0, .55], [.20, .56]].reverse(), 12, 0, 0, 0, '#0d0f0e'); this.b = new T.InstancedMesh(b.geometry(), plain({ roughness: .6, metalness: .3 }), 80); this.b.castShadow = this.b.receiveShadow = true; for (const m of [this.l, this.b]) { m.count = 0; m.frustumCulled = false; sc.add(m); } this.o = new T.Object3D(); this.c = new T.Color(); this.list = []; }
   /** After squares came or went. */
   gather(groups) { this.list = groups.flatMap(g => g.userData.signals || []).slice(0, 1400); this.list.forEach(({ v }, i) => { this.o.position.set(v[0], v[1], v[2]); this.o.rotation.set(0, v[3], 0); this.o.scale.setScalar(1); this.o.updateMatrix(); this.l.setMatrixAt(i, this.o.matrix); }); this.l.count = this.list.length; this.l.instanceMatrix.needsUpdate = true; this.at = -1; }
-  signals(t) { if (Math.abs(t - this.at) < .2) return; this.at = t; this.list.forEach(({ v, g }, i) => { const s = g ? signal(g, v[3], t) : 'amber', on = ['red', 'amber', 'green'][v[4]] === s; this.l.setColorAt(i, on ? this.c.setRGB(...[[14, .55, .25], [12, 5, .4], [.7, 11, 4.2]][v[4]]) : this.c.setRGB(...[[.05, .008, .006], [.05, .03, .006], [.006, .035, .018]][v[4]])); }); if (this.l.instanceColor) this.l.instanceColor.needsUpdate = true; }
+  signals(t) { if (Math.abs(t - this.at) < .2) return; this.at = t; this.list.forEach(({ v, g }, i) => { const s = g ? lit(g, v[3], v[0], v[2], t) : 'amber', on = ['red', 'amber', 'green'][v[4]] === s; this.l.setColorAt(i, on ? this.c.setRGB(...[[14, .55, .25], [12, 5, .4], [.7, 11, 4.2]][v[4]]) : this.c.setRGB(...[[.05, .008, .006], [.05, .03, .006], [.006, .035, .018]][v[4]])); }); if (this.l.instanceColor) this.l.instanceColor.needsUpdate = true; }
   bins(list) { let i = 0; for (const b of list) { if (i >= 80) break; this.o.position.set(b.x, (b.y || 0) + .22 * Math.min(1, b.tilt || 0), b.z); this.o.rotation.set(b.tilt || 0, b.a || 0, 0, 'YXZ'); this.o.updateMatrix(); this.b.setMatrixAt(i++, this.o.matrix); } this.b.count = i; this.b.instanceMatrix.needsUpdate = true; }
 }
 /** Street lamps of the far city: one light every 34 m along the streets. */
