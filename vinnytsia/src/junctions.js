@@ -27,6 +27,6 @@ export const JUNCTIONS = [
   { key: 'kalichanska', name: ['Калічанська площа', 'Kalichanska Square'], at: [-1160, -226], r: 36,
     arms: { W: -86, E: 94, S: -35 },
     lanes: { W: ['E', 'E'], E: ['S', 'W'], S: ['W', 'E', 'E'] },
-    stop: { W: 16, E: 3, S: 9 }, amber: 3, clear: 2,
+    stop: { W: 24, E: 3, S: 9 }, amber: 3, clear: 2,   // the western line stands back so far because the rails of the trams that leave westwards cross the right lane there
     phases: [[20, 'W>E E>W E>S'], [12, 'E>W E>S S>E'], [24, 'S>E S>W']] },   // who turns left from the east gives way to those from the west, then has 12 s alone; the right turn from the south crosses only those from the west
 ];

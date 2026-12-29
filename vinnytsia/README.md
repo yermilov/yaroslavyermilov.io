@@ -95,26 +95,64 @@ that have green). `world.js` reads it into `B.cross` and works out the rest by i
 it crosses), when each street may be walked over, and the path of every turn. A record that leaves a way without green,
 a lane without an exit or a street without a time to walk over is refused: `check.mjs "every described crossing"`.
 
-In `sim.js` a car picks its lane from where it is going about 75 m before the line, shows the blinker, waits behind
-the line, and lets oncoming traffic and people pass before it turns. Trams, trolleybuses and buses obey the phase of
-the way their line takes. The picture draws the stop lines where the record puts them.
+Where two ways meet is worked out the same way for a lane of cars and for the line of a tram, a trolleybus or a bus.
+Each gets a track through the crossing, the points it drives over from its stop line on (`J.tracks` for lanes,
+`J.lines` for the lines of `B.transit`). Two tracks are one of three things to each other (`relate` in `world.js`).
+They **cross or join**, and the metres of each where the other may be are written into both. They run **in one lane**
+from the stop line on, and one follows the other. Or they run **side by side** and have nothing to settle. Of two
+that meet, `gives(a, b)` tells who waits when both may go: everybody for the tram, a yard for everybody, and among
+like ones the left turn for whoever comes towards it. Two that meet, come from different streets and neither of which
+gives way must never have green together (`clash`; `check.mjs "no two streets"` goes through all of them). And
+nobody's track may lead through the place where others wait behind their stop line (`queues`). That is how the record
+of Kalichanska Square was found wrong: its western line stood where the rails of the trams that leave westwards cross
+the right lane, and it stands 24 m back now.
 
-Where no light decides it, the tram goes first: a car takes the rails some 20 m ahead of a moving tram for taken,
-waits at its line while a tram comes whose rails cross its lane further in, and one that pulled over for a tram stays
-at the kerb until it has passed. Two things here are shortcuts of a game and not how a street works: a car that
+In `sim.js` a car picks its lane from where it is going about 75 m before the line, shows the blinker, waits behind
+the line, and lets oncoming traffic and people pass before it turns. Where the street with the lanes is short (29 m
+before Kalichanska Square from the south) it takes its side on the street before that. Before it moves over it looks
+over its shoulder: with a car, a bus or a tram beside it in that lane, or coming up in it, it stays where it is. Still
+shut out where that street ends, or 25 m before the line, it goes where the lane it is in leads, as a driver does who
+missed his lane: it takes a turn that lane allows, the street after the crossing with it, and steers from where it is.
+Trams, trolleybuses and buses obey the phase of the way their line takes, wait at their line for a
+tram whose way crosses theirs, and a bus drives up to the lights in a lane of the record, not between two. The picture
+draws the stop lines where the record puts them.
+
+Where no light decides it, the tram goes first: a car takes four seconds of a moving tram's way for taken and 20 m
+at least (unless it could stop before those rails only by standing on its brakes and will be off them before the tram
+comes: then it drives on), a bus or a trolleybus six seconds and 30 m at least (it is long and slow to be off the rails; one that can no longer stop
+before them and will be over them with its whole length first drives on too), both
+wait at their line while a tram comes whose rails cross their way further in, and a car that pulled over for a tram
+stays at the kerb until it has passed. A car that comes out of a side street into the street of a bus, on a stretch
+with no described crossing ahead, looks where the bus will be along its line in the next two seconds and lets it pass.
+A bus looks at the corners of a car that stands askew beside its lane (stopped by the queue half-way into its own) and
+stops before them. Whoever walks up to a street looks for a tram, a bus or a trolleybus along the line it really
+drives, bends and all, and not straight ahead of its nose: in the curve south of the square walkers took a trolleybus
+to pass elsewhere and stopped in its side. The look starts behind its tail, so its whole length counts while it is
+over their way, at any speed, on their own green too; for one that stands there they wait nine seconds, as for any
+gap, and then walk up to it. On their green a bus that still has the stop line of a light before it is trusted to
+stop there; one that is past its line is looked for like anything else that comes. Two things here are shortcuts of a game and not how a street works: a car that
 would drive deeper into the side of a bus stops at once, harder than a real car can, and trams and buses that wait for each other in a ring (a bus that
 turned over the rails, nose to nose with a tram) are untied by letting the one with the least number drive through.
 
 `node tools/cross.mjs 24` drives a whole day of bots past the three crossings and counts every light run, every turn
 from a wrong lane or without a blinker, everybody touched and everybody who waited longer than three cycles; with
 `HOURLY=1` it prints them hour by hour. `check.mjs` holds eight minutes of that for each crossing, and the stretches
-in which the day once found something. Two counts are told in every sum and kept apart from the collisions: cars that
-touch after both have left the crossing (its two ways out run together again: that corner is the next crossing's), and
-a tram or bus in the place of another.
+in which the day once found something. A rule of its own is not left to those eight minutes, in which every change
+moves every car: it has a scene of two that are put there by hand (a bus at its line and the tram it gives way to, a
+bus and a tram at rails with no light, a car and a tram there, a car that wants the lane another is in, a car out of
+a side street and the bus it joins, fast and slow, a bus and a car that stands askew, a car shut out of its lane on the
+approach itself, a walker a metre from the side of a trolleybus). One count is told in every sum and
+kept apart from the collisions: cars that touch after both have left the crossing (its two ways out run together
+again: that corner is the next crossing's). A tram or bus in the place of another is a collision like any other,
+except in the first minute, when the game has only just put them on their lines.
 
 **The phases are invented.** Where the lights stand, how many lanes a street has and which turns are forbidden comes
 from OpenStreetMap. How long a light is green and in what order is not in any open source, so the times here were
-chosen to let the bots through, not measured in the street. No photographs were consulted for them.
+chosen to let the bots through, not measured in the street. The three crossings were compared with satellite pictures
+on 29.12.2026, as far as those show anything: zebras, painted islands and the tram curve at Kalichanska Square lie
+where the map has them; lane arrows and stop lines cannot be read at that size, and nobody has compared the records
+with pictures taken in the street. One difference was seen and left as it is: east of Koriatovychiv cars stand two
+abreast on Soborna in each direction, where the map, and so the record, has one lane each way.
 
 To describe another crossing: find its lights in `B.lights`, write the record, run `node tools/cross.mjs 1 <key>` and
 read what it complains about, then look from above (`ONLY=crossM,crossK,cross2,crossC` of `tools/look.mjs`). Lanes
@@ -123,15 +161,35 @@ squeeze to the right of tram rails by themselves where a street has them in its 
 What is not there yet: the other 88 lights still know two directions and no lanes; a route does not yet know forbidden
 turns outside these three; the hours when Soborna is closed to cars are not modelled.
 
-And inside the three, what the rules cannot see yet. Who crosses whom is worked out from the lanes of the cars, so
-where the way of a bus line or the rails of another tram cross a tram's rails inside a crossing, nobody gives way: at
-Kalichanska a bus from the west and the tram that leaves westwards have green together and drive through each other,
-and the western stop line stands 5 m before those rails cross its right lane. A lane that starts beside the rails and
-is cut off by the tram's turn is not found either (the rule looks only for lanes that come to the rails from further
-off). Cars that need the other side of a two-lane street change over only on the approach itself, bumper to bumper in
-its mouth. A try at each of these on 28.12.2026 mended one case and broke another: a trolleybus waited for the tram
-behind it, which waited for the trolleybus. What is needed is one model of where two ways cross, run together or run
-side by side, the same for lanes and for lines; `sim.js rails()` is the stopgap it would replace.
+And inside the three, what bots still find. On 29.12.2026, after the last change to the rules, each crossing was
+watched alone from midnight of the game: Kalichanska Square through hour 8 (925 cars over its stop lines), the other
+two through hour 9 (1,616 and 2,748 cars). Nobody ran a red light and nobody turned from a wrong lane. Mahistratska:
+one contact, at 8:12, between a car that stood in the mouth of the slip road and one that turned past it; longest wait
+73 s. Koriatovychiv: three contacts, two of them where its two ways out fork again and a car that has not finished its
+turn drives into the one ahead in the other branch (a car looks where it steers, and for that second not where its
+nose points), the third in the mouth of that same slip road, 40 m on; longest wait 65 s. Kalichanska Square is the
+one that is far from done. Five times in the night two trams touched south of the square, where the rails of the trams
+from the east and those of the curve run together with no light and no rule says which tram goes first (and once in
+the first seconds, when the game lays out its lines). At 3:40 two buses touched in the square, one turning left and
+one going straight on. One car that stood before a tram was taken away by the rescue rule. At 6:47 a car from the
+west and a trolleybus touched, at 7:47 a trolleybus hit a walker, and in the morning rush the first car of the western
+queue stood for six minutes, since its way crosses the ways of buses that stand in the square behind the eastern
+exit, where walkers cross with no phase of their own. Ten-minute stretches at 8, 16, 17 and 18 o'clock show the same
+queue, and so do eight minutes from 15 o'clock: the check that keeps eight minutes of bots at each crossing starts at
+noon at this one for that reason. Five minutes from 15 o'clock also show a cyclist who stands at the kerb south of the
+square and pulls out in front of a trolleybus that comes from behind in his own lane: nobody on a bicycle looks over
+the shoulder yet. The check that replays a walker and a tram on a curve starts at 16 o'clock for that reason, so that
+hour of the afternoon is watched by no check. On the street south of the square, where rails cross with no light, a
+car that pulls away within ten metres of them while a tram 30 m off has only just started still stops with a corner
+in the tram's way (2 of 1,244 hand-placed meetings), and a slow car that creeps out of the side street there from nine
+metres before its end still touches the bus on the street in 9 of 114 hand-placed meetings: in six the bus is 6 m
+off and no rule could help, in three the car is too late to see it, and after two of those both stand where they met and
+neither gets past (why they then stand is not known yet).
+
+So the three crossings do not yet pass a day without a contact, and what is missing is named here and not hidden: a
+rule for two trams whose rails run together, a bus that turns left and waits for the bus that comes straight on, a
+phase for the walkers at the exits of the square, a driver who also sees what is straight before his bumper while he
+turns, and somebody on a bicycle who looks back.
 
 ## Trains
 
