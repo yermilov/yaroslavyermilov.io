@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { B, along, floor, ht, lit, lane } from './world.js';
 import { Shape, canvas, glowing, plain, share, texture } from './kit.js';
+import { frameOf } from './toybox.js';
 
 let M; const mats = () => M ||= { steel: plain({ roughness: .55, metalness: .35 }), stone: stone(), glow: new T.MeshBasicMaterial({ color: '#8d8a84', toneMapped: false }), wire: new T.LineBasicMaterial({ color: '#0c0d0e' }), rail: new T.MeshStandardMaterial({ color: '#77736d', roughness: .28, metalness: .9, side: T.DoubleSide }) };
 const stone = () => { const m = plain({ roughness: .92, side: T.DoubleSide }); m.onBeforeCompile = s => { share(s); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{float a=n2(vWp.xz*2.3+vWp.y*3.),b=n2(vWp.xz*19.+vWp.y*23.);diffuseColor.rgb*=.62+.42*a+.22*b;}'); }; m.customProgramCacheKey = () => 'stone'; return m; };
@@ -31,6 +32,7 @@ export function* thingsOf(s) {
     if (kind === 'light') { S.box(.12, 3.3, .12, x, y + 1.6, z, '#4b5154'); S.box(.32, .95, .26, x, y + 2.9, z, '#1f2325', { turn: a }); for (const i of [0, 1, 2]) { const [X, Z] = at(0, .145), [X2, Z2] = at(0, .21); S.box(.24, .02, .14, X2, y + 3.31 - i * .29, Z2, '#15181a', { turn: a }); sig.push([X, y + 3.2 - i * .29, Z, a, i]); } }
     if (kind === 'board') { const w = p[4] || 1.3; for (const o of [-w / 2, w / 2]) { const [X, Z] = at(o, 0); S.box(.06, 2.1, .06, X, y + 1, Z, '#3c4144'); } S.box(w + .1, 1.5, .07, x, y + 1.35, z, '#4a5054', { turn: a }); for (const f of [-.045, .045]) { const [X, Z] = at(0, f); K.box(w - .06, 1.34, .01, X, y + 1.35, Z, ['#d9d2c0', '#c7d3d8', '#e2c9a8'][Math.abs(x * 7 | 0) % 3], { turn: a }); } }
     if (kind === 'bus') { for (const o of [-1.7, 1.7]) for (const f of [-.6, .6]) { const [X, Z] = at(o, f); S.box(.08, 2.4, .08, X, y + 1.2, Z, '#3f464a'); } S.box(3.9, .1, 1.7, x, y + 2.42, z, '#46606e', { turn: a }); const [X, Z] = at(0, -.62); near.push([X, y + 1.25, Z, a, 3.4, 2]); K.box(2.6, .07, .4, ...(([u, v]) => [u, y + .5, v])(at(0, -.35)), '#a36f42', { turn: a }); sg.push([...at(2.2, .5), y, a]); S.box(.06, 2.9, .06, at(2.2, .5)[0], y + 1.45, at(2.2, .5)[1], '#5b6266'); } }
+  for (const q of s.swings) frameOf(S, q);
   if (S.p.length) g.add(S.mesh(m.steel)); if (K.p.length) g.add(K.mesh(m.stone)); yield;
   if (near.length) g.add(many(new T.PlaneGeometry(1, 1), M.pane ||= new T.MeshStandardMaterial({ color: '#a9c3cc', transparent: true, opacity: .35, roughness: .08, metalness: .3, side: T.DoubleSide, depthWrite: false }), near, (o, v) => { o.position.set(v[0], v[1], v[2]); o.rotation.y = v[3]; o.scale.set(v[4], v[5], 1); }, false));
   if (sg.length) g.add(many(new T.PlaneGeometry(.62, .62), M.sign ||= new T.MeshStandardMaterial({ map: signC(), side: T.DoubleSide, roughness: .5 }), sg, (o, v) => { o.position.set(v[0], v[2] + 2.75, v[1]); o.rotation.y = v[3]; }));

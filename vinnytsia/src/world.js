@@ -228,7 +228,7 @@ export function addSquare(key, v) {
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], trunk(s.t[k], s.t[k + 1], s.t[k + 2]), 'tree');
   for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
-  streetThings(s);
+  streetThings(s); swingsOf(s);
   return s;
 }
 const wall = (s, x0, z0, x1, z1, solid) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l > .05) spread(walls, x0, z0, x1, z1, 1.8, [x0, z0, x1, z1, -(z1 - z0) / l, (x1 - x0) / l, l, solid, s.key, solid === 1 ? doorIn(s.key, x0, z0, x1, z1) : null], s); };
@@ -241,7 +241,7 @@ function archways(s) {
 export function holes(s, b, k) {
   const out = []; for (const g of s.gates || []) if (g.b === b) g.side.forEach((q, i) => { if (q !== k) return; const a = s.b[b][0], n = a.length, m = g.a.length, x = a[k * 2], z = a[k * 2 + 1], X = a[(k * 2 + 2) % n] - x, Z = a[(k * 2 + 3) % n] - z, l = Math.hypot(X, Z), at = j => clamp(((g.a[j % m] - x) * X + (g.a[(j + 1) % m] - z) * Z) / l, 0, l), p = at(i * 2), r = at(i * 2 + 2); out.push([Math.min(p, r), Math.max(p, r), g]); }); return out.sort((p, q) => p[0] - q[0]);
 }
-const within2 = (a, x, z) => { let q = false; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > z) !== (a[j + 1] > z) && x < (a[j] - a[i]) * (z - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) q = !q; return q; };
+export const within2 = (a, x, z) => { let q = false; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > z) !== (a[j + 1] > z) && x < (a[j] - a[i]) * (z - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) q = !q; return q; };
 /** The archway over this point, or null. */
 export function gateAt(x, z) { for (const g of near(gates, x, z)) if (x >= g.box[0] && x <= g.box[1] && z >= g.box[2] && z <= g.box[3] && within2(g.a, x, z)) return g; return null; }
 /** What grows here, by its place in KINDS of trees.js: linden, maple, poplar, spruce, birch, horse chestnut. */
@@ -277,6 +277,21 @@ function streetThings(s) {
   for (const p of s.prop) if (p[0] === 'bin') s.bins.push([p[1], p[2], 0]); else if (p[0] === 'bench' && ht(p[1], p[2]) > .2) { s.bins.push([p[1] + 1.4, p[2], 0]); } else if (p[0] === 'light') { let [, x, z, a] = p, k = 0; while (roadAt(x, z).gap < .5 && k++ < 34) { x -= Math.cos(a) * .6; z += Math.sin(a) * .6; } if (k > 33 || inside(x, z) || !mine(x, z)) { p[0] = 'none'; continue; } p[1] = x; p[2] = z; post(s, x, z, .1, 'sign'); } // a light belongs on the pavement, also where the street has two carriageways
   s.bins = s.bins.filter(([x, z]) => mine(x, z) && !inside(x, z)).map(([x, z, a]) => ({ kind: 'bin', x, z, a, y: ht(x, z) }));
 }
+
+/** A swing of the yards: height of its bar, length of its chains, how far from the middle its two seats hang, half the width of the frame, how far its legs stand out. */
+export const SWING = { bar: 2.35, rope: 1.8, apart: .62, wide: 1.45, foot: .8 };
+/** Two swings on every playground of the map with room for them: nothing stands where they fly, and no street or path runs through. Last of all, so that nothing else in the square moves because of them. The place is ours, the playground is real. */
+function swingsOf(s) {
+  s.swings = []; const T = B.tile, ways = s.path.map(([, w, p]) => [w / 2, p]), off = (x, z) => { let d = 99; for (const [w, p] of ways) for (let i = 0; i + 3 < p.length; i += 2) { const X = p[i + 2] - p[i], Z = p[i + 3] - p[i + 1], t = clamp(((x - p[i]) * X + (z - p[i + 1]) * Z) / (X * X + Z * Z || 1), 0, 1); d = Math.min(d, Math.hypot(x - p[i] - X * t, z - p[i + 1] - Z * t) - w); } return d; };
+  for (const [kind, p] of s.area) if (kind === 7) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, l = 0, turn = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length, d = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]); if (d > l) { l = d; turn = Math.atan2(p[j] - p[i], p[j + 1] - p[i + 1]); } x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, all = []; for (let x = x0 + .5; x < x1; x++) for (let z = z0 + .5; z < z1; z++) if (x > s.x0 + 3 && x < s.x0 + T - 3 && z > s.z0 + 3 && z < s.z0 + T - 3 && within2(p, x, z)) all.push([Math.hypot(x - mx, z - mz), x, z]); all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const fits = (x, z, a) => { let lo = 1e9, hi = -1e9; const at = (o, f) => [x - Math.cos(a) * o + Math.sin(a) * f, z + Math.sin(a) * o + Math.cos(a) * f]; for (const o of [-SWING.wide, SWING.wide]) if (!within2(p, ...at(o, 0))) return false; for (const f of [0, -1.2, 1.2, -2.4, 2.4]) for (const o of [0, -1, 1, -1.9, 1.9]) { const [X, Z] = at(o, f), y = ht(X, Z); lo = Math.min(lo, y); hi = Math.max(hi, y); if (y < .4 || hi - lo > .6 || inside(X, Z) || roadAt(X, Z).gap < 1 || railAt(X, Z) < 4 || tramAt(X, Z) < 3 || touch(X, Z, .8, y).length || off(X, Z) < .4) return false; } return ![...s.bins, ...s.parked, ...s.prop.map(q => ({ x: q[1], z: q[2] }))].some(q => Math.hypot(q.x - x, q.z - z) < 3.4); };
+    let q = null; for (const [, x, z] of all) { for (const a of [turn + Math.PI / 2, turn]) if (fits(x, z, a)) { q = { x, z, a, y: ht(x, z), paint: rnd(x * .37 + z) * 4 | 0, seats: [-SWING.apart, SWING.apart].map(o => ({ o, th: 0, w: 0 })) }; break; } if (q) break; } if (!q) continue;
+    s.swings.push(q); for (const o of [-SWING.wide, SWING.wide]) for (const f of [-SWING.foot, SWING.foot]) post(s, x_(q, o, f), z_(q, o, f), .05, 'swing');
+  }
+}
+const x_ = (q, o, f) => q.x - Math.cos(q.a) * o + Math.sin(q.a) * f, z_ = (q, o, f) => q.z + Math.sin(q.a) * o + Math.cos(q.a) * f;
 
 // --- questions the rules and the picture ask
 export function ht(x, z) {

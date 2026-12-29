@@ -11,6 +11,7 @@ import { Guests } from './guests.js';
 import { ROOMS } from './rooms.js';
 import { boxes, carriages, coming, onTheWay, tracksAt } from './trains.js';
 import { Platform } from './platform.js';
+import { Toys } from './toys.js';
 export { bot, route, side } from './nav.js';
 export const DT = 1 / 60;
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
@@ -32,7 +33,7 @@ export function boxed(b, x, z, r) {
 const same = c => ({ type: c.type, paint: c.paint, dents: c.dents, look: c.look, tag: c.tag ?? c.id ?? c.x });
 export class Game {
   constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1 } = {}) {
-    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this);
+    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this); this.toys = new Toys(this);
     const q = this.onRoad(-313, -282);
     this.me = { x: q.x, z: q.z, y: q.y, a: q.a, v: 0, vy: 0, step: 0, air: false };
     this.trains = []; this.beside_ = null; this.wagons = []; this.horned = new Map(); this.traffic = []; this.loose = []; this.trams = []; this.rolling = []; this.people = []; this.racked = new Set(); this.awake = new Set(); let p; for (let d = 0; d < 80; d += 2) { p = side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, q.e.w / 4 + (q.e.one ? q.e.w / 4 : 0) + 1); if (this.empty(p.x, p.z)) break; } this.loose.push(this.newCar({ type: 1, paint: 4, mine: true, x: p.x, z: p.z, a: q.a }));
@@ -83,16 +84,16 @@ export class Game {
     if (i.use) this.use(); if (i.back) this.rescue('asked');
     if (this.talk) { const p = this.talk.p; if (this.ride || p.dead || p.fall || hyp(p.x - m.x, p.z - m.z) > 4.5) this.endTalk('left'); else { i = { ...i, go: 0, turn: 0, run: false, brake: false }; if (!m.sit) m.a += wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a) * .12; } }
     if (m.hold && (this.ride || this.t - m.since > 420)) m.hold = null;
-    if (m.sit) { if (this.ride || !this.hall || !this.talk && Math.hypot(i.go, i.turn) > .3) this.inner.up(); } else if (!this.ride) this.walk(i); if (!this.ride) 0; else if (this.ride === c) c.kind === 'car' ? this.drive(c, i) : c.kind === 'boat' ? this.sail(c, i) : c.kind === 'bike' ? this.pedal(c, i) : 0;
-    this.rollTrains(); this.rollTrams(i); this.moveCars(); this.moveLoose(); this.inner.tick(); this.platform.tick(); this.movePeople();
+    if (m.sit) { if (this.ride || !this.hall || !this.talk && Math.hypot(i.go, i.turn) > .3) this.inner.up(); } else if (!this.ride && !m.on) this.walk(i); if (!this.ride) 0; else if (this.ride === c) c.kind === 'car' ? this.drive(c, i) : c.kind === 'boat' ? this.sail(c, i) : c.kind === 'bike' ? this.pedal(c, i) : 0;
+    this.rollTrains(); this.rollTrams(i); this.moveCars(); this.moveLoose(); this.inner.tick(); this.toys.tick(i); this.platform.tick(); this.movePeople();
     if (this.ride) { m.x = this.ride.x; m.z = this.ride.z; m.y = this.ride.y; m.a = this.ride.a; }
   }
 
   // --- on foot
   walk(i) {
-    const m = this.me; if (m.fall) return this.tumble(m);
+    const m = this.me; if (m.fall) { m.air = false; m.vy = 0; m.leap = null; return this.tumble(m); } // a blow ends the jump: it does not go on when he is back on his feet
     const l = Math.min(1, hyp(i.go, i.turn)), v = l * (i.run ? 6.4 : 3.2); if (l > .05) { const a = i.look + Math.atan2(-i.turn, i.go); m.a += wrap(a - m.a) * .2; }
-    m.v += (v - m.v) * (this.grip < .5 ? .07 : .16); const x = m.x + sin(m.a) * m.v * DT, z = m.z + cos(m.a) * m.v * DT, [nx, nz] = this.solid(x, z, .32, m.y, m) || [x, z];
+    m.v += (v - m.v) * (this.grip < .5 ? .07 : .16); if (m.leap && !m.air) m.leap = null; /* off a swing one flies on as it threw one, whatever the hands do */ const x = m.x + (m.leap ? m.leap.x : sin(m.a) * m.v) * DT, z = m.z + (m.leap ? m.leap.z : cos(m.a) * m.v) * DT, [nx, nz] = this.solid(x, z, .32, m.y, m) || [x, z];
     if (this.dry(nx, nz, m.y)) { m.x = nx; m.z = nz; } else m.v = 0;
     const g = floor(m.x, m.z, m.y + .5); if (i.brake && !m.air) { m.vy = 4.2; m.air = true; }
     m.vy -= 9.8 * DT; m.y += m.vy * DT; if (m.y <= g || (!m.air && m.y - g < .5)) { if (m.air && m.vy < -3) this.say('land', { hard: -m.vy }); m.y = g; m.vy = 0; m.air = false; } m.step += m.v * DT;
@@ -131,12 +132,13 @@ export class Game {
 
   // --- getting in and out
   near() {
-    const m = this.me; if (m.fall) return null; let best = null; const take = (what, d, lim) => { if (d < lim && (!best || d < best.d)) best = { what, d }; };
+    const m = this.me; if (m.fall || m.on) return null; let best = null; const take = (what, d, lim) => { if (d < lim && (!best || d < best.d)) best = { what, d }; };
     const s = this.inner.seat(); if (s) take(s.what, s.d + .25, 1.6);
     for (const p of this.people) if (p.near < 3 && !p.fall && !p.gate && (p.in?.R || null) === this.hall) { const a = Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a)); take(p, hyp(p.x - m.x, p.z - m.z) + a * .5 - .4, 2.6); }
     for (const c of this.loose) { const k = boxed(c, m.x, m.z, 9); take(c, k ? 9 - k.deep : 99, c.kind === 'boat' ? 6 : 1.7); }
     for (const c of this.bodies(m.x, m.z, 6)) if (c.kind === 'parked') { const k = boxed(c, m.x, m.z, 3); take(c, k ? 3 - k.deep : 99, 1.6); }
     for (const t of this.rolling) if (t.v < 3) for (const q of t.body) if (t.kind === 'tram') take(t, hyp(q.x - m.x, q.z - m.z) - 2.5, 3.4); else { const k = boxed(q, m.x, m.z, 3); take(t, k ? 3 - k.deep : 99, 1.9); }
+    const q = this.toys.near(); if (q) take(q.what, q.d, 1.5); if (!best && !m.sit && this.toys.shore()) best = { what: { kind: 'stone' }, d: 9 }; // a stone only when there is nothing else to do here
     return best;
   }
   use() {
@@ -147,8 +149,8 @@ export class Game {
       if (!out) return this.say('noland'); if (liner(c)) { c.hold = 5; c.mine = false; }
       Object.assign(m, out, { v: 0, vy: 0, air: false }); this.ride = null; return this.say('out', { what: c });
     }
-    if (this.talk) return this.endTalk('bye'); const n = this.near(); if (!n) return m.sit ? this.inner.up() : undefined; let c = n.what;
-    if (c.kind === 'person') return this.startTalk(c); if (c.kind === 'seat') return this.inner.down(c);
+    if (this.talk) return this.endTalk('bye'); if (m.on) return this.toys.off(); const n = this.near(); if (!n) return m.sit ? this.inner.up() : undefined; let c = n.what;
+    if (c.kind === 'person') return this.startTalk(c); if (c.kind === 'seat') return this.inner.down(c); if (c.kind === 'swing') return this.toys.sit(c); if (c.kind === 'stone') return this.toys.throw();
     if (c.kind === 'parked') c = this.unpark(c); c.owner = null;
     if (liner(c)) { c.mine = true; c.hold = 0; c.door = 0; c.idle = 9; } if (c.kind === 'bike') { c.mine = true; c.down = 0; c.v = 0; }
     this.ride = c; this.still = 0; c.drown = 0; this.say('in', { what: c });
@@ -163,7 +165,7 @@ export class Game {
   land(c) { for (let r = 2; r < 10; r += 1) for (let k = 0; k < 16; k++) { const x = c.x + sin(k * .3927) * r, z = c.z + cos(k * .3927) * r; if (ht(x, z) > .35 && !inside(x, z)) return { x, z, y: ht(x, z), a: k * .3927 }; } return null; }
   /** The one way out of every stuck place: back to the nearest street, or to the mooring. */
   rescue(why) {
-    const c = this.ride; if (liner(c)) return; this.still = 0; this.me.fall = null;
+    const c = this.ride; if (liner(c)) return; this.still = 0; this.me.fall = this.me.on = this.me.leap = this.toys.toss = null;
     if (c?.kind === 'boat') Object.assign(c, { x: c.home.x, z: c.home.z, a: c.home.a, vx: 0, vz: 0, w: 0 });
     else { const q = this.onRoad(this.at.x, this.at.z); q.lane = { x: q.x, z: q.z }; if (!q.e.one && Math.abs(wrap(q.a - this.at.a)) > 1.6) { const p = side(q, -q.e.w / 2); q.x = p.x; q.z = p.z; q.a += Math.PI; } const more = c ? [0, 7, -7, 14, -14, 21, -21].map(d => ({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d })).filter(p => this.empty(p.x, p.z, c) && roadAt(p.x, p.z).gap < 0) : [side(q, 3), side(q, -3)], p = [...more, q, q.lane].find(p => !inside(p.x, p.z) && this.dry(p.x, p.z, q.y)) || q.lane, y = floor(p.x, p.z, q.y + 1); Object.assign(c || this.me, { x: p.x, z: p.z, y, a: q.a, vy: 0 }, c ? { vx: 0, vz: 0, w: 0, steer: 0, g: y, drown: 0 } : { v: 0 }); }
     this.say(c?.kind === 'boat' ? 'moor' : 'back', { why });
