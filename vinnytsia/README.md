@@ -186,6 +186,12 @@ metres before its end still touches the bus on the street in 9 of 114 hand-place
 off and no rule could help, in three the car is too late to see it, and after two of those both stand where they met and
 neither gets past (why they then stand is not known yet).
 
+Those three runs went on for a while before they were stopped, Kalichanska Square into hour 10 and the other two into
+hour 12, and what they showed after the hours counted above belongs here too: two buses touched in the square again at
+9:44, one going straight on and one turning left; two cars touched at the mouth of the slip road at 10:26 and two more
+at 11:19; and at 11:37 the watcher counted one car at Mahistratska that crossed the stop line outside the lanes of its way
+(NW>SE), the one such event in these runs. None of the three runs reached the afternoon or the evening.
+
 So the three crossings do not yet pass a day without a contact, and what is missing is named here and not hidden: a
 rule for two trams whose rails run together, a bus that turns left and waits for the bus that comes straight on, a
 phase for the walkers at the exits of the square, a driver who also sees what is straight before his bumper while he
