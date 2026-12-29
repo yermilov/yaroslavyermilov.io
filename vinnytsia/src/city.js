@@ -8,6 +8,7 @@ import { marks } from './marks.js';
 import { railwayOf, wires } from './railway.js';
 import { dispose } from './kit.js';
 import { sightsOf } from './monuments.js';
+import { hasTruth, setTruth } from './truth.js';
 
 const root = 'tiles/', wait = new Map(); globalThis.CITY = new Proxy({}, { get: (_, what) => (...a) => { const k = what === 'square' ? a[0] : what; wait.get(k)?.(a.at(-1)); wait.delete(k); } });
 /** The frame of the page may load scripts but not read files, so every piece of data is a script that calls CITY. */
@@ -16,6 +17,8 @@ const grab = (file, key, limit = 60) => new Promise((ok, no) => {
   wait.set(key, got); s.src = file; s.onload = s.onerror = lost; document.head.append(s); // the data arrives before «load» does; a script that loads and says nothing is broken
 });
 export const base = async () => { const [a, b] = await Promise.all([grab(root + 'base.js', 'base', 180).then(unpack), grab(root + 'far.js', 'far', 180).then(unpack)]); setBase(a); setFar(b); };
+/** Where the heights come from is asked for only when somebody wants to see it. */
+let truths = null; export const truth = async () => { if (!hasTruth()) await (truths ||= grab(root + 'truth.js', 'truth').then(unpack).then(setTruth).finally(() => { truths = null; })); };
 export const pictures = () => grab('tex.js', 'tex', 240);
 /** Models of cars and people, and the furniture of the rooms. */
 export const models = what => grab({ vehicles: 'cars.js', inside: 'rooms.js' }[what] || 'people.js', what, 240);
@@ -37,8 +40,10 @@ export class City {
     const s = squares.get(k); if (!s) return; const g = new T.Group(); g.name = k; g.add(yield* groundOf(s, this.P, this.aniso)); yield; const h = yield* housesOf(s); g.add(h); yield; const t = this.trees.far(s.t, k, true); if (t) g.add(t); yield; const w = yield* thingsOf(s); g.add(w); yield; g.add(yield* sightsOf(s, this.phone ? 512 : 1024)); yield; const r = railwayOf(k); if (r) g.add(r); if (squares.get(k) !== s) { dispose(g); return; }
     this.sc.add(g); this.shown.set(k, { s, g, h, w }); this.trees.add(k, s.t); this.wide.done(k, true); const m = this.blocks.get(k); if (m) m.visible = false; this.version++; const st = this.town.getObjectByName('station'); if (st?.userData.squares.has(k)) { yield; st.userData.settle(); }
   }
-  * farther(k) { const f = B.far[k], g = new T.Group(), b = blocksOf(f.blocks); if (b) g.add(b); yield; const t = f.trees.length ? this.trees.far(f.trees, k, false) : null; if (t) g.add(t); g.visible = !this.shown.has(k); this.blocks.set(k, g); this.sc.add(g); }
+  * farther(k) { const f = B.far[k], g = new T.Group(), b = blocksOf(f.blocks); if (b) g.add(b); g.userData.b = b; yield; const t = f.trees.length ? this.trees.far(f.trees, k, false) : null; if (t) g.add(t); g.visible = !this.shown.has(k); this.blocks.set(k, g); this.sc.add(g); }
   drop(k) { const r = this.shown.get(k); this.shown.delete(k); this.asked.delete(k); this.sc.remove(r.g); dispose(r.g); dropSquare(k); this.trees.drop(k); this.wide.done(k, false); const m = this.blocks.get(k); if (m) m.visible = true; this.version++; }
+  /** Takes away the houses of these squares, while painted ones stand in their place. */
+  cover(keys) { for (const [k, r] of this.shown) r.h.visible = !keys.has(k); for (const [k, m] of this.blocks) if (m?.userData.b) m.userData.b.visible = !keys.has(k); }
   /** Builds for at most `ms` in this frame. */
   work(ms) { const t0 = performance.now(); while (this.jobs.length && performance.now() - t0 < ms) { const j = this.jobs[0]; j.on = true; if (j.next().done) this.jobs.splice(this.jobs.indexOf(j), 1); } return this.jobs.length; }
   /** Is everything within `r` metres built? */

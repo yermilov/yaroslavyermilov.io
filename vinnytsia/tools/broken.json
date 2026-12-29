@@ -119,7 +119,7 @@
   {"file": "src/toys.js", "from": "m.air = true; m.vy = up", "to": "m.air = false; m.vy = up", "check": "one leaves a swing on one’s feet"},
   {"file": "src/toys.js", "from": "m.leap = { x: s * f, z: c * f };", "to": "m.leap = { x: s * f * 3, z: c * f * 3 };", "check": "one leaves a swing on one’s feet"},
   {"file": "src/toys.js", "from": "if (m.on && (g.ride || m.fall ||", "to": "if (m.on && (g.ride ||", "check": "whoever sits on a swing stays on it"},
-  {"file": "src/sim.js", "from": "} else if (!this.ride && !m.on) this.walk(i);", "to": "} else if (!this.ride) this.walk(i);", "check": "whoever sits on a swing stays on it"},
+  {"file": "src/sim.js", "from": "if (!m.on && !this.ghost) this.walk(i);", "to": "if (!this.ghost) this.walk(i);", "check": "whoever sits on a swing stays on it"},
   {"file": "src/sim.js", "from": "this.me.fall = this.me.on = this.me.leap =", "to": "this.me.fall = this.me.leap =", "check": "whoever sits on a swing stays on it"},
   {"file": "src/toys.js", "from": "const keep = .75 + g.rand() * .12;", "to": "const keep = 1.02;", "check": "a flat stone skips over the river"},
   {"file": "src/toys.js", "from": "skips = v > 3 && flat < .66;", "to": "skips = false;", "check": "a flat stone skips over the river"},
@@ -134,8 +134,15 @@
   {"file": "src/toys.js", "from": "for (let d = .8; d < 9; d += .8)", "to": "for (let d = .8; d < 2; d += .8)", "check": "one may throw from every bank"},
   {"file": "src/sim.js", "from": "m.air = false; m.vy = 0; m.leap = null; return this.tumble(m);", "to": "m.leap = null; return this.tumble(m);", "check": "a throw or a leap that is broken off"},
   {"file": "src/toys.js", "from": "m.y > 3.4 || deck(m.x, m.z) || roadAt", "to": "roadAt", "check": "a stone is offered at the water only"},
-  {"file": "src/world.js", "from": "  streetThings(s); swingsOf(s);\n  return s;", "to": "  streetThings(s); swingsOf(s); if (key === '0_0') { const [, , a] = s.path.find(p => p[2].length > 5); wall(s, a[2] - 6, a[3] - 6, a[2] + 6, a[3] + 6, 0); wall(s, a[2] - 6, a[3] + 6, a[2] + 6, a[3] - 6, 0); }\n  return s;", "check": "a robot walks the footpaths"},
+  {"file": "src/world.js", "from": "  streetThings(s); swingsOf(s); lindens(s);\n  return s;", "to": "  streetThings(s); swingsOf(s); lindens(s); if (key === '0_0') { const [, , a] = s.path.find(p => p[2].length > 5); wall(s, a[2] - 6, a[3] - 6, a[2] + 6, a[3] + 6, 0); wall(s, a[2] - 6, a[3] + 6, a[2] + 6, a[3] - 6, 0); }\n  return s;", "check": "a robot walks the footpaths"},
   {"file": "src/world.js", "from": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }", "to": "return d && y > d.y - 2.6 && d.y > g - .5 && !(Math.abs(z - 450) < 1.5) ? d.y : g; }", "check": "a robot walks the footpaths"},
   {"file": "src/rooms.js", "from": "if (abs(u - d.u) > d.w / 2 || v < -R.T - 1.5) return null; const out = [];", "to": "if (abs(u - d.u) < d.w || v < -R.T - 1.5) return null; const out = [];", "check": "a robot walks the footpaths"},
-  {"file": "src/world.js", "from": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }", "to": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y - (z > 440 && z < 460 ? 1.2 : 0) : g; }", "check": "a robot walks the footpaths"}
+  {"file": "src/world.js", "from": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }", "to": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y - (z > 440 && z < 460 ? 1.2 : 0) : g; }", "check": "a robot walks the footpaths"},
+  {"file": "src/truth.js", "from": "return m > 1 ? 1 : m ? 2 : 3;", "to": "return m ? 1 : 3;", "check": "every house says where its height"},
+  {"file": "src/truth.js", "from": "F.f.seen ?? 2 : landmark(b) ? 2 : 0", "to": "F.f.seen ?? 2 : 0", "check": "every house says where its height"},
+  {"file": "src/sim.js", "from": "if (!m.on && !this.ghost) this.walk(i);", "to": "if (!m.on) this.walk(i);", "check": "while one looks from above"},
+  {"file": "src/sim.js", "from": "return this.ghost || this.ride || this.me;", "to": "return this.ride || this.me;", "check": "while one looks from above"},
+  {"file": "src/sim.js", "from": "if (!inside(X, Z) && this.dry(X, Z, y) && !this.solid(X, Z, .45, y, this.me)) return", "to": "if (this.dry(X, Z, y)) return", "check": "whoever comes down stands outside"},
+  {"file": "src/above.js", "from": "V.set(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, .5)", "to": "V.set(px / innerWidth * 2 - 1, py / innerHeight * 2 - 1, .5)", "check": "a touch from above finds"},
+  {"file": "src/sim.js", "from": "if (!q) return null; const a = Math.atan2(x - q.x", "to": "const a = Math.atan2(x - q.x", "check": "whoever comes down stands outside"}
 ]

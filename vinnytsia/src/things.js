@@ -1,7 +1,7 @@
 // Street furniture: kerbs, lamps, fences, benches, stops, signals; tram rails and wires.
 import * as T from 'three';
 import { B, along, floor, ht, lit, lane } from './world.js';
-import { Shape, canvas, glowing, plain, share, texture } from './kit.js';
+import { Shape, U, canvas, glowing, plain, share, texture } from './kit.js';
 import { frameOf } from './toybox.js';
 
 let M; const mats = () => M ||= { steel: plain({ roughness: .55, metalness: .35 }), stone: stone(), glow: new T.MeshBasicMaterial({ color: '#8d8a84', toneMapped: false }), wire: new T.LineBasicMaterial({ color: '#0c0d0e' }), rail: new T.MeshStandardMaterial({ color: '#77736d', roughness: .28, metalness: .9, side: T.DoubleSide }) };
@@ -9,6 +9,10 @@ const stone = () => { const m = plain({ roughness: .92, side: T.DoubleSide }); m
 export const lightStreets = k => { mats().glow.color.setRGB(.30 + 26 * k, .29 + 18.5 * k, .28 + 10.5 * k); };
 
 let lampG; const lamp = () => { if (lampG) return lampG; const s = new Shape(), h = new Shape(), c = '#565d5f'; s.lathe([[.17, -.3], [.17, .5], [.1, .62], [.075, 7.2], [.05, 7.6]], 8, 0, 0, 0, c); let p = [7.5, 0]; for (let i = 1; i <= 6; i++) { const t = i / 6 * 1.45, q = [7.5 + Math.sin(t) * .75, (1 - Math.cos(t)) * 1.5]; s.box(.07, .07, Math.hypot(q[0] - p[0], q[1] - p[1]) + .04, 0, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, c, { tilt: -Math.atan2(q[0] - p[0], q[1] - p[1]) }); p = q; } s.box(.26, .09, .74, 0, 8.24, 1.62, c); h.box(.2, .03, .6, 0, 8.18, 1.62, '#ffffff'); return lampG = [s.geometry(), h.geometry()]; };
+/** The old posts of Soborna: a wide ribbed foot, two steps, a curved arm; in the warm months two baskets of flowers. */
+let oldG; const oldLamp = () => { if (oldG) return oldG; const s = new Shape(), h = new Shape(), c = '#84898a'; s.lathe([[.40, -.3], [.40, .16], [.33, .22], [.30, 1.30], [.35, 1.36], [.35, 1.46], [.20, 1.62], [.15, 1.74], [.145, 4.0], [.19, 4.05], [.19, 4.16], [.11, 4.26], [.10, 7.3], [.14, 7.35], [.14, 7.46], [.06, 7.6], [.05, 8.3]], 12, 0, 0, 0, c); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; s.box(.07, 1.06, .07, Math.sin(a) * .32, .76, Math.cos(a) * .32, '#8f9495', { turn: a }); }
+  let p = [8.2, 0]; for (let i = 1; i <= 7; i++) { const t = i / 7 * 1.75, q = [8.2 + Math.sin(t) * .8, (1 - Math.cos(t)) * 1.35]; s.box(.06, .06, Math.hypot(q[0] - p[0], q[1] - p[1]) + .04, 0, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, c, { tilt: -Math.atan2(q[0] - p[0], q[1] - p[1]) }); p = q; } s.box(.27, .10, .62, 0, 8.93, 1.80, '#5d6264'); h.box(.2, .03, .5, 0, 8.87, 1.80, '#ffffff');
+  if (U.grass.value > .5) for (const e of [-1, 1]) { s.box(.5, .04, .04, e * .3, 3.42, 0, c); s.lathe([[.0, 3.12], [.24, 3.2], [.30, 3.40]], 10, e * .56, 0, 0, '#3d4a38'); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = .30 * Math.sqrt((i + .5) / 14) + .05; s.box(.13, .11, .13, e * .56 + Math.sin(a) * r, 3.44 - r * .28 + (i % 3) * .03, Math.cos(a) * r, ['#c2356b', '#4f7a3a', '#d9628f', '#47703a'][i % 4], { turn: a }); } } return oldG = [s.geometry(), h.geometry()]; };
 const many = (g, m, l, f, shadow = true) => { const k = new T.InstancedMesh(g, m, l.length), o = new T.Object3D(); l.forEach((v, i) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); f(o, v, i); o.updateMatrix(); k.setMatrixAt(i, o.matrix); }); k.castShadow = shadow; k.receiveShadow = shadow; k.computeBoundingSphere(); return k; };
 const signC = () => { const [c, g] = canvas(128); g.fillStyle = '#1f5fae'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff'; g.fillRect(18, 18, 92, 92); g.fillStyle = '#1f2a36'; g.font = '700 74px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Т', 64, 68); return texture(c); };
 
@@ -36,7 +40,7 @@ export function* thingsOf(s) {
   if (S.p.length) g.add(S.mesh(m.steel)); if (K.p.length) g.add(K.mesh(m.stone)); yield;
   if (near.length) g.add(many(new T.PlaneGeometry(1, 1), M.pane ||= new T.MeshStandardMaterial({ color: '#a9c3cc', transparent: true, opacity: .35, roughness: .08, metalness: .3, side: T.DoubleSide, depthWrite: false }), near, (o, v) => { o.position.set(v[0], v[1], v[2]); o.rotation.y = v[3]; o.scale.set(v[4], v[5], 1); }, false));
   if (sg.length) g.add(many(new T.PlaneGeometry(.62, .62), M.sign ||= new T.MeshStandardMaterial({ map: signC(), side: T.DoubleSide, roughness: .5 }), sg, (o, v) => { o.position.set(v[0], v[2] + 2.75, v[1]); o.rotation.y = v[3]; }));
-  if (s.lamps.length) { const [a, b] = lamp(), f = (o, v) => { o.position.set(v[0], ht(v[0], v[1]), v[1]); o.rotation.y = v[2]; }; g.add(g.userData.poles = many(a, m.steel, s.lamps, f), g.userData.heads = many(b, m.glow, s.lamps, f, false)); }
+  if (s.lamps.length) { g.userData.poles = []; for (const old of [false, true]) { const l = s.lamps.filter(v => !!v.old === old); if (!l.length) continue; const [a, b] = old ? oldLamp() : lamp(), f = (o, v) => { o.position.set(v[0], ht(v[0], v[1]), v[1]); o.rotation.y = v[2]; }, p = many(a, m.steel, l, f), h = many(b, m.glow, l, f, false); g.userData.poles.push([l, p, h]); g.add(p, h); } }
   g.userData.signals = sig.map(v => ({ v, g: [...B.signal.values()].reduce((b, q) => { const d = Math.hypot(q.x - v[0], q.z - v[2]); return !b || d < b.d ? { d, q } : b; }, null)?.q })); const w = []; for (const v of s.lamps) { let best = null; for (const q of wired(v[0], v[1])) { const d = Math.hypot(q[0] - v[0], q[2] - v[1]); if (d < 13 && (!best || d > best.d)) best = { q, d }; } if (best) w.push(v[0], ht(v[0], v[1]) + 6.7, v[1], best.q[0], best.q[1] + .2, best.q[2]); } if (w.length) { const L = new T.BufferGeometry(); L.setAttribute('position', new T.Float32BufferAttribute(w, 3)); g.add(new T.LineSegments(L, m.wire)); }
   return g;
 }
@@ -57,8 +61,8 @@ export const rails = () => {
 };
 /** A lamp that a car has knocked over: it falls the way it was hit. True while it still moves. */
 const F = new T.Object3D(), AX = new T.Vector3(); export function fall(s, g, post, t) {
-  const i = s.lamps.findIndex(l => l.post === post), v = s.lamps[i]; if (i < 0 || !g.userData.poles) return false; const k = Math.max(0, t - post.down.t), a = Math.min(1.53, k * k * 1.5 + k * .1), q = post.down.a; F.position.set(v[0], ht(v[0], v[1]), v[1]); F.rotation.set(0, v[2], 0); F.updateMatrix(); const M = new T.Matrix4().makeRotationAxis(AX.set(Math.cos(q), 0, -Math.sin(q)), a), P = new T.Matrix4().makeTranslation(v[0], F.position.y, v[1]), N = new T.Matrix4().makeTranslation(-v[0], -F.position.y, -v[1]); F.matrix.premultiply(N).premultiply(M).premultiply(P);
-  g.userData.poles.setMatrixAt(i, F.matrix); g.userData.poles.instanceMatrix.needsUpdate = true; F.scale.setScalar(0); F.updateMatrix(); g.userData.heads.setMatrixAt(i, F.matrix); g.userData.heads.instanceMatrix.needsUpdate = true; F.scale.setScalar(1); return a < 1.53;
+  const own = g.userData.poles?.find(([l]) => l.some(v => v.post === post)); if (!own) return false; const [l, poles, heads] = own, i = l.findIndex(v => v.post === post), v = l[i]; const k = Math.max(0, t - post.down.t), a = Math.min(1.53, k * k * 1.5 + k * .1), q = post.down.a; F.position.set(v[0], ht(v[0], v[1]), v[1]); F.rotation.set(0, v[2], 0); F.updateMatrix(); const M = new T.Matrix4().makeRotationAxis(AX.set(Math.cos(q), 0, -Math.sin(q)), a), P = new T.Matrix4().makeTranslation(v[0], F.position.y, v[1]), N = new T.Matrix4().makeTranslation(-v[0], -F.position.y, -v[1]); F.matrix.premultiply(N).premultiply(M).premultiply(P);
+  poles.setMatrixAt(i, F.matrix); poles.instanceMatrix.needsUpdate = true; F.scale.setScalar(0); F.updateMatrix(); heads.setMatrixAt(i, F.matrix); heads.instanceMatrix.needsUpdate = true; F.scale.setScalar(1); return a < 1.53;
 }
 /** The lenses of the traffic lights around us, and the bins, which can be kicked about. */
 export class Street {

@@ -228,7 +228,7 @@ export function addSquare(key, v) {
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], trunk(s.t[k], s.t[k + 1], s.t[k + 2]), 'tree');
   for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
-  streetThings(s); swingsOf(s);
+  streetThings(s); swingsOf(s); lindens(s);
   return s;
 }
 const wall = (s, x0, z0, x1, z1, solid) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l > .05) spread(walls, x0, z0, x1, z1, 1.8, [x0, z0, x1, z1, -(z1 - z0) / l, (x1 - x0) / l, l, solid, s.key, solid === 1 ? doorIn(s.key, x0, z0, x1, z1) : null], s); };
@@ -244,8 +244,12 @@ export function holes(s, b, k) {
 export const within2 = (a, x, z) => { let q = false; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > z) !== (a[j + 1] > z) && x < (a[j] - a[i]) * (z - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) q = !q; return q; };
 /** The archway over this point, or null. */
 export function gateAt(x, z) { for (const g of near(gates, x, z)) if (x >= g.box[0] && x <= g.box[1] && z >= g.box[2] && z <= g.box[3] && within2(g.a, x, z)) return g; return null; }
-/** What grows here, by its place in KINDS of trees.js: linden, maple, poplar, spruce, birch, horse chestnut. */
-export const treeKind = (x, z, h) => { const r = rnd(x * .7 + z); return h > 13 && r < .15 ? 2 : r > .94 ? 3 : r > .80 ? 4 : r > .42 ? r < .58 && h > 6 ? 5 : 1 : 0; };
+/** The part of Soborna, № 34 to 71, that was put together from photographs down to its trees, posts and stones. */
+export const trueStreet = (e, x) => x > -622 && x < -258 && B.names[e.name]?.[0] === 'Соборна вулиця';
+/** The height that marks a clipped street linden: no tree of the map has it. */
+export const CLIP = 4.567;
+/** What grows here, by its place in KINDS of trees.js: linden, maple, poplar, spruce, birch, horse chestnut, clipped linden. */
+export const treeKind = (x, z, h) => { if (h === CLIP) return 6; const r = rnd(x * .7 + z); return h > 13 && r < .15 ? 2 : r > .94 ? 3 : r > .80 ? 4 : r > .42 ? r < .58 && h > 6 ? 5 : 1 : 0; };
 /** A tree of the height map as it is drawn: how high, how much slimmer or wider than its kind, and how wide the crown of a horse chestnut of that height is. */
 export const tall = h => h * 1.08 + 1, girth = (x, z) => .88 + rnd(x * 3.1 + z) * .28, broad = H => Math.min(H, 3.4 + H * .5);
 const trunk = (x, z, h) => treeKind(x, z, h) === 5 ? girth(x, z) * broad(tall(h)) * (.0248 + .00046 * tall(h)) : clamp(h * .018, .14, .42); // the chestnut's is thick, and its foot reaches higher on a tall one: this is as wide as one sees it at a metre
@@ -263,7 +267,7 @@ function streetThings(s) {
     if (e.bridge || e.len < 12) continue;
     if (e.cls !== 'service' && !e.dirt) for (let d = 9, k = 0; d < e.len - 6; d += e.rank < 5 ? 31 : 38, k++) {
       const q = along(e, d), side = k % 2 ? 1 : -1, o = e.w / 2 + .75, x = q.x - Math.cos(q.a) * o * side, z = q.z + Math.sin(q.a) * o * side;
-      if (mine(x, z) && !inside(x, z) && roadAt(x, z).gap > .3 && railAt(x, z) > 2) { const l = [x, z, q.a + (side > 0 ? Math.PI / 2 : -Math.PI / 2)]; l.post = post(s, x, z, .13, 'lamp', { lamp: l, sq: s }); s.lamps.push(l); }
+      if (mine(x, z) && !inside(x, z) && roadAt(x, z).gap > .3 && railAt(x, z) > 2) { const l = [x, z, q.a + (side > 0 ? Math.PI / 2 : -Math.PI / 2)]; l.old = trueStreet(e, x); l.post = post(s, x, z, .13, 'lamp', { lamp: l, sq: s }); s.lamps.push(l); }
       if (e.rank < 6 && k % 3 === 1) { const x = q.x + Math.cos(q.a) * (o + .5) * side, z = q.z - Math.sin(q.a) * (o + .5) * side; if (mine(x, z) && !inside(x, z) && roadAt(x, z).gap > .6 && ht(x, z) > .3 && railAt(x, z) > 2) s.bins.push([x, z, q.a]); }
     }
     if (['residential', 'service', 'living_street', 'unclassified'].includes(e.cls) && !e.dirt) for (let d = 14, k = 0; d < e.len - 14; d += 7.5, k++) {
@@ -278,6 +282,14 @@ function streetThings(s) {
   s.bins = s.bins.filter(([x, z]) => mine(x, z) && !inside(x, z)).map(([x, z, a]) => ({ kind: 'bin', x, z, a, y: ht(x, z) }));
 }
 
+/** Clipped lindens along the kerb of the true street, on the line of the lamps, so that who walks there passes behind them. Real trees stand there one by a house; the exact spot of each is ours. */
+function lindens(s) {
+  const T = B.tile, add = []; for (const e of B.by.get(s.key) || []) for (let d = 6; d < e.len - 5; d += 9.5) for (const side of [-1, 1]) {
+    const q = along(e, d + side * 1.6), o = (e.w / 2 + .8) * side, x = q.x - Math.cos(q.a) * o, z = q.z + Math.sin(q.a) * o; if (!trueStreet(e, x) || x < s.x0 || x >= s.x0 + T || z < s.z0 || z >= s.z0 + T) continue;
+    let free = roadAt(x, z).gap > .5 && tramAt(x, z) > 2.2 && !touch(x, z, 1.5, 99).length; for (let a = 0; a < 6.2 && free; a += .785) if (inside(x + Math.sin(a) * 2.2, z + Math.cos(a) * 2.2)) free = false;
+    if (free && ![...s.bins, ...s.parked, ...s.prop.map(p => ({ x: p[1], z: p[2], r: p[0] === 'zebra' ? 4 : p[0] === 'bus' ? 4.5 : 2.5 }))].some(p => Math.hypot(p.x - x, p.z - z) < (p.r || 2))) add.push(x, z, CLIP); }
+  for (let i = 0; i < add.length; i += 3) post(s, add[i], add[i + 1], trunk(add[i], add[i + 1], CLIP), 'tree'); if (add.length) s.t = [...s.t, ...add];
+}
 /** A swing of the yards: height of its bar, length of its chains, how far from the middle its two seats hang, half the width of the frame, how far its legs stand out. */
 export const SWING = { bar: 2.35, rope: 1.8, apart: .62, wide: 1.45, foot: .8 };
 /** Two swings on every playground of the map with room for them: nothing stands where they fly, and no street or path runs through. Last of all, so that nothing else in the square moves because of them. The place is ours, the playground is real. */

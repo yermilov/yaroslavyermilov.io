@@ -5,7 +5,7 @@ in which 10.8 × 8.4 km of Vinnytsia are built by code from open map data. There
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
 talk to them, go into a grocery, a bakery, a cafe or a bookshop, buy something and sit down. On the playgrounds of the map stand swings one can swing on, and flat stones skip over the
 Southern Buh; nobody counts how high or how many times. The hour and the weather are those of
-the real city at this moment. Trains call at the railway station, and people wait for them, get in and get out. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
+the real city at this moment. Trains call at the railway station, and people wait for them, get in and get out. One can also rise above the city, move it by hand, turn it and come down in front of any house, and colour all 47 256 houses by what is really known of them. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
 plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted, and the horse chestnut was grown by TreeGen
 (`models/NOTICE.md`). The four shops are invented: their houses are real, the names and the insides are not. So is the timetable of the trains.
 Photos on Wikimedia Commons were only looked at. Monuments and murals are our own simple drawings after the title
@@ -25,6 +25,7 @@ G=../apps/web/public/lab/vinnytsia
 node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # the real page, real keys
 TOUCH=1 DPR=2 node tools/shot.mjs $G OUT tools/play.mjs 390x700 "lang=en&touch"
 URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/play.mjs 1280x800   # inside the site
+node tools/shot.mjs $G OUT tools/above.mjs 1280x800                        # the view from above and the coloured houses with real events, then their buttons at every window size; also TOUCH=1 390x640 touch, SWEEP=0
 node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # into every shop with real keys: buy, sit, leave, the shut door at night; also TOUCH=1, ONLY=cafe
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 DAY=rain+snow ONLY=soborna,drive node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step          # pictures by weather and place
@@ -60,6 +61,8 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/models.js`, `skin.js`, `people.js`, `cars.js`, `bikes.js`, `trams.js` | reading the packed models; bodies from distance fields (umbrellas, the dog); people and their clothes by weather; vehicles |
 | `models/*.py` | free models → `cars.js`, `people.js` and `rooms.js` of the page (Blender, then `pack.py`) |
 | `models/chestnut.mjs` | a tree of TreeGen → `src/chestnut.js`: places of its branches and leaves, and one picture; the page never loads TreeGen |
+| `src/truth.js`, `tools/truth.mjs` | what is known of a house and what was guessed: the marks, their colours and words; the tool that writes `tiles/truth.js` |
+| `src/above.js` | the view from above: camera, hand, the house under a finger, houses in the colours of what is known |
 | `src/view.js`, `chart.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
 `world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
@@ -71,6 +74,7 @@ browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles ar
 1. In `zone.json` widen `columns` or `rows`. A square is 400 m; column 0, row 0 starts at `origin`.
 2. `python3 -m venv VENV && VENV/bin/pip install numpy scipy shapely rasterio pillow`, then
    `VENV/bin/python bake.py --cache CACHE`. The first run downloads the data, the next ones take two minutes.
+   Then `node tools/truth.mjs`: it asks Overpass which houses have a height or storeys written on the map.
 3. `tools/check.sh`: every sight must be reachable, nothing may stand on a street.
    Trams need two track lines that meet at both ends. Without such a pair the city has no trams, and
    `check.mjs` fails.
@@ -250,7 +254,8 @@ A house is one line in `src/soborna.js` or `src/streets.js`: its OpenStreetMap w
 row of letters for each floor (`w` window, `p` pair, `s` shop, `D` door, `b` iron balcony after a letter, and so on).
 `front.js` builds walls, windows, balconies, columns, gables and turrets from it. Look at public photographs of the
 address, write the line, look at it with `tools/fronts.mjs`. `check.mjs "described by hand"` tells when a number, a side
-or a letter is wrong. The rest of the city gets its fronts from the shader in `build.js`.
+or a letter is wrong. Write `seen: 1` when the photographs show the house only once or from the side, and `seen: 0` when none does and
+the front is a guess: the coloured map tells everybody so. The rest of the city gets its fronts from the shader in `build.js`.
 
 ## Another kind of tree
 

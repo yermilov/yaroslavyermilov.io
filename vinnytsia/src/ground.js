@@ -1,6 +1,6 @@
 // The ground: near us a mesh every 4 m with real surfaces chosen by a drawn plan of streets, pavements and lawns; far away one coarse sheet of the whole city.
 import * as T from 'three';
-import { B, along, deck, ht, rnd } from './world.js';
+import { B, along, deck, ht, rnd, trueStreet } from './world.js';
 import { RIPPLE, canvas, share, texture } from './kit.js';
 import { TEX } from './tex.js';
 
@@ -18,7 +18,7 @@ vec3 c=g,n=gn;float rough=.95,dry=0.,flatness=0.;
 if(e>.003){vec3 q,w;lay(p*.45,8.,q,w);vec3 z=q*tint*.62*(.8+.4*mdm);c=mix(c,z,e);n=mix(n,w,e);rough=mix(rough,.92,e);}
 if(v>.003){vec3 q,w;float plaza=step(tint.b*1.02,tint.r*.78);if(plaza>.5)lay(p*.40,4.,q,w);else{q=tone(p*.52,2.);w=bump(p*.52,2.);}vec3 z=q*tint*(.80+.4*big)*(.9+.2*mdm);c=mix(c,z,v);n=mix(n,w,v);rough=mix(rough,.84,v);flatness=max(flatness,v*.35);}
 if(r>.003){vec3 q,w,q2,w2;lay(p*.33,0.,q,w);lay(p*.29,1.,q2,w2);float old=smoothstep(.42,.6,n2(p*.07+3.)*.7+n2(p*.5)*.3),cut=step(.90,h12(floor(p*vec2(.13,.21)+.4*mdm)));vec3 z=mix(q,q2,old)*tint*(.74+.42*big+.16*mdm)*(1.-.24*cut);w=mix(w,w2,old);
-vec2 cr=p*.55+vec2(n2(p*1.1),n2(p*1.1+9.))*1.6;float vein=abs(n2(cr)-.5);z*=1.-.55*near*old*smoothstep(.016,.004,vein);c=mix(c,z,r);n=mix(n,w,r);rough=mix(rough,.80,r);flatness=max(flatness,r);}
+vec2 cr=p*.55+vec2(n2(p*1.1),n2(p*1.1+9.))*1.6;float vein=abs(n2(cr)-.5);z*=1.-.55*near*old*smoothstep(.016,.004,vein);float sett=smoothstep(.4,.6,k.b);if(sett>.01){/* cobbles in rows across the street */vec2 u=mat2(.968,.25,-.25,.968)*p*vec2(4.6,6.6);u.x+=.5*mod(floor(u.y),2.)+.3*n2(p*1.7);u.y+=.25*n2(p*2.1+5.);vec2 i=floor(u),f=fract(u)-.5;float h=h12(i),lod=smoothstep(.55,.12,max(length(dFdx(u)),length(dFdy(u)))),d=max(abs(f.x)*1.02,abs(f.y)*1.06),joint=smoothstep(.36,.49,d);vec3 s=tint*(1.05+.55*(h-.5)*lod)*mix(vec3(1.),vec3(1.10,1.02,.92),h12(i+3.)*.6)*(.84+.3*big)*mix(.78,1.-.62*joint,lod);z=mix(z,s,sett);w=mix(w,vec3(-f*.6*lod*smoothstep(.1,.45,d),.5),sett);}c=mix(c,z,r);n=mix(n,w,r);rough=mix(rough,.80,r);flatness=max(flatness,r);}
 c*=1.-.16*mid*(1.-near)*0.;diffuseColor.rgb=c;gTilt=-n.xy*(.9+.3*near)*mix(1.,.7,flatness);gRough=rough;
 float low=smoothstep(.52,.72,n2(p*.13+31.)*.62+n2(p*.61)*.38+(.5-n.z)*.22)*flatness,pool=smoothstep(.34,.62,uWet*(.55+low*.75)-.16)*step(.2,uWet)*low*(1.-uSnow),film=uWet*flatness*(1.-uSnow*.8);
 diffuseColor.rgb*=mix(1.,.62,pool);gTilt*=(1.-pool)*(1.-.25*film);gRough=mix(gRough,.12,pool);gMirror=max(film*(.60+.10*n.z),pool);if(uSnow>.01&&r>.01){float tr=smoothstep(.94,.84,k.r)*r,sl=smoothstep(.35,.75,n2(p*vec2(.35,.35))*.6+n2(p*2.7)*.4);gDry=clamp(tr*(.55+.45*sl)+r*.42*sl,0.,1.);diffuseColor.rgb*=1.-.35*gDry;gRough=mix(gRough,.55,gDry);}
@@ -37,11 +37,13 @@ function* paint(s, P) {
   for (const c of [g, q]) c.lineCap = c.lineJoin = 'round'; g.fillStyle = '#7c7d5c'; g.fillRect(s.x0, s.z0, T0, T0); q.fillStyle = '#000'; q.fillRect(s.x0, s.z0, T0, T0);
   for (const [kind, a, holes] of s.area) { path(a); for (const h of holes) for (const c of [g, q]) { for (let i = 0; i < h.length; i += 2) c[i ? 'lineTo' : 'moveTo'](h[i], h[i + 1]); c.closePath(); } g.fillStyle = AREAS[kind][0]; q.fillStyle = AREAS[kind][1]; g.fill('evenodd'); q.fill('evenodd'); }
   yield; for (const b of s.b) if (b[4] !== 2 && b[4] !== 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(4.2, '#8d877d', '#0f0'); } else if (b[4] === 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(2.2, '#8a8478', '#0f0'); }
-  yield; const near = streets(s, 25); for (const [kind, w, a] of s.path) { path(a); if (kind === 1) stroke(w, '#9a8a6a', '#00f'); else stroke(w + .2, kind === 2 ? '#a19c92' : '#9a9286', '#0f0'); }
+  yield; const near = streets(s, 25), stones = near.filter(e => trueStreet(e, along(e, e.len / 2).x)); for (const e of stones) { path(e.p, 3); stroke(e.w + 17, '#97908a', '#0f0'); } // here the pavement goes on to the walls for (const [kind, w, a] of s.path) { path(a); if (kind === 1) stroke(w, '#9a8a6a', '#00f'); else stroke(w + .2, kind === 2 ? '#a19c92' : '#9a9286', '#0f0'); }
   for (const e of near) if (e.cls !== 'service' && !e.dirt) { path(e.p, 3); stroke(e.w + 5, e.rank < 5 ? '#97908a' : '#8f8980', '#0f0'); }
   yield; for (const e of near) { path(e.p, 3); if (e.dirt) stroke(e.w, '#8f8066', '#00f'); else stroke(e.w, e.cls === 'service' ? '#626164' : e.rank < 5 ? '#4a4b50' : '#55555a', '#f00'); }
-  for (const e of near) if (e.cls !== 'service' && !e.dirt) for (const o of e.w > 9 ? [-e.w * .37, -e.w * .13, e.w * .13, e.w * .37] : [-e.w * .22, e.w * .22]) { path(shift(e, o)); stroke(.8, 'rgba(24,24,28,.14)', '#cc0000'); }
-  for (const l of B.lines) if (passes(l.p, s, 10)) { path(l.p, 3); stroke(2.2, 'rgba(120,112,104,.55)'); } yield; return [ct, ck];
+  for (const e of stones) { path(e.p, 3); stroke(e.w, '#7b7974', '#f0f'); }
+  for (const e of near) if (e.cls !== 'service' && !e.dirt) for (const o of e.w > 9 ? [-e.w * .37, -e.w * .13, e.w * .13, e.w * .37] : [-e.w * .22, e.w * .22]) { path(shift(e, o)); stroke(.8, 'rgba(24,24,28,.14)', stones.includes(e) ? '#cc00ff' : '#cc0000'); }
+  for (const l of B.lines) if (passes(l.p, s, 10)) { path(l.p, 3); stroke(2.2, 'rgba(120,112,104,.55)'); if (stones.length) { q.globalCompositeOperation = 'darken'; q.lineWidth = 1.9; q.strokeStyle = '#ff0'; q.stroke(); q.globalCompositeOperation = 'source-over'; } } // between the rails there are smooth slabs, no cobbles
+  yield; return [ct, ck];
 }
 const passes = (p, s, r) => { for (let i = 0; i < p.length; i += 3) if (p[i] > s.x0 - r && p[i] < s.x0 + B.tile + r && p[i + 1] > s.z0 - r && p[i + 1] < s.z0 + B.tile + r) return true; return false; };
 export const streets = (s, r) => (B.by.get(s.key) || []).filter(e => { if (e.bridge) { const q = along(e, e.len / 2); if (deck(q.x, q.z)) return false; } return r > 0 ? true : passes(e.p, s, r); }).sort((a, b) => b.rank - a.rank);
