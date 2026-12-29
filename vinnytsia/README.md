@@ -19,6 +19,7 @@ tools/check.sh                             # the rules, with bots, in up to eigh
 node tools/check.mjs "tram"                # only the checks with this in their name
 node tools/broken.mjs --named              # breaks the rules of tools/broken.json one by one in a copy: every check named there must turn red
 HOURLY=1 node tools/cross.mjs 24           # a day of bots at the described crossings: red lights run, wrong lanes, blows, who waits how long. `node tools/cross.mjs 1 kali` for one of them, FROM=15 for the hour to start at, ALL=1 for every case
+node tools/walk.mjs                        # a robot walks all 600 km of footpaths, the bridges and the doors of the shops: every place that holds one up, in half a minute. AT=-271,510 for what is near a point, SAVE=1 after a repair
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
 node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # the real page, real keys
@@ -198,6 +199,26 @@ So the three crossings do not yet pass a day without a contact, and what is miss
 rule for two trams whose rails run together, a bus that turns left and waits for the bus that comes straight on, a
 phase for the walkers at the exits of the square, a driver who also sees what is straight before his bumper while he
 turns, and somebody on a bicycle who looks back.
+
+## A robot on foot
+
+`tools/walk.mjs` holds the keys of a person and walks every footpath of the map (`path` in a tile), both pavements of the three bridges there and
+back, and through the doors of the shops, with the rules of `src/sim.js` and nothing of its own. The town is empty of people and traffic; parked cars
+stay. It lists where one is stopped (`blocked`), has to step aside (`around`), is lifted or dropped by more than 19 cm (`step`, `fall`), stands in a wall
+(`house`) or goes far below a bridge (`under`), each with its place in metres and what stood there. After a stop it is set down behind the thing and
+goes on, so one run lists everything. It sees no picture, and it does not walk the pavements of ordinary streets nor up to the doors of houses.
+
+What is known stands in `tools/walk.json`. A place that is not there makes the tool and `check.mjs "a robot walks"` (the middle of the city, about ten
+seconds) fail. After a new bake run the tool, look at what is new, and only then write the list anew with `SAVE=1`. On 29.12.2026 it held 130 places:
+
+- **The bridge of Chornovola Street has no deck.** 233 m of a main street and both its pavements lead down to the bed of the Southern Buh, 3.2 m under
+  water, while the route on the map leads over it; a car that drives there is carried back. `bridges` in `zone.json` names two bridges, and this is not one of them.
+- 84 fences cross a footpath with no gate, and 15 paths lead into a house.
+- Whoever walks under the end of a bridge with less than three metres above the feet is lifted on top of it (`floor` in `world.js`), at two places.
+- The deck of the Central Bridge ends 0.5 to 0.9 m above the ground beside it: three drops and two steps up at its corners.
+- Four footbridges over a hollow are only drawn on the ground of the hollow, 3.7 to 6.8 m below where they should be.
+
+And 215 times one has to step round something, 206 of them a car parked on the path.
 
 ## Trains
 

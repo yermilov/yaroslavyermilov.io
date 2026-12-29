@@ -133,5 +133,9 @@
   {"file": "src/toys.js", "from": " || roadAt(m.x, m.z).gap < .3) return false;", "to": ") return false;", "check": "a stone is offered at the water only"},
   {"file": "src/toys.js", "from": "for (let d = .8; d < 9; d += .8)", "to": "for (let d = .8; d < 2; d += .8)", "check": "one may throw from every bank"},
   {"file": "src/sim.js", "from": "m.air = false; m.vy = 0; m.leap = null; return this.tumble(m);", "to": "m.leap = null; return this.tumble(m);", "check": "a throw or a leap that is broken off"},
-  {"file": "src/toys.js", "from": "m.y > 3.4 || deck(m.x, m.z) || roadAt", "to": "roadAt", "check": "a stone is offered at the water only"}
+  {"file": "src/toys.js", "from": "m.y > 3.4 || deck(m.x, m.z) || roadAt", "to": "roadAt", "check": "a stone is offered at the water only"},
+  {"file": "src/world.js", "from": "  streetThings(s); swingsOf(s);\n  return s;", "to": "  streetThings(s); swingsOf(s); if (key === '0_0') { const [, , a] = s.path.find(p => p[2].length > 5); wall(s, a[2] - 6, a[3] - 6, a[2] + 6, a[3] + 6, 0); wall(s, a[2] - 6, a[3] + 6, a[2] + 6, a[3] - 6, 0); }\n  return s;", "check": "a robot walks the footpaths"},
+  {"file": "src/world.js", "from": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }", "to": "return d && y > d.y - 2.6 && d.y > g - .5 && !(Math.abs(z - 450) < 1.5) ? d.y : g; }", "check": "a robot walks the footpaths"},
+  {"file": "src/rooms.js", "from": "if (abs(u - d.u) > d.w / 2 || v < -R.T - 1.5) return null; const out = [];", "to": "if (abs(u - d.u) < d.w || v < -R.T - 1.5) return null; const out = [];", "check": "a robot walks the footpaths"},
+  {"file": "src/world.js", "from": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }", "to": "return d && y > d.y - 2.6 && d.y > g - .5 ? d.y - (z > 440 && z < 460 ? 1.2 : 0) : g; }", "check": "a robot walks the footpaths"}
 ]
