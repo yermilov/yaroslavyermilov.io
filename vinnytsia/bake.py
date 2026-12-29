@@ -598,7 +598,7 @@ for i, (kind, uk, en, *at_) in [*Z['monuments'].items(), *Z['murals'].items()]:
 print(len(sights), 'monuments and murals')
 
 # --- names: shops, cafes, parks. Each gets a place on the wall for its sign and a point in front of its door --------
-walls = shapely.STRtree([h[0] for h in housed]); solids = unary_union(solid); shapely.prepare(solids); taken = collections.defaultdict(list); poi = []
+walls = shapely.STRtree([h[0] for h in housed]); solids = unary_union(solid); shapely.prepare(solids); taken = collections.defaultdict(list); poi = []; hours = {}   # hours: every different opening_hours of the map once, a place holds its number
 strolls = shapely.STRtree([lines[i] for i in lines] + [LineString(geom(e)) for e in E if e['type'] == 'way' and T(e).get('highway') in ('footway', 'pedestrian', 'path', 'steps') and len(e['geometry']) > 1]); seen_poi = set()
 for e in sorted(E, key=lambda e: e['type'] != 'node'):
     t = T(e); n = t.get('name:uk') or t.get('name', ''); a_, s_ = t.get('amenity'), t.get('shop')
@@ -626,6 +626,7 @@ for e in sorted(E, key=lambda e: e['type'] != 'node'):
     if best:
         _, sq, bi, q, w, need, door, free_ = best; row_[3:5] = [round(float(v), 1) for v in door]
         if free_: taken[sq, bi, q].append((w, need)); tile[sq].setdefault('sign', []).append([len(poi), bi, q, round(w, 1), round(need, 1)])
+    if t.get('opening_hours', '').strip(): row_.append(hours.setdefault(t['opening_hours'].strip(), len(hours)))   # as the map has it; src/hours.js reads it, and where there is none says what such a place usually keeps
     poi.append(row_)
 # two names that nobody in the city uses for a place to walk
 district = [[T(e).get('name:uk') or T(e)['name'], T(e).get('name:en') or latin(T(e)['name']), *(round(v) for v in m(e['lat'], e['lon']))] for e in E
@@ -800,7 +801,7 @@ K = 5; coarse = Y[::K, ::K]; size = 0; n = TILE // G + 1
 clip = lambda g: [[flat(p.exterior.coords[:-1]), [flat(h.coords[:-1]) for h in p.interiors if Polygon(h).area > 30]] for p in parts(g) if p.geom_type == 'Polygon']
 size += write('base', 'base', dict(
     origin=[LAT, LON], tile=TILE, squares=[f'{i}_{j}' for i, j in SQ], box=[X0, X1, Z0, Z1], rim=[FX0, FX1, FZ0, FZ1],
-    ground=dict(step=G * K, w=coarse.shape[1], h=coarse.shape[0], y=steps(coarse)), land=land, art=[*sights.values()], poi=poi, district=district,
+    ground=dict(step=G * K, w=coarse.shape[1], h=coarse.shape[0], y=steps(coarse)), land=land, art=[*sights.values()], poi=poi, hours=list(hours), district=district,
     lights=[[round(v, 1) for v in m(e['lat'], e['lon'])] for e in E if e['type'] == 'node' and (T(e).get('highway') == 'traffic_signals' or T(e).get('crossing') == 'traffic_signals')],
     river=clip(river.simplify(.6)), ponds=[[*clip(p.simplify(.5))[0], round(float(Y[w][q].min()) + .5, 2) if q.any() else round(float(at(p.centroid.x, p.centroid.y)[0]), 2)] for p in WATERS if p is not river for w, q in [pool(p)]],
     names=names, cls=CLS, nodes=len(node_no), edges=edges, bridges=bridges, tracks=[k[2] for k in tracks], railway=[flat(g.simplify(.15).coords) for g in railway], routes=routes_, trains=dict(lines=train_lines, quay=quay, masts=masts, stop=RAIL['stop'], roofs=[flat(geom(next(e for e in E if e['type'] == 'way' and e['id'] == i))[:-1]) for i in RAIL['roofs']]), stops=stops, city=bus_lines, halts=halts, marks=marks, raft=raft))
@@ -809,4 +810,4 @@ for (i, j), v in tile.items():
     c, r = (i * TILE - FX0) // G, (j * TILE - FZ0) // G
     v['y'] = steps(Y[r:r + n, c:c + n]); size += write(f'{i}_{j}', 'square', v)
 print(f'{sum(len(v["b"]) for v in tile.values())} buildings here and {len(B)} with the rim, heights from {dict(source)}; {len(edges)} street pieces, '
-      f'{len(poi)} names, {len(district)} districts, {len(tracks)} tracks, {len(stops)} stops, {len(trees)} trees; river at {LEVEL:.0f} m, ground {Y.min():.0f} to {Y.max():.0f} m; landmarks {list(marks)}; {size / 1e6:.1f} MB')
+      f'{len(poi)} names, {sum(len(r) > 5 for r in poi)} of them with hours in {len(hours)} ways, {len(district)} districts, {len(tracks)} tracks, {len(stops)} stops, {len(trees)} trees; river at {LEVEL:.0f} m, ground {Y.min():.0f} to {Y.max():.0f} m; landmarks {list(marks)}; {size / 1e6:.1f} MB')

@@ -2,6 +2,7 @@
 import { B, finished, ht, rnd, roadAt } from './world.js';
 import { door } from './nav.js';
 import { off } from './time.js';
+import { choose, isOpen, openLately, openSoon } from './hours.js';
 const hyp = Math.hypot, pick = (a, r) => a[Math.min(a.length - 1, r * a.length | 0)];
 
 // --- residents
@@ -44,17 +45,18 @@ export function reasons(c, w) {
 export const draw = (list, r) => { let sum = 0; for (const v of list) sum += v[1]; r *= sum; for (const v of list) if ((r -= v[1]) < 0) return v[0]; return list[0][0]; };
 const spotOf = v => v.kind ? { x: v.x, z: v.z, poi: v, ...v.shop && { nx: v.nx, nz: v.nz } } : { ...door(v), home: v };
 
-/** A trip that begins or ends near a point: { p, why, from, to, way } or null. `rand` gives the numbers. */
+/** A trip that begins or ends near a point: { p, why, from, to, way } or null. `rand` gives the numbers.
+ *  Nobody sets out for a shut door: an errand goes to a place that is open, the fuller the likelier; work to one that is open or opens within an hour and a half; and whoever comes from a place left it while it was open or just after. */
 export function trip(x, z, c, w, rand, far = 260) {
   let why = draw(reasons(c, w), rand()); const homes = around('homes', x, z, far, h => ht(h.x, h.z) > .3), shops = around('poi', x, z, far), out = rand() < .55; if (!homes.length && !shops.length) return null;
-  const any = l => l[rand() * l.length | 0], who = (h, ok) => { for (let k = 0; k < 8; k++) { const p = person(h.n, rand() * 8 | 0); if (!ok || ok(p)) return p; } return null; }, close = (kinds, h, r = 1000) => { const l = around('poi', h.x, h.z, r, q => kinds.includes(q.kind)); if (!l.length) return null; const n = [any(l), any(l), any(l)]; return n.sort((a, b) => hyp(a.x - h.x, a.z - h.z) - hyp(b.x - h.x, b.z - h.z))[0]; };
+  const any = l => l[rand() * l.length | 0], who = (h, ok) => { for (let k = 0; k < 8; k++) { const p = person(h.n, rand() * 8 | 0); if (!ok || ok(p)) return p; } return null; }, full = l => choose(l, c, w, rand), close = (kinds, h, r = 1000, ok = null) => { const l = around('poi', h.x, h.z, r, q => kinds.includes(q.kind) && (!ok || ok(q))); if (!l.length) return null; const n = ok ? [any(l), any(l), any(l)] : [full(l), full(l), full(l)].filter(Boolean); return n.sort((a, b) => hyp(a.x - h.x, a.z - h.z) - hyp(b.x - h.x, b.z - h.z))[0] || null; }, lately = q => openLately(q, c);
   let p, from, to;
   if (why === 'home' || why === 'late') { // from somewhere to their own door
-    if (homes.length && (out || !shops.length)) { p = who(any(homes)); const q = p && close(['shop', 'food', 'cafe', 'study', 'market', 'bank', 'sport', 'care', 'culture'], p.home, 800); if (!q) return null; from = q; to = p.home; } else { const q = any(shops), l = around('homes', q.x, q.z, 900); if (!l.length) return null; p = who(any(l)); from = q; to = p.home; }
+    if (homes.length && (out || !shops.length)) { p = who(any(homes)); const q = p && close(['shop', 'food', 'cafe', 'study', 'market', 'bank', 'sport', 'care', 'culture'], p.home, 800, lately); if (!q) return null; from = q; to = p.home; } else { const q = any(shops.filter(lately)), l = q ? around('homes', q.x, q.z, 900) : []; if (!l.length) return null; p = who(any(l)); from = q; to = p.home; }
   } else if (why === 'work' || why === 'shift' || why === 'school') {
-    const ok = why === 'school' ? q => q.job === 'pupil' || q.job === 'student' : q => JOBS[q.job]?.[3]; for (let k = 0; k < 6 && !p; k++) { const h = out && homes.length ? any(homes) : any(around('homes', x, z, 900)) || any(homes); p = h && who(h, q => ok(q) && workplace(q) && (out || hyp(q.at.x - x, q.at.z - z) < far)); } if (!p) return null; from = p.home; to = workplace(p); if (why === 'school' && c.h > 12) [from, to] = [to, from];
+    const ok = why === 'school' ? q => q.job === 'pupil' || q.job === 'student' : q => JOBS[q.job]?.[3]; for (let k = 0; k < 6 && !p; k++) { const h = out && homes.length ? any(homes) : any(around('homes', x, z, 900)) || any(homes); p = h && who(h, q => ok(q) && workplace(q) && (out || hyp(q.at.x - x, q.at.z - z) < far)); } if (!p) return null; from = p.home; to = workplace(p); const back = why === 'school' && c.h > 12; if (back ? !lately(to) : !(to.shop ? isOpen(to, c) : openSoon(to, c))) return null; /* to.shop: one of the four shops one walks into, where nobody comes before the door opens */ if (back) [from, to] = [to, from];
   } else if (why === 'dog' || why === 'stroll') { if (!homes.length) return null; p = who(any(homes), q => q.age > 12); if (!p) return null; from = p.home; to = any(around('homes', x, z, 420)) || from; }
-  else { const kinds = ERRAND[why]; if (out && homes.length) { p = who(any(homes)); from = p?.home; to = p && close(kinds, from); } else { const l = shops.filter(q => kinds.includes(q.kind)); if (!l.length) return null; to = any(l); const h = around('homes', to.x, to.z, 700); if (!h.length) return null; p = who(any(h)); from = p?.home; } if (rand() < .4 && to) [from, to, why] = [to, from, 'home']; }
+  else { const kinds = ERRAND[why]; if (out && homes.length) { p = who(any(homes)); from = p?.home; to = p && close(kinds, from); } else { to = full(shops.filter(q => kinds.includes(q.kind))); if (!to) return null; const h = around('homes', to.x, to.z, 700); if (!h.length) return null; p = who(any(h)); from = p?.home; } if (rand() < .4 && to) [from, to, why] = [to, from, 'home']; }
   if (!p || !from || !to || from === to) return null; const a = spotOf(from), b = spotOf(to), long = hyp(a.x - b.x, a.z - b.z); if (long < 25 || !finished(a.x, a.z, 6) || !finished(b.x, b.z, 6)) return null;
   return { p, why, from: a, to: b, long };
 }

@@ -79,7 +79,7 @@ export function openRooms(s) {
     const R = { place: p, kind: p.kind, id: b[7], key: s.key, name: p.name, t: e.t, n: e.n, W, D: p.deep, H: f.floors[0] - .35, T: THICK, g, door, win, wall: f.ground || f.wall, x: e.x + e.t[0] * u0 - e.n[0] * THICK, z: e.z + e.t[1] * u0 - e.n[1] * THICK, leaf: 0, shut: false, live: false, at: u0, glass: f.low?.glass || f.glass || 'white', trim: f.trim || '#e9e4d8' };
     const [ox, oz] = spot(R, door.u, -THICK - .4); R.y = max(g + .03, ht(ox, oz) + .02); [R.cx, R.cz] = spot(R, W / 2, p.deep / 2 - THICK); R.r = hypot(W / 2, p.deep / 2 + THICK) + .1; const [X, Z] = spot(R, door.u, -THICK - 1.0); R.step = { x: X, z: Z, nx: e.n[0], nz: e.n[1] };
     Object.assign(R, FURNISH[p.kind](W, p.deep, door.u, q), { things: q.things, built: q.built, lamps: q.lamps, look: q.look }); furnish(R); ROOMS.push(R);
-    R.poi = B.poi.find(v => v.shop === p); if (!R.poi) { B.poi.push(R.poi = { i: B.poi.length, kind: KINDS[p.kind].poi, name: p.name, ...R.step, shop: p }); delete B.poiBy; }
+    R.poi = B.poi.find(v => v.shop === p); if (!R.poi) { const k = KINDS[p.kind], hm = v => `${String(v | 0).padStart(2, '0')}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`; B.poi.push(R.poi = { i: B.poi.length, kind: k.poi, name: p.name, ...R.step, shop: p, hours: `${hm(k.open)}-${hm(k.shut)}` }); delete B.poiBy; }
   }
 }
 export function closeRooms(key) { for (let i = ROOMS.length - 1; i >= 0; i--) if (ROOMS[i].key === key) ROOMS.splice(i, 1); }

@@ -3,6 +3,7 @@ import { around, person } from './life.js';
 import { door, footway } from './nav.js';
 import { KINDS, ROOMS, local, roomAt, spot, stepTo, turned, wayIn } from './rooms.js';
 import { clamp, floor, rnd, wrap } from './world.js';
+import { crowd, isOpen } from './hours.js';
 const DT = 1 / 60, { sin, cos, hypot: hyp, abs, PI } = Math, NEAR = 45, FAR = 58;
 
 export class Guests {
@@ -10,7 +11,9 @@ export class Guests {
   /** The page tells which room its picture shows (`shown`); until it is there the door stays shut. The rules alone wait for no picture. */
   get dark() { return this.shown !== undefined && this.shown !== this.R; }
   /** Is this shop working at this hour? */
-  works(R) { const h = this.g.clock.h, k = KINDS[R.kind]; return h >= k.open && h < k.shut; }
+  works(R) { return isOpen(R.poi, this.g.clock); }
+  /** How full this shop is now, 0 to 1 (hours.js). */
+  full(R) { return crowd(R.poi, this.g.clock, this.g.sky); }
   list(R = this.R) { return this.g.people.filter(p => p.in?.R === R && !p.dead); }
 
   tick() {
@@ -24,7 +27,7 @@ export class Guests {
     // the door opens before whoever comes, and falls shut behind them
     const [dx, dz] = spot(R, R.door.u, -R.T / 2); let go = 0; for (const p of R.shut || g.ride ? all : [m, ...g.people]) { const d = hyp(p.x - dx, p.z - dz); if (d < 1.55 && (d < .75 || p.v > .2 && (dx - p.x) * sin(p.a) + (dz - p.z) * cos(p.a) > -.4)) go = 1; } const was = R.leaf; R.leaf = clamp(R.leaf + (go ? 2.6 : -1.1) * DT, 0, 1); if (go && was < .12 && R.leaf >= .12) g.say('shopdoor', { x: dx, z: dz });
     if (!open) for (const p of guests) if (p.in.wait > 14) p.in.wait = 4 + g.rand() * 10; // closing time
-    if (open && g.t > this.next && !g.talk) { this.next = g.t + 14 + g.rand() * 22; const room = R.kind === 'cafe' ? Math.min(8, R.seats.length - 3) : 5; if (guests.length < room * clamp(.35 + g.busy.people, .4, 1)) this.call(R); }
+    if (open && g.t > this.next && !g.talk) { this.next = g.t + 14 + g.rand() * 22; const room = R.kind === 'cafe' ? Math.min(8, R.seats.length - 3) : 5; if (guests.length < room * clamp(.2 + this.full(R) * 1.1, .25, 1)) this.call(R); }
     for (const s of R.seats) if (s.who && s.who !== m && (s.who.dead || s.who.in?.seat !== s && s.who.in?.aim !== s)) s.who = null; if (R.line && (R.line.dead || R.line.in?.R !== R)) R.line = null;
   }
   /** Whoever serves here: the same person every day. */
@@ -37,7 +40,7 @@ export class Guests {
   }
   /** Whoever was there before we came. */
   fill(R) {
-    const { g } = this; this.host(R); const h = g.clock.h, top = R.kind === 'cafe' ? 2 + (h > 11 && h < 15 || h > 16 && h < 20 ? 3 : 1) : 2;
+    const { g } = this; this.host(R); const top = Math.round((R.kind === 'cafe' ? 7 : 3.5) * clamp(.15 + this.full(R), .2, 1)); /* a café at its fullest hour has seven at the tables when we come, a shop three or four */
     for (let i = 0; i < top; i++) { const p = this.somebody(R); if (!p) continue; const free = R.seats.filter(s => !s.who && s.n !== 'stool'), sit = (R.kind === 'cafe' || R.kind === 'bakery') && free.length && g.rand() < .85, q = sit ? free[g.rand() * free.length | 0] : null, look = R.look[g.rand() * R.look.length | 0]; if (!q && (!look || this.list(R).some(o => o.in.goal === look))) continue; const [u, v] = q ? [q.u, q.v] : look, [x, z] = spot(R, u, v), here = { x, z, poi: R.poi };
       const o = g.addPerson(p, R.poi.kind, here, here, [[x, z]], { in: { R, plan: q ? [] : [['till']], goal: look } }); if (q) { this.sit(o, q); o.hold = null; o.in.wait = 15 + g.rand() * 150; } else { o.in.wait = 2 + g.rand() * 8; o.in.face = look[2]; o.a = turned(R, look[2]); } }
   }

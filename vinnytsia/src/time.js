@@ -13,8 +13,10 @@ export function clock(ms) {
 export const HOLIDAYS = [[11, 24, ['Святий вечір', 'Christmas Eve']], [11, 25, ['Різдво', 'Christmas Day']], [11, 31, ['Новий рік', 'New Year’s Eve']], [0, 1, ['Новий рік', 'New Year’s Day']], [7, 24, ['День Незалежності', 'Independence Day']], [2, 8, ['8 Березня', 'Women’s Day']]];
 export const holiday = c => HOLIDAYS.find(h => h[0] === c.month && h[1] === c.of)?.[2] || null;
 const FREE = [[11, 25], [0, 1], [7, 24]];
+/** Is it a public holiday? What the map calls PH. */
+export const feast = c => FREE.some(f => f[0] === c.month && f[1] === c.of);
 /** Is it a day off? */
-export const off = c => c.day % 6 === 0 || FREE.some(f => f[0] === c.month && f[1] === c.of);
+export const off = c => c.day % 6 === 0 || feast(c);
 /** The instant of the same local day at hour h. When the clocks change, an hour that comes twice means the first one, and one that never comes means an hour later. */
 const ahead = ms => { const c = clock(ms); return Math.round((c.date * DAY + c.h * HOUR - ms) / 6e4) * 6e4; };
 export const atHour = (ms, h) => { const local = clock(ms).date * DAY + h * HOUR, before = ahead(local - DAY), after = ahead(local + DAY), fits = [before, after].filter(o => ahead(local - o) === o); return local - (fits.length ? Math.max(...fits) : before); };

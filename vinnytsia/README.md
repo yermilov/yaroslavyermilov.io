@@ -43,6 +43,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/body.js` | anything that can be hit: weight, blows, friction, dents |
 | `src/sim.js` | the rules at a fixed 1/60 s: walking, driving, cycling, trams, trolleybuses, buses, boat, traffic, people |
 | `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; eleven sights |
+| `src/hours.js` | when each place is open (the hours of the map, or the usual ones as a guess) and how full it is by our estimate; which shop windows are lit; the words of the card on the map |
 | `src/city.js` | brings squares in and out around the player, a few milliseconds a frame |
 | `src/kit.js`, `tex.js`, `sky.js`, `post.js` | materials that get wet, snowed on and lit by lamps; surfaces; sky and light; mirrors, corners, glow, tone |
 | `src/sights.js`, `monuments.js` | how much ground each monument takes; monuments, people of bronze and the pictures of the murals |
@@ -181,11 +182,31 @@ house, one can walk to every seat and shelf and out again, guests come, buy and 
 no car drives in. Goods and the words people use for them are in `src/goods.js`. A house with a room must not change its
 walls one by one (`walls` in its line), because the hole for the door is cut in the common description.
 
+## Opening hours and how full a place is
+
+`bake.py` keeps the `opening_hours` of the map for every place that has one: each different way of writing them once
+(`hours` in `tiles/base.js`), and a place holds its number. `src/hours.js` reads them in the browser: days and lists of days, several
+spans a day, over midnight, `off`, public holidays (`PH`), the last Wednesday of a month, months. `check.mjs` reads every one of them
+and prints those it cannot read (one of 430 on 29.12.2026: a rule that names a day and no hours). A place without hours, or with hours
+nobody could read, gets what such a place usually keeps (`USUAL`); that is a guess, and the card on the map says «години невідомі».
+One reading is ours and not the letter of the specification: a night that runs past midnight stays whole even when the next day has a
+rule of its own («Fr,Sa 22:00-05:00; Su off» is open on Sunday at two). No schedule of the city differs by this today.
+
+How many people are in a place was never measured by anybody, and we would not show real crowds if it were. `crowd()` works it out from
+the kind of place, the hour, the day of the week and the weather; one place is always a little more liked than another. From it come the
+light at the doors, how many guests sit in the four shops, where people go on their errands, and the size of the dot on the map. People
+set out only for what is open, those who work somewhere come up to an hour and a half before the door opens (not in the four shops one
+can walk into, where everybody is a guest), and whoever arrives after closing time turns round. So many shop windows of the streets are lit as shop fronts are open at that hour.
+
+On the big map every place is a dot from a certain zoom on: brown when open, the bigger the fuller, a pale ring when shut. A touch shows
+its name, what it is, until when it is open, and how full it is by our estimate. Places that `GUARDED` and `PRIVATE` of `bake.py` keep
+out of the names are not among them.
+
 ## Data and licences
 
 | what | from | licence |
 |---|---|---|
-| streets, houses, river, rails, names | OpenStreetMap contributors | ODbL 1.0; the files in `tiles/` are a derived database under the same licence |
+| streets, houses, river, rails, names, opening hours | OpenStreetMap contributors | ODbL 1.0; the files in `tiles/` are a derived database under the same licence |
 | building heights | GlobalBuildingAtlas (TU Munich) | CC BY-NC 4.0: **non-commercial use only** |
 | trees | Meta and World Resources Institute, canopy height | CC BY 4.0 |
 | relief | Copernicus GLO-30, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA | free, with this notice |
