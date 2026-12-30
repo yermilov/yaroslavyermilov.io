@@ -4,7 +4,7 @@ import { footprint, station } from './sights.js';
 import { SIZE } from './body.js';
 import { JUNCTIONS } from './junctions.js';
 import { SHUT, YARD, YOUNG } from './yard.js';
-import { ROOMS, atDoor, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
+import { ROOMS, atDoor, claim, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
 export async function unpack(b64) { const b = atob(b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return JSON.parse(await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
 /** Heights come as steps, row by row; the first number of a row steps from the row above. */
@@ -36,7 +36,7 @@ export function setBase(v) {
   B.out = Array.from({ length: B.nodes }, () => []); B.all = Array.from({ length: B.nodes }, () => []); B.at = [];
   for (const e of B.edges) { const p = e.p; B.at[e.a] = [p[0], p[1]]; B.at[e.b] = [p.at(-3), p.at(-2)]; B.all[e.a].push([e, 1]); B.all[e.b].push([e, -1]); if (e.cls === 'service') continue; B.out[e.a].push([e, 1]); if (!e.one) B.out[e.b].push([e, -1]); }
   for (const b of B.bridges) { b.run = [0]; for (let i = 3; i < b.p.length; i += 3) b.run.push(b.run.at(-1) + Math.hypot(b.p[i] - b.p[i - 3], b.p[i + 1] - b.p[i - 2])); b.len = b.run.at(-1); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < b.p.length; i += 3) { x0 = Math.min(x0, b.p[i]); x1 = Math.max(x1, b.p[i]); z0 = Math.min(z0, b.p[i + 1]); z1 = Math.max(z1, b.p[i + 1]); } b.box = [x0 - 14, x1 + 14, z0 - 14, z1 + 14]; }
-  B.over = B.bridges.filter(b => b.big && !b.rail); B.spans = B.bridges.filter(b => b.rail); B.poi = B.poi.map(([kind, uk, en, x, z, hours], i) => ({ i, kind, name: [uk, en], x, z, hours })); /* hours: the number of its opening_hours in B.hours, where the map has them (hours.js) */ B.art = (B.art || []).map(([kind, uk, en, x, z, a, size]) => ({ kind, name: [uk, en], x, z, a, size, mural: size < 0 }));
+  B.over = B.bridges.filter(b => b.big && !b.rail); B.spans = B.bridges.filter(b => b.rail); B.poi = B.poi.map(([kind, uk, en, x, z, hours], i) => ({ i, kind, name: [uk, en], x, z, hours })); /* hours: the number of its opening_hours in B.hours, where the map has them (hours.js) */ claim(); /* the places one can walk into are among them (rooms.js) */ B.art = (B.art || []).map(([kind, uk, en, x, z, a, size]) => ({ kind, name: [uk, en], x, z, a, size, mural: size < 0 }));
   for (const [to, list, n] of [[train, B.railway || [], 2], [trams, B.tracks, 3]]) for (const l of list) for (let i = 0; i + n + 1 < l.length; i += n) spread(to, l[i], l[i + 1], l[i + n], l[i + n + 1], 4, [l[i], l[i + 1], l[i + n], l[i + n + 1]]);
   layTracks(); B.lines = B.tracks.map(p => { const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); return { p, run, len: run.at(-1) }; }); crossings(); joinLines(); for (const l of B.transit) passes(l); for (const J of B.cross) queues(J); /* the crossings first: a bus keeps to a lane of theirs. Then the lines, and where each goes through a crossing */
 }

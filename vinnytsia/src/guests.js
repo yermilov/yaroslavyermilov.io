@@ -3,7 +3,7 @@ import { around, person } from './life.js';
 import { door, footway } from './nav.js';
 import { KINDS, ROOMS, local, roomAt, spot, stepTo, turned, wayIn } from './rooms.js';
 import { clamp, floor, rnd, wrap } from './world.js';
-import { crowd, isOpen } from './hours.js';
+import { crowd, hoursAt, isOpen } from './hours.js';
 const DT = 1 / 60, { sin, cos, hypot: hyp, abs, PI } = Math, NEAR = 45, FAR = 58;
 
 export class Guests {
@@ -23,7 +23,7 @@ export class Guests {
     }
     g.hall = g.ride ? null : roomAt(m.x, m.z); const R = this.R; if (!R) return; const hours = this.works(R), open = hours && !this.dark; if (this.fresh && !this.dark) { this.fresh = false; if (hours) this.fill(R); } const all = this.list(R), guests = all.filter(p => !p.staff);
     if ((open || g.folk && !this.dark) && !R.host) this.host(R, open); if (!open && R.host && !R.host.res && !guests.length && g.hall !== R) { R.host.dead = true; R.host = null; } /* one of the thirty goes when the shift ends, by the door */ R.lit = hours || !!R.host || g.hall === R; R.shut = !open && g.hall !== R; // after hours the last guests still come out, nobody goes in
-    if (R.shut && !g.ride && m.v > .3 && g.t > (this.told || 0) && hyp(R.step.x - m.x, R.step.z - m.z) < 1.3) { this.told = g.t + 9; g.say('closed', { R, h: hours ? null : KINDS[R.kind].open }); }
+    if (R.shut && !g.ride && m.v > .3 && g.t > (this.told || 0) && hyp(R.step.x - m.x, R.step.z - m.z) < 1.3) { this.told = g.t + 9; g.say('closed', { R, h: hours ? null : hoursAt(R.poi, g.clock).next }); } // h: the minute of the day at which it opens again, as the map has its hours
     // the door opens before whoever comes, and falls shut behind them
     const [dx, dz] = spot(R, R.door.u, -R.T / 2); let go = 0; for (const p of R.shut || g.ride ? all : [m, ...g.people]) { const d = hyp(p.x - dx, p.z - dz); if (d < 1.55 && (d < .75 || p.v > .2 && (dx - p.x) * sin(p.a) + (dz - p.z) * cos(p.a) > -.4)) go = 1; } const was = R.leaf; R.leaf = clamp(R.leaf + (go ? 2.6 : -1.1) * DT, 0, 1); if (go && was < .12 && R.leaf >= .12) g.say('shopdoor', { x: dx, z: dz });
     if (!open) for (const p of guests) if (p.in.wait > 14) p.in.wait = 4 + g.rand() * 10; // closing time

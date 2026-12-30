@@ -3,11 +3,11 @@
 Source of the lab [/ua/lab/vinnytsia/](https://yaroslavyermilov.io/ua/lab/vinnytsia/): a 3D game in the browser
 in which 10.8 × 8.4 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
-talk to them, go into a grocery, a bakery, a cafe or a bookshop, buy something and sit down. Thirty invented people live on Soborna as themselves: the baker takes her tram to work, stands behind her counter and tells how the ride was. On the playgrounds of the map stand swings one can swing on, and flat stones skip over the
+talk to them, go into a grocery, a bakery, a cafe or a bookshop (four real places of the map, in their real houses), buy something and sit down. Thirty invented people live on Soborna as themselves: the baker takes her tram to work, stands behind her counter and tells how the ride was. On the playgrounds of the map stand swings one can swing on, and flat stones skip over the
 Southern Buh; nobody counts how high or how many times. The hour and the weather are those of
 the real city at this moment. Trains call at the railway station, and people wait for them, get in and get out. One can also rise above the city, move it by hand, turn it and come down in front of any house, and colour all 47 256 houses by what is really known of them. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
 plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted, and the horse chestnut was grown by TreeGen
-(`models/NOTICE.md`). The four shops are invented: their houses are real, the names and the insides are not. So is the timetable of the trains.
+(`models/NOTICE.md`). The four shops one can walk into are real places of the map, in the houses where the map has them, under its names and with its hours; their insides, their goods and prices and the people behind their counters are invented (see «A shop one can walk into»). The timetable of the trains is invented.
 Photos on Wikimedia Commons were only looked at. Monuments and murals are our own simple drawings after the title
 and the theme of the real work, not copies of it: the originals belong to their authors.
 
@@ -62,7 +62,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `PLACES.md`, `tools/photos.json` | the places held against photographs, what still differs, what comes next; the cameras of those photographs |
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |
 | `src/residents.js`, `folk.js` | thirty invented people of Soborna who stay themselves: the list; their day, their way through tram, car and shop, what they remember and say |
-| `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: walls, furniture, ways and hours; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
+| `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: which places of the map they are, walls, furniture and ways; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
 | `src/models.js`, `skin.js`, `people.js`, `cars.js`, `bikes.js`, `trams.js` | reading the packed models; bodies from distance fields (umbrellas, the dog); people and their clothes by weather; vehicles |
 | `models/*.py` | free models → `cars.js`, `people.js` and `rooms.js` of the page (Blender, then `pack.py`) |
 | `models/chestnut.mjs` | a tree of TreeGen → `src/chestnut.js`: places of its branches and leaves, and one picture; the page never loads TreeGen |
@@ -286,8 +286,19 @@ Keep its `branchCards: 'crossed'`: a full crown of single leaves is 99 600 trian
 
 ## A shop one can walk into
 
-A room is one entry in `src/rooms.js`: the house (OpenStreetMap way), which wall and which door, width, depth and
-height, floor and walls, hours, furniture with its places to stand and sit. `check.mjs` then tries it: the room fits the
+The four are places of the map: the cafe «7AM» on Soborna, the grocery «Варшава» at its eastern end, «Пекарня Bushe» in the house
+with the turret on Ovodova (written, like the other fronts, from public photographs on Wikimedia Commons) and «Книгарня "Є"» at the
+western end of Soborna. A room takes the entry the map has for that place, in the house where the map has it: its name, its kind and its hours
+(«Пекарня Bushe» has no hours on the map, so it keeps the usual ones and the card says that they are a guess). Nothing is added to the
+list of places and nothing in it is renamed; `check.mjs` compares every place with the baked map. The name is written in our own
+letters, never as a logo. **The map is all we know of these places.** Nobody checked that they still trade there, and the map can be
+years behind. Everything behind the door is ours: the size of the room, the furniture, the goods and their prices, and the people at
+the counter, who are invented (some are of the thirty below) and whose words say nothing about the real business or anybody who
+works there.
+
+A room is one entry in `src/rooms.js`: the house (OpenStreetMap way), which wall and which bays, the depth, the name the map gives the
+place and where it lies, and the point before the door. Width and height follow from the front; floor and walls, furniture with its
+places to stand and sit come from the kind of room. `check.mjs` then tries it: the room fits the
 house, one can walk to every seat and shelf and out again, guests come, buy and leave, nobody is locked in at night,
 no car drives in. Goods and the words people use for them are in `src/goods.js`. A house with a room must not change its
 walls one by one (`walls` in its line), because the hole for the door is cut in the common description.
@@ -333,7 +344,7 @@ was shut. `TOLD` in `folk.js` answers from that and from her plan («Як дор
 себе»); everything else she answers like anybody. The page keeps nothing between visits, so «А що було вчора?» is worked out from the
 clock: what her rules gave her yesterday, without the walks that depend on the weather.
 
-What is not there: a counter in an hour that no shift of the thirty covers (the cafe after three, the bakery on Sunday) has its
+What is not there: a counter in an hour that no shift of the thirty covers (the cafe after three, the bakery on Sunday and after ten past eight in the evening) has its
 nameless seller as before, and that seller is suddenly there when the last of the thirty has gone. One of the three cars is a thing of
 the street only while the player is near the place where it stands. A car that waits for long with nobody within sixty metres is taken off the
 street like any other, and the clock drives its owner on. Whoever is on the way when the game begins walks or drives by the clock alone.
@@ -343,8 +354,8 @@ remembered of the other hour, the player included, is gone. Whoever is found awa
 («Трамваєм.»): the clock knows the way, not what happened on it.
 
 To see it: `?at=2026-10-14T03:55Z` is five to seven on a Wednesday. The baker leaves home at about
-7:01, waits for a tram at «Вул. Соборна», gets out at «Майдан Небесної Сотні» and walks back to the bakery, where she stands behind the
-counter before it opens at half past seven. Her neighbour comes for bread a little after eight. `tools/folk.mjs` plays that morning on
+7:02, waits for a tram at «Майдан Небесної Сотні», gets out one stop on at «Площа Ліверпуль» and walks down to the bakery, where she
+stands behind the counter well before the door opens at eight; how early depends on the tram that really comes. `tools/folk.mjs` plays that morning on
 the real page and asks her on the way and at the counter.
 
 ## Data and licences

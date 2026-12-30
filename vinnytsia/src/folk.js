@@ -9,6 +9,7 @@ import { atHour, clock, feast } from './time.js';
 import { isOpen } from './hours.js';
 import { stand } from './life.js';
 import { RESIDENTS, SPOTS } from './residents.js';
+import { shopOf } from './rooms.js';
 const { hypot: hyp, sin, cos, round, max, min } = Math, MIN = 6e4, DAY = 864e5, NEAR = 215, CLOSE = 45, OUT = 262, ID = 9e6, QUIET = ['residential', 'unclassified', 'living_street', 'service'];
 const far = (a, b) => hyp(a.x - b.x, a.z - b.z), hm = h => { const m = round(h * 60); return `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; }, cap = s => s[0].toUpperCase() + s.slice(1), q = s => `«${s.replace(/["“”«»]([^"“”«»]*)["“”«»]/g, '„$1“')}»`;
 /** No lessons: the winter and the summer holidays of schools. */
@@ -17,8 +18,8 @@ const ERRAND = ['food', 'cafe', 'pharmacy', 'bank', 'post', 'church', 'sport', '
 
 /** The house of [OpenStreetMap way, x, z]: by the number of the way and the place, wherever a bake has put it in its list. When the way is gone from the map, the house that stands there now. */
 export function houseOf([way, x, z]) { let best = null; for (const h of B.homes) if (h.id === way % 9973) { const d = hyp(h.x - x, h.z - z); if (d < 60 && (!best || d < best.d)) best = { d, h }; } if (!best) for (const h of B.homes) { const d = hyp(h.x - x, h.z - z); if (!best || d < best.d) best = { d, h }; } return best ? best.h : null; }
-/** One of the four shops by its kind, or the named place of a kind that lies nearest to a point. */
-export function placeOf(ref) { if (typeof ref === 'string') return B.poi.find(p => p.shop && p.shop.kind === ref) || null; const [kind, x, z] = ref; let best = null; for (const p of B.poi) if (p.kind === kind && !p.shop && p.name?.[0]) { const d = hyp(p.x - x, p.z - z); if (!best || d < best.d) best = { d, p }; } return best ? best.p : null; }
+/** One of the four shops by its kind (a real place of the map, see rooms.js), or the named place of a kind that lies nearest to a point. */
+export function placeOf(ref) { if (typeof ref === 'string') return shopOf(ref); const [kind, x, z] = ref; let best = null; for (const p of B.poi) if (p.kind === kind && !p.shop && p.name?.[0]) { const d = hyp(p.x - x, p.z - z); if (!best || d < best.d) best = { d, p }; } return best ? best.p : null; }
 
 /** One resident: the record, the person the game knows (`p`), and where they are now. */
 class One {
@@ -129,7 +130,7 @@ export class Folk {
   reset() {
     const g = this.g, ours = c => c.tag > ID && c.tag <= ID + this.list.length; if (g.ride && ours(g.ride)) { delete g.ride.tag; g.ride.kept = false; } /* a car of theirs that the player sits in is nobody's from now on: its owner begins the new hour with his own, and there are never two with one plate */
     for (const S of this.list) { if (S.b) S.b.dead = true; if (S.c) S.c.who = null; if (S.t) S.t.on = max(0, S.t.on - 1); g.known.delete(S.p.id); }
-    g.people = g.people.filter(p => !p.res); for (const c of g.traffic) if (ours(c)) c.dead = true; g.traffic = g.traffic.filter(c => !c.dead); for (let i = g.loose.length - 1; i >= 0; i--) if (ours(g.loose[i])) { g.awake.delete(g.loose[i]); g.loose.splice(i, 1); } /* at once, before the game moves anybody, and by what they are and not by who still knows of them: every body of the thirty and every car with one of their plates, also one the player took and left somewhere. A car is retired as sim.js retires one: it is dead, and to sim.js a crossing that a dead car held is free */
+    g.people = g.people.filter(p => !p.res); for (const c of g.traffic) if (ours(c)) { c.dead = true; g.yield_(c); } g.traffic = g.traffic.filter(c => !c.dead); for (let i = g.loose.length - 1; i >= 0; i--) if (ours(g.loose[i])) { g.awake.delete(g.loose[i]); g.loose.splice(i, 1); } /* at once, before the game moves anybody, and by what they are and not by who still knows of them: every body of the thirty and every car with one of their plates, also one the player took and left somewhere. A car is retired as sim.js retires one: it is dead, and the crossing it held is given up at once (to sim.js a crossing that a dead car holds is free anyhow, but nothing of the other hour is to be left, and no tram has to come by first to take it over) */
     g.inner.again(); for (const S of this.list) { S.clear(); this.settle(S); }
   }
   tick() {

@@ -21,7 +21,7 @@ export default async ({ run, shot, sleep, send, log, top }) => {
   ok('the baker is at home before seven', (await state()).where === 'in', JSON.stringify(await state()));
   ok('she comes out of her door', await fast('(S, g) => S.b && S.where === "walk" && S.b.k > 1 && !S.b.gate'), JSON.stringify(await state())); await see(6); await shot(`${tag}-1-out`);
   ok('she stops for a word', await meet() && (await state()).who === 1, JSON.stringify(await state())); let s = await state(); ok('and offers to tell of her way and her day', s.opts.includes(WORDS.where[en]) && s.opts.includes(WORDS.trip[en]), s.opts);
-  let line = await ask('where'); ok('she is going to work, to the tram', /трамва|tram/.test(line) && /Хліб і сіль|Bread and Salt/.test(line), line); await shot(`${tag}-2-where`); await stop();
+  let line = await ask('where'); ok('she is going to work, to the tram', /трамва|tram/.test(line) && /Bushe/.test(line), line); await shot(`${tag}-2-where`); await stop();
   ok('she waits at her stop', await fast('S => S.where === "wait"'), JSON.stringify(await state())); await see(8); await shot(`${tag}-3-stop`);
   ok('she gets into a tram', await fast('S => S.where === "tram"', 60), JSON.stringify(await state())); const ref = (await state()).ref;
   ok('and out of it at her stop, as herself', await fast('S => S.where !== "tram"', 60) && (await state()).body && await run('!!FOLK.S.b.from.tram'), JSON.stringify(await state())); await see(11); await shot(`${tag}-4-off-the-tram`);

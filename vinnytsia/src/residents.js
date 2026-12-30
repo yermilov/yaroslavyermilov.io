@@ -7,7 +7,8 @@
 // habits: [why, where, days, hour, hours they stay, flags]: d only when it is dry, w not in hard frost; a walk or the dog (stay 0) goes there and turns back,
 // kin and friends: other people of this list, with what they are to this one [uk, en]; bio [uk, en].
 
-/** Where people go: one of the four shops of rooms.js by its kind, or the place of a kind that lies nearest to a point of the map. */
+/** Where people go: one of the four shops of rooms.js by its kind, or the place of a kind that lies nearest to a point of the map.
+ *  The four shops are real places of the map; the people of this list who stand behind their counters are invented like all the rest, and so is what they say of their work. */
 export const SPOTS = {
   bakery: 'bakery', grocery: 'food', cafe: 'cafe', books: 'books',
   pharmacy: ['pharmacy', -73, -110], chemist: ['pharmacy', -388, -138], bank: ['bank', -567, -136], gymnasium: ['study', -211, -1], lyceum: ['study', 175, -47], school: ['study', -1069, -325], institute: ['study', -861, -210],
@@ -18,11 +19,11 @@ const A = [47127764, -2, -120], Bh = [47127755, -61, -109], C = [47127756, -74, 
   I = [49040751, -696, -155], J = [49040752, -729, -159], K = [49040750, -889, -259], L = [49040748, -869, -261], M = [49040759, -268, -101], N = [40102778, -284, -121], O = [40092383, -342, -128], P = [35397037, -426, -150];
 
 export const RESIDENTS = [
-  { id: 1, name: ['Стефанія', 'Stefaniia'], woman: 1, age: 58, home: A, job: 'seller', title: ['пекарка', 'baker'], mood: 'chatty', pace: 1.05,
+  { id: 1, name: ['Стефанія', 'Stefaniia'], woman: 1, age: 58, home: J, job: 'seller', title: ['пекарка', 'baker'], mood: 'chatty', pace: 1.05,
     work: [{ at: 'bakery', days: '123456', from: 7.15, to: 15.3, by: 'tram' }], habits: [['food', 'grocery', '135', 15.55, .2], ['church', 'church', '0', 9, 1.2], ['visit', 17, '6', 16.2, 1]],
     kin: { 2: ['чоловік', 'husband'], 17: ['сестра', 'sister'] }, friends: { 30: ['напарниця', 'workmate'], 12: ['давня покупчиня', 'regular customer'] },
-    bio: ['Тридцять років печу хліб. Встаю о п’ятій, а на роботу їду трамваєм: дві зупинки, бо коліна вже не ті.', 'I have baked bread for thirty years. I get up at five and take the tram to work: two stops, my knees are not what they were.'] },
-  { id: 2, name: ['Мирон', 'Myron'], age: 61, home: A, job: 'retired', title: ['пенсіонер, колишній водій трамвая', 'retired tram driver'], mood: 'kind', pace: 1.1,
+    bio: ['Тридцять років печу хліб. Встаю о п’ятій, а на роботу їду трамваєм: одну зупинку, бо коліна вже не ті.', 'I have baked bread for thirty years. I get up at five and take the tram to work: one stop, my knees are not what they were.'] },
+  { id: 2, name: ['Мирон', 'Myron'], age: 61, home: J, job: 'retired', title: ['пенсіонер, колишній водій трамвая', 'retired tram driver'], mood: 'kind', pace: 1.1,
     habits: [['dog', 25, '0123456', 6.9, 0], ['sport', 'chess', '24', 11, 2], ['cafe', 'cafe', '6', 10.5, .6], ['dog', 29, '0123456', 19.6, 0, 'd']],
     kin: { 1: ['дружина', 'wife'] }, friends: { 27: ['приятель із шахів', 'chess friend'], 16: ['приятель із шахів', 'chess friend'] },
     bio: ['Тридцять два роки водив трамвай, здебільшого «четвірку». Тепер воджу хіба собаку та дружину на зупинку.', 'I drove a tram for thirty-two years, mostly the number 4. These days I only walk the dog, and my wife to her stop.'] },
@@ -43,9 +44,9 @@ export const RESIDENTS = [
     kin: { 3: ['донька', 'daughter'], 4: ['онука', 'granddaughter'] }, friends: { 12: ['подруга', 'friend'], 17: ['подруга', 'friend'] },
     bio: ['Сорок років учила дітей української мови. Тепер учу одну онуку, зате щодня.', 'I taught children Ukrainian for forty years. Now I teach one granddaughter, but every day.'] },
   { id: 7, name: ['Назар', 'Nazar'], age: 23, home: D, job: 'barista', title: ['бариста', 'barista'], mood: 'chatty', pace: 1.45,
-    work: [{ at: 'cafe', days: '123456', from: 7.7, to: 15.1 }], habits: [['food', 'grocery', '24', 15.3, .2], ['sport', 'pool', '6', 17, 1.2]],
+    work: [{ at: 'cafe', days: '123456', from: 6.75, to: 15.1 }], habits: [['food', 'grocery', '24', 15.3, .2], ['sport', 'pool', '6', 17, 1.2]],
     kin: { 9: ['батько', 'father'], 10: ['мама', 'mother'], 11: ['брат', 'brother'], 8: ['дівчина', 'girlfriend'] }, friends: {},
-    bio: ['Варю каву «Під вежами» від відкриття до третьої. Батьки живуть за три квартали, але я вже сам.', 'I make the coffee at Under the Towers from opening till three. My parents live three blocks away, but I am on my own now.'] },
+    bio: ['Варю каву в «7AM» від відкриття до третьої. Батьки живуть за три квартали, але я вже сам.', 'I make the coffee at 7AM from opening till three. My parents live three blocks away, but I am on my own now.'] },
   { id: 8, name: ['Дарина', 'Daryna'], woman: 1, age: 22, home: D, job: 'student', title: ['студентка', 'student'], mood: 'kind', pace: 1.45,
     work: [{ at: 'institute', days: '12345', from: 8.8, to: 14 }], habits: [['cafe', 'cafe', '12345', 14.4, .6], ['books', 'books', '3', 16, .4], ['stroll', 3, '06', 17.5, 0, 'd']],
     kin: { 7: ['хлопець', 'boyfriend'] }, friends: { 28: ['подруга', 'friend'] },
@@ -73,7 +74,7 @@ export const RESIDENTS = [
   { id: 14, name: ['Юлія', 'Yuliia'], woman: 1, age: 36, home: G, job: 'seller', title: ['продавчиня', 'shop assistant'], mood: 'kind', pace: 1.35,
     work: [{ at: 'grocery', days: '12345', from: 7.2, to: 15.2 }], habits: [['visit', 12, '3', 16.5, 1], ['care', 'salon', '6', 10, 1.2]],
     kin: { 13: ['чоловік', 'husband'], 15: ['донька', 'daughter'], 12: ['тітка', 'aunt'] }, friends: {},
-    bio: ['Стою за касою в «Полиці» з ранку до третьої. Половину покупців знаю на ім’я, другу половину в обличчя.', 'I am at the till of The Shelf from the morning till three. I know half the customers by name and the other half by face.'] },
+    bio: ['Стою за касою у «Варшаві» з ранку до третьої. Половину покупців знаю на ім’я, другу половину в обличчя.', 'I am at the till of Varshava from the morning till three. I know half the customers by name and the other half by face.'] },
   { id: 15, name: ['Злата', 'Zlata'], woman: 1, age: 9, home: G, job: 'pupil', title: ['школярка', 'schoolgirl'], mood: 'chatty', pace: 1.45,
     work: [{ at: 'school', days: '12345', from: 8, to: 12.8 }], habits: [['visit', 12, '24', 13.3, 1.5]],
     kin: { 13: ['тато', 'dad'], 14: ['мама', 'mum'], 12: ['бабця Люда', 'great-aunt'] }, friends: {},
@@ -97,11 +98,11 @@ export const RESIDENTS = [
   { id: 20, name: ['Богдан', 'Bohdan'], age: 20, home: J, job: 'student', title: ['студент', 'student'], mood: 'kind', pace: 1.5,
     work: [{ at: 'institute', days: '12345', from: 8.8, to: 13.5 }, { at: 'books', days: '6', from: 9.75, to: 19.1 }], habits: [['cafe', 'cafe', '24', 14, .7], ['visit', 21, '0', 13, 1.5]],
     kin: { 21: ['бабуся', 'grandmother'], 22: ['дідусь', 'grandfather'] }, friends: {},
-    bio: ['Вчуся, а по суботах стою в книгарні замість бабусі. Платить вона книжками, і мене це влаштовує.', 'I study, and on Saturdays I mind the bookshop for my grandmother. She pays me in books, which suits me.'] },
+    bio: ['Вчуся, а по суботах підміняю бабусю в книгарні. Віддячує вона книжками, і мене це влаштовує.', 'I study, and on Saturdays I stand in for my grandmother at the bookshop. She thanks me in books, which suits me.'] },
   { id: 21, name: ['Марія', 'Mariia'], woman: 1, age: 64, home: K, job: 'seller', title: ['продавчиня книгарні', 'bookseller'], mood: 'kind', pace: 1,
     work: [{ at: 'books', days: '02345', from: 9.75, to: 19.1 }], habits: [['food', 'bakery', '2345', 8.8, .2], ['market', 'market', '1', 10.5, .8]],
     kin: { 22: ['чоловік', 'husband'], 20: ['онук', 'grandson'] }, friends: {},
-    bio: ['Живу над книгарнею й працюю в ній, тож дорога на роботу це одні сходи. Книжку для кожного знаходжу з третього питання.', 'I live above the bookshop and work in it, so my way to work is one flight of stairs. I find the right book for anyone by the third question.'] },
+    bio: ['Живу за пів сотні кроків від книгарні й працюю в ній, тож дорога на роботу це одна хвилина. Книжку для кожного знаходжу з третього питання.', 'I live fifty steps from the bookshop and work in it, so my way to work takes a minute. I find the right book for anyone by the third question.'] },
   { id: 22, name: ['Іван', 'Ivan'], age: 66, home: K, job: 'guide', title: ['екскурсовод у музеї', 'museum guide'], mood: 'chatty', pace: 1.05,
     work: [{ at: 'museum', days: '36', from: 10, to: 15, by: 'tram' }], habits: [['food', 'grocery', '25', 11, .3], ['sport', 'chess', '4', 11, 2], ['stroll', 14, '01', 17, 0, 'd']],
     kin: { 21: ['дружина', 'wife'], 20: ['онук', 'grandson'] }, friends: {},
@@ -129,7 +130,7 @@ export const RESIDENTS = [
   { id: 28, name: ['Вероніка', 'Veronika'], woman: 1, age: 27, home: O, job: 'coach', title: ['тренерка з плавання', 'swimming coach'], mood: 'chatty', pace: 1.6,
     work: [{ at: 'pool', days: '123456', from: 6.8, to: 11.5 }, { at: 'pool', days: '1245', from: 16, to: 20 }], habits: [['cafe', 'cafe', '123456', 11.9, .4]],
     kin: {}, friends: { 8: ['подруга', 'friend'], 5: ['учень', 'pupil'] },
-    bio: ['Перша група в басейні о сьомій, тому вулицю я бачу ще порожньою. Між тренуваннями п’ю каву «Під вежами».', 'My first group is in the pool at seven, so I see the street while it is still empty. Between sessions I have a coffee at Under the Towers.'] },
+    bio: ['Перша група в басейні о сьомій, тому вулицю я бачу ще порожньою. Між тренуваннями п’ю каву в «7AM».', 'My first group is in the pool at seven, so I see the street while it is still empty. Between sessions I have a coffee at 7AM.'] },
   { id: 29, name: ['Олександр', 'Oleksandr'], age: 48, home: P, job: 'guide', title: ['бібліотекар', 'librarian'], mood: 'shy', pace: 1.25,
     work: [{ at: 'library', days: '23456', from: 9.8, to: 18 }], habits: [['cafe', 'cafe', '0', 11, .8], ['books', 'books', '1', 12, .5]],
     kin: { 30: ['дружина', 'wife'] }, friends: {},

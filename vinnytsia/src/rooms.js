@@ -1,21 +1,34 @@
-// Shops and cafes one can walk into: where they are, how each is furnished, what one bumps into there. No three.js here; the picture is made in interior.js, the people inside live by guests.js.
+// Shops and cafes one can walk into: which places of the map they are, how each is furnished, what one bumps into there. No three.js here; the picture is made in interior.js, the people inside live by guests.js.
 // A room stands behind the ground floor of a house described in soborna.js or streets.js. Inside it a point is (u, v): u metres along the wall to the right as seen from the street, v metres from the wall's inner face inwards.
 import { bays, known, opening, plan } from './soborna.js';
 import { B, ht, rnd } from './world.js';
 const { min, max, sin, cos, PI, floor, ceil, hypot, abs } = Math, HALF = PI / 2;
 
-/** OSM way, which of its drawn walls, first and last bay the room takes, metres inwards, what it is. The names are ours: no real business is shown. */
+/** The rooms are real places of the map, each in the house where the map has it: OSM way of that house, which of its drawn walls, first and last bay the room takes, metres inwards, what it is.
+ *  `name` is what the map calls the place: its entry of B.poi is found by it, near the point `at`. `door` is where one stands before the door and which way that wall looks, [x, z, nx, nz]:
+ *  it follows from the description of the front, and check.mjs tells when a front has moved it. Name, house and hours are those of the map, and the map is all we know of the place:
+ *  whether it still trades there nobody has checked. Furniture, goods, prices, the people behind the counter and what they say are ours; nobody measured the real rooms. */
 export const PLACES = [
-  { way: 40102777, wall: 0, from: 1, to: 3, deep: 7.2, kind: 'cafe', name: ['Кав’ярня «Під вежами»', 'Under the Towers coffee house'] },
-  { way: 35397038, wall: 0, from: 1, to: 3, deep: 7.8, kind: 'food', name: ['Продукти «Полиця»', 'The Shelf grocery'] },
-  { way: 46885920, wall: 0, from: 1, to: 4, deep: 6.6, kind: 'bakery', name: ['Пекарня «Хліб і сіль»', 'Bread and Salt bakery'] },
-  { way: 49040750, wall: 0, from: 0, to: 2, deep: 7.4, kind: 'books', name: ['Книгарня «Сторінка»', 'Page bookshop'] },
+  { way: 40102777, wall: 0, from: 1, to: 3, deep: 7.2, kind: 'cafe', name: '7AM', at: [-332, -104], door: [-330.43, -103.34, -.2774, .9607] },
+  { way: 47127764, wall: 0, from: 2, to: 5, deep: 7.8, kind: 'food', name: 'Варшава', at: [-2, -130], door: [4.94, -131.56, -.2635, -.9647] },
+  { way: 46913027, wall: 0, from: 4, to: 5, deep: 6.6, kind: 'bakery', name: 'Пекарня Bushe', at: [-379, -209], door: [-378.48, -211.46, .9733, .2296] },
+  { way: 50894373, wall: 0, from: 2, to: 4, deep: 7.4, kind: 'books', name: 'Книгарня "Є"', at: [-914, -210], door: [-924.16, -225.01, .2478, -.9688] },
 ];
-/** What a kind of place is on the map of the city, when it is open, what it says over the door (a line of WORDS in build.js), what one carries away. */
+/** What a kind of room is among the kinds of the map, what it says over the door (a line of WORDS in build.js), what one carries away, who stands behind the counter. */
 export const KINDS = {
-  cafe: { poi: 'cafe', open: 8, shut: 21, word: 0, give: 'cup', job: 'barista' }, food: { poi: 'food', open: 7.5, shut: 22, word: 8, give: 'bag', job: 'seller' },
-  bakery: { poi: 'food', open: 7.5, shut: 20, word: 4, give: 'bread', job: 'seller' }, books: { poi: 'shop', open: 10, shut: 19, word: 2, give: 'book', job: 'seller' },
+  cafe: { poi: 'cafe', word: 0, give: 'cup', job: 'barista' }, food: { poi: 'food', word: 8, give: 'bag', job: 'seller' },
+  bakery: { poi: 'food', word: 4, give: 'bread', job: 'seller' }, books: { poi: 'shop', word: 2, give: 'book', job: 'seller' },
 };
+/** The place of the map a room stands for: the entry of B.poi with its name that lies nearest to where the map has it. Nothing is added to the map and nothing in it is renamed.
+ *  The entry is marked as a room (`shop`) and its point moved to the room's door as soon as the map is read, so that whoever sets out for it from the other end of the city walks to that very door. */
+export function placeOf(p) {
+  if (p.poi && B.poi[p.poi.i] === p.poi) return p.poi; let best = null; for (const v of B.poi) if (v.name[0] === p.name) { const d = hypot(v.x - p.at[0], v.z - p.at[1]); if (d < 60 && (!best || d < best.d)) best = { d, v }; }
+  const v = best?.v || null; if (v) { v.shop = p; if (p.door) [v.x, v.z, v.nx, v.nz] = p.door; delete B.poiBy; } return p.poi = v;
+}
+/** Called by world.js when the map has been read. */
+export const claim = () => PLACES.map(placeOf);
+/** The room of this kind as a place of the map, or null. */
+export const shopOf = kind => { const p = PLACES.find(p => p.kind === kind); return p ? placeOf(p) : null; };
 const THICK = .38, FOOT = { chair: [.50, .56], stool: [.36, .36], table: [.70, .70], armchair: [.82, .74], side: [.54, .44], fern: [.5, .5], rack: [1.1, .5], cubes: [1.08, .37], basket: [.4, .32], carton: [.4, .52], board: [.6, .5] }, SEAT = { chair: .47, stool: .74, armchair: .42 }, TALL = { rack: 2.4, cubes: 1.75, armchair: 1.07, chair: .94 };
 
 // --- furniture. The door is at u = d. Everything is a thing [name, u, v, turn, height, scale], turned by `turn` from facing the street, or a piece built by interior.js: { n, u0, u1, v0, v1, h, ... }
@@ -73,13 +86,13 @@ export const turned = (R, a) => Math.atan2(R.t[0] * sin(a) + R.n[0] * cos(a), R.
 /** The rooms of a square's houses: called when the square is loaded. */
 export function openRooms(s) {
   for (const p of PLACES) for (const b of s.b) {
-    if (b[7] !== p.way % 9973 || ROOMS.some(R => R.place === p)) continue; const h = known(b[7], b[0]); if (h?.way !== p.way) continue; const e = plan(b[0], b[6], h)[p.wall], f = e?.f; if (!f) continue;
+    if (b[7] !== p.way % 9973 || ROOMS.some(R => R.place === p)) continue; const h = known(b[7], b[0]), poi = placeOf(p); if (h?.way !== p.way || !poi) continue; /* no room where the map has no such place */ const e = plan(b[0], b[6], h)[p.wall], f = e?.f; if (!f) continue;
     const row = bays(f, 0, f.edge ?? .35, e.l - (f.edge ?? .35)), mine = row.slice(p.from, p.to + 1), a = mine[0], z = mine.at(-1), u0 = a.m - a.bw / 2 + (p.from ? .08 : 0), W = z.m + z.bw / 2 - u0 - (p.to < row.length - 1 ? .08 : 0), g = b[2], win = [], q = pieces(); let door = null;
     for (const c of mine) { if (!c.K) continue; const o = opening(c, f.floors[0], f), all = c.K.n * o.w + (c.K.n - 1) * (c.K.gap || 0); for (let i = 0; i < c.K.n; i++) { const m = c.m - all / 2 + o.w / 2 + i * (o.w + (c.K.gap || 0)) - u0, v = { u0: m - o.w / 2, u1: m + o.w / 2, y0: o.lo, y1: o.hi, arch: !!c.K.arch, shop: !!c.K.shop }; if (c.K.door) door = { ...v, u: m, w: o.w }; else win.push(v); } } if (!door) continue;
-    const R = { place: p, kind: p.kind, id: b[7], key: s.key, name: p.name, t: e.t, n: e.n, W, D: p.deep, H: f.floors[0] - .35, T: THICK, g, door, win, wall: f.ground || f.wall, x: e.x + e.t[0] * u0 - e.n[0] * THICK, z: e.z + e.t[1] * u0 - e.n[1] * THICK, leaf: 0, shut: false, live: false, at: u0, glass: f.low?.glass || f.glass || 'white', trim: f.trim || '#e9e4d8' };
+    const R = { place: p, kind: p.kind, id: b[7], key: s.key, name: poi.name, poi, t: e.t, n: e.n, W, D: p.deep, H: f.floors[0] - .35, T: THICK, g, door, win, wall: f.ground || f.wall, x: e.x + e.t[0] * u0 - e.n[0] * THICK, z: e.z + e.t[1] * u0 - e.n[1] * THICK, leaf: 0, shut: false, live: false, at: u0, glass: f.low?.glass || f.glass || 'white', trim: f.trim || '#e9e4d8' };
     const [ox, oz] = spot(R, door.u, -THICK - .4); R.y = max(g + .03, ht(ox, oz) + .02); [R.cx, R.cz] = spot(R, W / 2, p.deep / 2 - THICK); R.r = hypot(W / 2, p.deep / 2 + THICK) + .1; const [X, Z] = spot(R, door.u, -THICK - 1.0); R.step = { x: X, z: Z, nx: e.n[0], nz: e.n[1] };
     Object.assign(R, FURNISH[p.kind](W, p.deep, door.u, q), { things: q.things, built: q.built, lamps: q.lamps, look: q.look }); furnish(R); ROOMS.push(R);
-    R.poi = B.poi.find(v => v.shop === p); if (!R.poi) { const k = KINDS[p.kind], hm = v => `${String(v | 0).padStart(2, '0')}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`; B.poi.push(R.poi = { i: B.poi.length, kind: k.poi, name: p.name, ...R.step, shop: p, hours: `${hm(k.open)}-${hm(k.shut)}` }); delete B.poiBy; }
+    if (hypot(poi.x - R.step.x, poi.z - R.step.z) > .01) { Object.assign(poi, R.step); delete B.poiBy; } // the door as this front has it: the same point as `door` of its record, to the centimetre, or check.mjs says so
   }
 }
 export function closeRooms(key) { for (let i = ROOMS.length - 1; i >= 0; i--) if (ROOMS[i].key === key) ROOMS.splice(i, 1); }
