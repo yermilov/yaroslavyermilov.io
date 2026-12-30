@@ -61,6 +61,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/cathedral.js`, `yard.js` | the cathedral with its wings, chapel, pavilion and terrace; the walls, steps, paving and young trees round it, which the rules know too |
 | `PLACES.md`, `tools/photos.json` | the places held against photographs, what still differs, what comes next; the cameras of those photographs |
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |
+| `src/signs.js` | the boards on the walls: the names of the places of the map at the spots the bake chose, our colours for them, what their windows show |
 | `src/residents.js`, `folk.js` | thirty invented people of Soborna who stay themselves: the list; their day, their way through tram, car and shop, what they remember and say |
 | `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: which places of the map they are, walls, furniture and ways; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
 | `src/models.js`, `skin.js`, `people.js`, `cars.js`, `bikes.js`, `trams.js` | reading the packed models; bodies from distance fields (umbrellas, the dog); people and their clothes by weather; vehicles |
@@ -295,6 +296,24 @@ Every kind is wood and cards, one drawing each, plus its picture for the distanc
 Keep its `branchCards: 'crossed'`: a full crown of single leaves is 99 600 triangles, of such cards 8 200, and thinned to the 2 600 used here it still looks closed.
 `node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step` with `ONLY=chestnut,chestnut2` shows it; for summer the query is
 `"step&at=2026-07-11T12:00Z"`, since leaves or bare twigs are chosen when the page loads.
+
+## The boards on the walls
+
+Every board on a wall is the name of a place of the map: a shop, a cafe, a pharmacy, a bank, as OpenStreetMap has it, on the house and
+the wall where the map has it. The bake gave each place a spot on the nearest wall of its house (`sign` of a square: place, house, wall,
+metres along it, width); `src/signs.js` turns the spots of a square into boards and `build.js` and `front.js` hang them, 2797 in the
+city (a few of them are left out after all: across a gateway that reaches the eaves, or behind a mural). Churches and schools hang none, a shed lower than 0.94 m has no room for one,
+a shop one can walk into has its own over its door, and where a porch stands before the wall its beam carries the board. There are no made-up words on the walls
+any more. Only the board is ours: its colours come from a short list by the kind of place, its letters are one typeface for all, and
+no board is anybody's logo or sign as it really looks. **The map is all we know here too**: a place may have closed or moved since
+somebody mapped it. The window under a board shows what such a place sells as far as the shader can (clothes, boxes or shelves; a bank
+or a hotel gets shelves, which is the least wrong of the three).
+
+The names of a square are written once into a sheet of its own, one byte a point, when its houses are built, and the sheet goes
+away with the square; no side of a sheet is longer than 2048 points, so the busiest square (127 boards) gets its names a little smaller and takes 3.4 MB, and what is
+loaded round the busiest centre about 11 MB. With the boards the frame on the
+street costs 7.9 ms at 1920×1080 on an Apple M3 Pro (7.6 before), and three rounds of the city leave the number of textures where it was. `check.mjs` holds every board against the baked map, name by name, and
+`tools/play.mjs` asks the page what it really drew.
 
 ## A shop one can walk into
 

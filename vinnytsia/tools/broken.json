@@ -228,5 +228,17 @@
   {"file": "src/view.js", "from": "&& i.go >= 0 && Math.hypot", "to": "&& Math.hypot", "check": "on foot the look comes round to where one walks"},
   {"file": "src/view.js", "from": "this.spin = snap || this.idle <= .7 ? 0 :", "to": "this.spin = snap ? 0 :", "check": "on foot the look comes round to where one walks"},
   {"file": "src/sim.js", "from": "this.hands = i; ", "to": "", "check": "on foot the look comes round to where one walks"},
-  {"file": "src/sim.js", "from": "    if (!at) for (const o of [2.4, 3, 3.6, -2.4, 0])", "to": "    for (const o of [2.4, 3, 3.6, -2.4, 0])", "check": "on foot the look comes round to where one walks"}
+  {"file": "src/sim.js", "from": "    if (!at) for (const o of [2.4, 3, 3.6, -2.4, 0])", "to": "    for (const o of [2.4, 3, 3.6, -2.4, 0])", "check": "on foot the look comes round to where one walks"},
+  {"file": "src/signs.js", "from": "return { i: p.i, name: p.name[0], kind: p.kind, w, bg, fg }; }", "to": "return { i: p.i, name: 'КАВА', kind: p.kind, w, bg, fg }; }", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/signs.js", "from": "new Set(['church', 'study', 'park'])", "to": "new Set(['park'])", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/signs.js", "from": "out.push({ ...signFor(p, w), b, e, at }); }", "to": "out.push({ ...signFor(p, w), b, e, at: at + 3 }); }", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/signs.js", "from": "QUIET.has(p.kind) || p.shop || ", "to": "QUIET.has(p.kind) || ", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/front.js", "from": "H - .16 - BOARD / 2), q); }", "to": "H - .16 - BOARD / 2), { ...q, name: 'КВІТИ' }); }", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/front.js", "from": "if (k === 0) { const taken = new Set();", "to": "if (k === 0 && row.some(b => b.K?.shop)) this.board(2, 2, y0 + 3, { name: 'ВЗУТТЯ', w: 2 }); if (k === 0) { const taken = new Set();", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/front.js", "from": "signFor(R.poi, w)); }", "to": "{ ...signFor(R.poi, w), name: 'ПЕКАРНЯ' }); }", "check": "shops of described houses have their awnings, signs and goods"},
+  {"file": "src/front.js", "from": "this.board(q.at, q.w, y0 + min(", "to": "this.board(3, q.w, y0 + min(", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/signs.js", "from": " || !(s.b[b]?.[1] >= LOW)", "to": "", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/signs.js", "from": "y = Math.max(Math.min(3.1, top), over", "to": "y = Math.max(2.05, Math.min(3.1, top), over", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/signs.js", "from": "if (AH <= 2048 || k < 24) return", "to": "if (true) return", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/front.js", "from": "if (P && !taken.has(P)) {", "to": "if (false) {", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"}
 ]

@@ -14,10 +14,10 @@ export const PLACES = [
   { way: 46913027, wall: 0, from: 4, to: 5, deep: 6.6, kind: 'bakery', name: 'Пекарня Bushe', at: [-379, -209], door: [-378.48, -211.46, .9733, .2296] },
   { way: 50894373, wall: 0, from: 2, to: 4, deep: 7.4, kind: 'books', name: 'Книгарня "Є"', at: [-914, -210], door: [-924.16, -225.01, .2478, -.9688] },
 ];
-/** What a kind of room is among the kinds of the map, what it says over the door (a line of WORDS in build.js), what one carries away, who stands behind the counter. */
+/** What a kind of room is among the kinds of the map, what its windows show (as `shows` of signs.js), what one carries away, who stands behind the counter. */
 export const KINDS = {
-  cafe: { poi: 'cafe', word: 0, give: 'cup', job: 'barista' }, food: { poi: 'food', word: 8, give: 'bag', job: 'seller' },
-  bakery: { poi: 'food', word: 4, give: 'bread', job: 'seller' }, books: { poi: 'shop', word: 2, give: 'book', job: 'seller' },
+  cafe: { poi: 'cafe', shows: .85, give: 'cup', job: 'barista' }, food: { poi: 'food', shows: .5, give: 'bag', job: 'seller' },
+  bakery: { poi: 'food', shows: .85, give: 'bread', job: 'seller' }, books: { poi: 'shop', shows: .85, give: 'book', job: 'seller' },
 };
 /** The place of the map a room stands for: the entry of B.poi with its name that lies nearest to where the map has it. Nothing is added to the map and nothing in it is renamed.
  *  The entry is marked as a room (`shop`) and its point moved to the room's door as soon as the map is read, so that whoever sets out for it from the other end of the city walks to that very door. */
