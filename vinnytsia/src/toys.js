@@ -38,12 +38,14 @@ export class Toys {
   // --- stones
   /** Is there water to throw at where the player looks? Close by, not from the middle of a street, nothing before it, and wide enough for a stone to skip. */
   shore() {
-    const { g } = this, m = g.me, a = g.look ?? m.a, s = sin(a), c = cos(a); if (g.hall || m.air || m.y > 3.4 || deck(m.x, m.z) || roadAt(m.x, m.z).gap < .3) return false;
+    const { g } = this, m = g.me, a = g.look ?? m.a, s = sin(a), c = cos(a); if (g.hall || m.air || m.swim || m.y > 3.4 || deck(m.x, m.z) || roadAt(m.x, m.z).gap < .3) return false;
     for (let d = .8; d < 9; d += .8) { const x = m.x + s * d, z = m.z + c * d; if (inside(x, z) || touch(x, z, .1, m.y).length) return false; if (ht(x, z) < -.15) return [3, 6, 9].every(e => ht(x + s * e, z + c * e) < WATER && finished(x + s * e, z + c * e)); } return false;
   }
+  /** A ring on the water round somebody who swims or wades; `calm`: without drops. */
+  ripple(x, z, k, calm = false) { this.rings.push({ x, z, t: this.g.t, k, v: 0, a: 0, calm }); }
   throw() { const { g } = this; if (g.t < this.next) return; this.next = g.t + .8; this.toss = { t: g.t, a: g.look ?? g.me.a, gone: false }; }
   fly() {
-    const { g } = this, m = g.me, o = this.toss; if (o) { const t = g.t - o.t; if (g.ride || g.talk || g.hall || m.on || m.fall) this.toss = null; else { if (m.v < .4) m.a += wrap(o.a - m.a) * .25; if (t > .3 && !o.gone) { o.gone = true; const a = o.a + (g.rand() - .5) * .07, v = 11 + g.rand() * 3.6 + m.v * .5; this.stones.push({ x: m.x - cos(o.a) * .4 + sin(o.a) * .45, y: m.y + 1.02, z: m.z + sin(o.a) * .4 + cos(o.a) * .45, vx: sin(a) * v, vy: .2 + g.rand() * .7, vz: cos(a) * v, n: 0, t: g.t }); g.say('throw', { x: m.x, z: m.z }); } if (t > .62) this.toss = null; } }
+    const { g } = this, m = g.me, o = this.toss; if (o) { const t = g.t - o.t; if (g.ride || g.talk || g.hall || m.on || m.fall || m.swim) this.toss = null; else { if (m.v < .4) m.a += wrap(o.a - m.a) * .25; if (t > .3 && !o.gone) { o.gone = true; const a = o.a + (g.rand() - .5) * .07, v = 11 + g.rand() * 3.6 + m.v * .5; this.stones.push({ x: m.x - cos(o.a) * .4 + sin(o.a) * .45, y: m.y + 1.02, z: m.z + sin(o.a) * .4 + cos(o.a) * .45, vx: sin(a) * v, vy: .2 + g.rand() * .7, vz: cos(a) * v, n: 0, t: g.t }); g.say('throw', { x: m.x, z: m.z }); } if (t > .62) this.toss = null; } }
     for (const p of this.stones) {
       p.vy -= 9.8 * DT; p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT; const g0 = ht(p.x, p.z), v = hyp(p.vx, p.vz);
       if (g0 > WATER) { if (p.y < g0 + .03 || inside(p.x, p.z)) { p.done = true; g.say('tap', { x: p.x, z: p.z }); } continue; } if (p.y > .02 || p.vy > 0) continue;

@@ -16,6 +16,8 @@ import { Toys } from './toys.js';
 import { Bag } from './bag.js';
 export { bot, route, side } from './nav.js';
 export const DT = 1 / 60;
+/** How deep the feet of a swimmer hang: the water is at 0 and carries whoever has no ground above that. */
+export const FLOAT = 1.35;
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
 export const TRAM = { len: 20.6, cars: [0, 7, 14], wide: 2.2 };
 /** What runs on a line: half length, half width, weight, how fast; `axle`: the axles of a bus behind its nose, `doors`: its doors before and behind its middle. */
@@ -95,11 +97,19 @@ export class Game {
   // --- on foot
   walk(i) {
     const m = this.me; if (m.fall) { m.air = false; m.vy = 0; m.leap = null; return this.tumble(m); } // a blow ends the jump: it does not go on when he is back on his feet
-    const l = Math.min(1, hyp(i.go, i.turn)), v = l * (i.run ? 6.4 : 3.2); if (l > .05) { const a = i.look + Math.atan2(-i.turn, i.go); m.a += wrap(a - m.a) * .2; }
-    m.v += (v - m.v) * (this.grip < .5 ? .07 : .16); if (m.leap && !m.air) m.leap = null; /* off a swing one flies on as it threw one, whatever the hands do */ const x = m.x + (m.leap ? m.leap.x : sin(m.a) * m.v) * DT, z = m.z + (m.leap ? m.leap.z : cos(m.a) * m.v) * DT, [nx, nz] = this.solid(x, z, .32, m.y, m, m) || [x, z];
-    if (this.dry(nx, nz, m.y)) { m.x = nx; m.z = nz; } else m.v = 0;
-    const g = floor(m.x, m.z, m.y + .5); if (i.brake && !m.air) { m.vy = 4.2; m.air = true; }
+    const l = Math.min(1, hyp(i.go, i.turn)), v = l * (m.swim ? i.run ? 2.4 : 1.5 : (i.run ? 6.4 : 3.2) * (1 - .6 * clamp(-m.y / FLOAT, 0, 1))) /* the deeper one wades, the slower */; if (l > .05) { const a = i.look + Math.atan2(-i.turn, i.go); m.a += wrap(a - m.a) * (m.swim ? .06 : .2); }
+    m.v += (v - m.v) * (m.swim ? .04 : this.grip < .5 ? .07 : .16); if (m.leap && !m.air) m.leap = null; /* off a swing one flies on as it threw one, whatever the hands do */ const x = m.x + (m.leap ? m.leap.x : sin(m.a) * m.v) * DT, z = m.z + (m.leap ? m.leap.z : cos(m.a) * m.v) * DT, [nx, nz] = this.solid(x, z, .32, m.y, m, m) || [x, z];
+    if (this.shy ? this.dry(nx, nz, m.y) : finished(nx, nz, 3)) { m.x = nx; m.z = nz; } else m.v = 0; // `shy`: the robot of tools/walk.mjs keeps its feet dry, since a footpath that leads into the river is a fault of the map
+    const g = floor(m.x, m.z, m.y + .5); if (this.afloat(g)) return; if (i.brake && !m.air && m.y > -.6) { m.vy = 4.2; m.air = true; }
     m.vy -= 9.8 * DT; const low = m.vy > 0 && above(m.x, m.z, m.y); m.y += m.vy * DT; if (low && m.y > low.y - HEAD) { m.y = Math.max(m.y - m.vy * DT, low.y - HEAD); m.vy = 0; } /* a jump under a bridge ends at the bridge */ if (m.y <= g || (!m.air && m.y - g < .5)) { if (m.air && m.vy < -3) this.say('land', { hard: -m.vy }); m.y = g; m.vy = 0; m.air = false; } m.step += m.v * DT;
+  }
+  /** In the water: `g` is its bed or the ground. True when it is deep and carries the player: then it moves him up and down, and not his feet. */
+  afloat(g) {
+    const m = this.me, y = m.y, deep = -g > FLOAT - (m.swim ? .15 : 0), was = Math.floor(m.step / 1.1); if (y < -.25 && !m.wet) { m.wet = true; this.say('splash', { x: m.x, z: m.z, hard: -m.vy }); this.toys.ripple(m.x, m.z, clamp(.5 - m.vy * .12, .5, 1.3)); } else if (y > -.08) m.wet = false;
+    if (!deep || y > -.3 && !m.swim) { m.swim = false; if (m.wet && Math.floor((m.step + m.v * DT) / 1.1) !== was) this.toys.ripple(m.x, m.z, .4, true); return false; }
+    const under = clamp(-y / FLOAT, 0, 1.5); m.vy += (9.8 * (under - 1) - 4 * m.vy * Math.min(1, under)) * DT; m.y = Math.max(g, y + m.vy * DT); if (m.y === g) m.vy = Math.max(0, m.vy); m.swim = true; m.air = false; m.leap = null; m.step += m.v * DT;
+    if (Math.floor(m.step / 1.1) !== was) { const s = Math.floor(m.step / 1.1) % 2 ? 1 : -1; this.toys.ripple(m.x + sin(m.a) * .75 + cos(m.a) * .25 * s, m.z + cos(m.a) * .75 - sin(m.a) * .25 * s, .45); this.say('stroke', { x: m.x, z: m.z }); } else if (m.v < .3 && this.t > (m.stir || 0)) { m.stir = this.t + 1.3; this.toys.ripple(m.x, m.z, .35, true); }
+    return true;
   }
   dry(x, z, y) { return finished(x, z, 3) && (ht(x, z) > .06 || (!!deck(x, z) && y > 2)); }
   /** Cars, trams and boats around a point, as bodies. Standing cars of a square come with `slot` set. */
@@ -115,7 +125,7 @@ export class Game {
   solid(x, z, r, y, who, was = null) {
     let hit = push(x, z, r, y, was); if (hit) [x, z] = hit;
     for (const b of this.bodies(x, z, 7)) if (Math.abs((b.y || 0) - y) < 2.2 && b !== who) { const k = boxed(b, x, z, r); if (!k) continue; x += k.nx * k.deep; z += k.nz * k.deep; hit = [x, z, k.nx, k.nz]; }
-    for (const p of this.people) if (p !== who && p.near < 6 && !p.fall) { const X = x - p.x, Z = z - p.z, d = hyp(X, Z); if (d < r + .26 && d > 1e-3) { const k = (r + .26 - d) * .6; x += X / d * k; z += Z / d * k; hit = [x, z, X / d, Z / d]; if (who === this.me) { p.sx = (p.sx || 0) - X / d * .5; p.sz = (p.sz || 0) - Z / d * .5; if (who.v > 4.5) this.shout(p, 'careful'); if (who.v > 2.4) p.res?.note('pushed'); } } }
+    for (const p of this.people) if (p !== who && p.near < 6 && !p.fall && Math.abs((p.y ?? y) - y) < 2.2) { const X = x - p.x, Z = z - p.z, d = hyp(X, Z); if (d < r + .26 && d > 1e-3) { const k = (r + .26 - d) * .6; x += X / d * k; z += Z / d * k; hit = [x, z, X / d, Z / d]; if (who === this.me) { p.sx = (p.sx || 0) - X / d * .5; p.sz = (p.sz || 0) - Z / d * .5; if (who.v > 4.5) this.shout(p, 'careful'); if (who.v > 2.4) p.res?.note('pushed'); } } }
     if (who === this.me) for (const s of squares.values()) if (s === squareAt(x, z)) for (const b of s.bins) { const X = b.x - x, Z = b.z - z, d = hyp(X, Z); if (d < r + .25 && d > 1e-3) { weigh(b); b.sq = s; b.vx += X / d * who.v * .8; b.vz += Z / d * who.v * .8; this.awake.add(b); } }
     return hit;
   }
@@ -125,7 +135,7 @@ export class Game {
     const x = p.x + f.vx * DT, z = p.z + f.vz * DT, h = push(x, z, .3, p.y, p); if (h) { f.vx *= .4; f.vz *= .4; } const X = h ? h[0] : x, Z = h ? h[1] : z; if (this.dry(X, Z, p.y)) { p.x = X; p.z = Z; } p.v = 0;
     if (f.t > f.rest && hyp(f.vx, f.vz) < .3) f.rise = (f.rise || 0) + DT / 1.1; if (f.rise >= 1) { p.fall = null; if (p !== this.me) { p.cross = 5; this.shout(p, 'hurt'); this.clear(p); } }
   }
-  knock(p, vx, vz, hard, mine = false) { if (p.fall) return; if (p.bike) { const c = weigh({ kind: 'bike', x: p.x, z: p.z, a: p.a, y: p.y, g: p.y, v: 0, steer: 0, vx: vx * .8, vz: vz * .8, paint: p.uid % 8 }); this.loose.push(c); this.lay(c); this.dismount(p); if (p !== this.me) p.left = c; } p.fall = { t: 0, vx, vz, up: Math.min(4.5, hard * .32), rest: 1.1 + Math.min(1.6, hard * .12), way: Math.atan2(vx, vz), side: this.rand() < .5 ? 1 : -1 }; p.hop = 0; p.res?.note('knocked', { me: mine }); /* `mine`: it was what the player rides that hit them */ this.say(p === this.me ? 'fell' : 'knock', { x: p.x, z: p.z, hard }); }
+  knock(p, vx, vz, hard, mine = false) { if (p.fall || p.swim) return; /* the water gives way: a boat only pushes a swimmer aside */ if (p.bike) { const c = weigh({ kind: 'bike', x: p.x, z: p.z, a: p.a, y: p.y, g: p.y, v: 0, steer: 0, vx: vx * .8, vz: vz * .8, paint: p.uid % 8 }); this.loose.push(c); this.lay(c); this.dismount(p); if (p !== this.me) p.left = c; } p.fall = { t: 0, vx, vz, up: Math.min(4.5, hard * .32), rest: 1.1 + Math.min(1.6, hard * .12), way: Math.atan2(vx, vz), side: this.rand() < .5 ? 1 : -1 }; p.hop = 0; p.res?.note('knocked', { me: mine }); /* `mine`: it was what the player rides that hit them */ this.say(p === this.me ? 'fell' : 'knock', { x: p.x, z: p.z, hard }); }
 
   /** A cyclist goes on by foot, to the same door. */
   /** Whoever was knocked off a bicycle gets up and takes it off the roadway and the rails: left there, it stops every bus behind it for good. */
@@ -135,28 +145,29 @@ export class Game {
 
   // --- getting in and out
   near() {
-    const m = this.me; if (m.fall || m.on) return null; let best = null; const take = (what, d, lim) => { if (d < lim && (!best || d < best.d)) best = { what, d }; };
+    const m = this.me; if (m.fall || m.on) return null; let best = null; const take = (what, d, lim) => { if (d < lim && (!best || d < best.d)) best = { what, d }; }; if (m.swim) { for (const c of this.loose) if (c.kind === 'boat') { const k = boxed(c, m.x, m.z, 3); if (k) take(c, 3 - k.deep, 1.8); } return best; } // a swimmer has a hand for a boat and for nothing else
+    const level = o => Math.abs((o.y ?? m.y) - m.y) < 2.2; // not through the deck of a bridge
     const s = this.inner.seat(); if (s) take(s.what, s.d + .25, 1.6);
-    for (const p of this.people) if (p.near < 3 && !p.fall && !p.gate && (p.in?.R || null) === this.hall) { const a = Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a)); take(p, hyp(p.x - m.x, p.z - m.z) + a * .5 - .4, 2.6); }
-    for (const c of this.loose) { const k = boxed(c, m.x, m.z, 9); take(c, k ? 9 - k.deep : 99, c.kind === 'boat' ? 6 : 1.7); }
-    for (const c of this.bodies(m.x, m.z, 6)) if (c.kind === 'parked') { const k = boxed(c, m.x, m.z, 3); take(c, k ? 3 - k.deep : 99, 1.6); }
-    for (const t of this.rolling) if (t.v < 3) for (const q of t.body) if (t.kind === 'tram') take(t, hyp(q.x - m.x, q.z - m.z) - 2.5, 3.4); else { const k = boxed(q, m.x, m.z, 3); take(t, k ? 3 - k.deep : 99, 1.9); }
+    for (const p of this.people) if (p.near < 3 && !p.fall && !p.gate && level(p) && (p.in?.R || null) === this.hall) { const a = Math.abs(wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a)); take(p, hyp(p.x - m.x, p.z - m.z) + a * .5 - .4, 2.6); }
+    for (const c of this.loose) if (level(c) || c.kind === 'boat' && !deck(m.x, m.z)) { /* down to a boat from a high bank, but not from a bridge */ const k = boxed(c, m.x, m.z, 9); take(c, k ? 9 - k.deep : 99, c.kind === 'boat' ? 6 : 1.7); }
+    for (const c of this.bodies(m.x, m.z, 6)) if (c.kind === 'parked' && level(c)) { const k = boxed(c, m.x, m.z, 3); take(c, k ? 3 - k.deep : 99, 1.6); }
+    for (const t of this.rolling) if (t.v < 3) for (const q of t.body) if (!level(q)) continue; else if (t.kind === 'tram') take(t, hyp(q.x - m.x, q.z - m.z) - 2.5, 3.4); else { const k = boxed(q, m.x, m.z, 3); take(t, k ? 3 - k.deep : 99, 1.9); }
     const q = this.toys.near(); if (q) take(q.what, q.d, 1.5); if (!best && !m.sit && this.toys.shore()) best = { what: { kind: 'stone' }, d: 9 }; // a stone only when there is nothing else to do here
     return best;
   }
   use() {
     const m = this.me;
     if (this.ride) {
-      const c = this.ride, out = c.kind === 'boat' ? this.land(c) : this.beside(c);
+      const c = this.ride, out = c.kind === 'boat' ? this.land(c) || this.overboard(c) : this.beside(c);
       if (c.kind !== 'boat' && Math.abs(liner(c) ? c.v : hyp(c.vx, c.vz)) > 4) { if (!liner(c) || !c.auto) return this.say('fast'); c.ask = !c.ask; return this.say(c.ask ? 'ask' : 'stay'); } if (liner(c)) c.ask = false;
       if (!out) return this.say('noland'); if (liner(c)) { c.hold = 5; c.mine = false; }
-      Object.assign(m, out, { v: 0, vy: 0, air: false }); this.ride = null; return this.say('out', { what: c });
+      Object.assign(m, out, { v: 0, vy: 0, air: false }); this.ride = null; if (c.kind === 'boat') this.awake.add(c); /* it drifts on until the water stops it */ return this.say('out', { what: c });
     }
     if (this.talk) return this.endTalk('bye'); if (m.on) return this.toys.off(); const n = this.near(); if (!n) return m.sit ? this.inner.up() : undefined; let c = n.what;
     if (c.kind === 'person') return this.startTalk(c); if (c.kind === 'seat') return this.inner.down(c); if (c.kind === 'swing') return this.toys.sit(c); if (c.kind === 'stone') return this.toys.throw();
     if (c.kind === 'parked') c = this.unpark(c); c.owner = null;
     if (liner(c)) { c.mine = true; c.hold = 0; c.door = 0; c.idle = 9; } if (c.kind === 'bike') { c.mine = true; c.down = 0; c.v = 0; }
-    this.ride = c; this.still = 0; c.drown = 0; this.say('in', { what: c });
+    this.ride = c; this.still = 0; c.drown = 0; m.swim = m.wet = false; this.say('in', { what: c });
   }
   /** A car that stood in its place all day begins a life of its own. */
   unpark(c) { c.gone = true; this.say('taken', { car: c }); const n = this.newCar({ ...same(c), x: c.x, z: c.z, a: c.a, y: c.y, vx: c.vx, vz: c.vz, w: c.w }); this.loose.push(n); return n; }
@@ -170,6 +181,8 @@ export class Game {
   /** A free place to stand on the street before the house round x, z, looking at it; its square has to be loaded. */
   stood(x, z) { const w = roadAt(x, z, e => !e.bridge), q = w.e ? { ...along(w.e, w.s), e: w.e } : this.onRoad(x, z); if (!q) return null; const a = Math.atan2(x - q.x, z - q.z), o = q.e ? q.e.w / 2 + 1.4 : 2; for (let r = 0; r < 24; r += 1.2) for (let k = 0; k < (r ? 12 : 1); k++) { const X = q.x + sin(a) * o + sin(k * .5236) * r, Z = q.z + cos(a) * o + cos(k * .5236) * r, y = floor(X, Z, 1e3); if (!inside(X, Z) && !parted(q.x, q.z, X, Z) && this.dry(X, Z, y) && !this.solid(X, Z, .45, y, this.me)) return { x: X, z: Z, y, a: Math.atan2(x - X, z - Z) }; } return null; }
   land(c) { for (let r = 2; r < 10; r += 1) for (let k = 0; k < 16; k++) { const x = c.x + sin(k * .3927) * r, z = c.z + cos(k * .3927) * r; if (ht(x, z) > .35 && !inside(x, z)) return { x, z, y: ht(x, z), a: k * .3927 }; } return null; }
+  /** Far from the bank one gets out of a boat over its side, into the water, and looks along it: the eye behind him must not have the hull before it. */
+  overboard(c) { for (const [t, o] of [[0, 1], [0, -1], [1.4, 1], [1.4, -1], [-1.4, 1], [-1.4, -1]]) { const w = (c.W + .55) * o, x = c.x + sin(c.a) * t - cos(c.a) * w, z = c.z + cos(c.a) * t + sin(c.a) * w; if (finished(x, z, 3) && !inside(x, z) && !this.solid(x, z, .32, 0, c)) return { x, z, y: .25, a: c.a }; } return null; }
   /** The one way out of every stuck place: back to the nearest street, or to the mooring. */
   rescue(why) {
     const c = this.ride; if (liner(c)) return; this.still = 0; this.me.fall = this.me.on = this.me.leap = this.toys.toss = null;
@@ -198,7 +211,7 @@ export class Game {
   wake(o, hard, by) { if (o.kind === 'traffic') { o.hit = 0; o.hard = Math.max(o.hard || 0, hard); o.by = by === this.ride ? 'me' : 'other'; } else if (!o.part) this.awake.add(o); }
   moveLoose() {
     for (const b of this.awake) { if (b === this.ride || b.dead) { this.awake.delete(b); continue; }
-      if (b.kind === 'boat') { b.vx *= .985; b.vz *= .985; b.w *= .97; b.x += b.vx * DT; b.z += b.vz * DT; b.a += b.w * DT; this.bump(b); if (hyp(b.vx, b.vz) < .05) this.awake.delete(b); continue; }
+      if (b.kind === 'boat') { b.vx *= .985; b.vz *= .985; b.w *= .97; const X = b.x, Z = b.z; b.x += b.vx * DT; b.z += b.vz * DT; b.a += b.w * DT; this.bank(b); this.bump(b); if (ht(b.x, b.z) > -.1 || !finished(b.x, b.z, 5)) { b.x = X; b.z = Z; b.vx *= -.2; b.vz *= -.2; } if (hyp(b.vx, b.vz) < .05) this.awake.delete(b); continue; }
       const rest = slide(b, DT, (b.kind === 'bin' ? .55 : .9) * this.grip); height(b, DT, b.L < 1 ? .1 : 1.35); if (b.kind === 'bin') { b.tilt = Math.min(1.57, (b.tilt || 0) + hyp(b.vx, b.vz) * DT * 2.2); b.stirred = true; const h = push(b.x, b.z, .24, b.y); if (h) { [b.x, b.z] = h; b.vx *= -.3; b.vz *= -.3; } } else this.bump(b);
       if (ht(b.x, b.z) < -.3 && !deck(b.x, b.z)) { b.vx *= .9; b.vz *= .9; } if (rest && !b.air) { b.vx = b.vz = b.w = 0; this.awake.delete(b); }
     }
@@ -245,12 +258,14 @@ export class Game {
   lay(c) { c.down = 1; c.lean = 0; c.steer = 0; c.w = (this.rand() - .5) * 3; c.v = 0; this.awake.add(c); }
 
   // --- boat
+  /** The bank stops the hull of a boat, with somebody in it or without. */
+  bank(c) { const gx = sin(c.a), gz = cos(c.a); for (const t of [2.2, -2, 0]) { const px = c.x + gx * t, pz = c.z + gz * t, d = ht(px, pz); if (d > -.45) { const nx = ht(px + 1.5, pz) - ht(px - 1.5, pz), nz = ht(px, pz + 1.5) - ht(px, pz - 1.5), l = hyp(nx, nz) || 1, k = Math.min(.25, (d + .45) * .5); c.x -= nx / l * k; c.z -= nz / l * k; const h = strike(c, null, px, pz, -nx / l, -nz / l, { bounce: .1, rub: .2 }); if (h > 1.4) this.say('bump', { hard: h, x: px, z: pz, mine: c === this.ride }); } } }
   sail(c, i) {
     const fx = sin(c.a), fz = cos(c.a); let f = c.vx * fx + c.vz * fz, s = -c.vx * fz + c.vz * fx;
     f += (i.brake ? 0 : i.go > 0 ? 5 * i.go : 2.6 * i.go) * DT; f *= Math.exp(-DT * (.28 + Math.abs(f) * .012 + (i.brake ? 1.5 : 0))); s *= Math.exp(-DT * 1.1);
     c.steer += (i.turn - c.steer) * .06; const want = -c.steer * (.25 + Math.min(1, Math.abs(f) / 7) * .75) * (f < -.3 ? -1 : 1); c.w += (want - c.w) * .12; c.a = wrap(c.a + c.w * DT); const gx = sin(c.a), gz = cos(c.a); c.vx = gx * f - gz * s; c.vz = gz * f + gx * s;
     const X = c.x, Z = c.z; c.x += c.vx * DT; c.z += c.vz * DT;
-    for (const t of [2.2, -2, 0]) { const px = c.x + gx * t, pz = c.z + gz * t, d = ht(px, pz); if (d > -.45) { const nx = ht(px + 1.5, pz) - ht(px - 1.5, pz), nz = ht(px, pz + 1.5) - ht(px, pz - 1.5), l = hyp(nx, nz) || 1, k = Math.min(.25, (d + .45) * .5); c.x -= nx / l * k; c.z -= nz / l * k; const h = strike(c, null, px, pz, -nx / l, -nz / l, { bounce: .1, rub: .2 }); if (h > 1.4) this.say('bump', { hard: h, x: px, z: pz, mine: true }); } }
+    this.bank(c);
     this.bump(c); this.edge(c); if (ht(c.x, c.z) > -.1) { c.x = X; c.z = Z; c.vx *= -.2; c.vz *= -.2; } c.v = c.vx * gx + c.vz * gz; c.y = 0; c.g = 0;
   }
 

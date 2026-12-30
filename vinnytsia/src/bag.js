@@ -21,7 +21,7 @@ export class Bag {
   stop() { this.act = null; const h = this.hand; if (h?.all && !h.left) this.hand = null; }
   /** Does with a thing what one does with it. Without a name: with the one in the hand. */
   use(it = this.hand) {
-    const { g } = this, m = g.me; if (!it || this.act || !this.list.includes(it)) return; if (g.ride || m.on || m.fall) return g.say('busy');
+    const { g } = this, m = g.me; if (!it || this.act || !this.list.includes(it)) return; if (g.ride || m.on || m.fall || m.swim) return g.say('busy');
     if (it.verb === 'open') { if (this.open) return this.take(null); if (g.hall) return g.say('indoors'); this.take(it); this.open = true; return g.say('umbrella', this.here({ open: true })); }
     this.take(it); this.act = { it, t: 0, done: false }; if (it.verb === 'read') g.say('read', this.here({ it }));
   }
@@ -29,7 +29,7 @@ export class Bag {
   /** How high the hand is on its way to the face, 0 to 1. */
   get lift() { const a = this.act; return !a || a.it.verb === 'read' ? 0 : ease(0, .4, a.t) - ease(.8, LIFT, a.t); }
   tick() {
-    const { g } = this, m = g.me; if (g.ride || m.on || m.fall) { this.stop(); if (this.open || g.ride) this.take(null); } if (this.open && g.hall) this.take(null); // both hands are needed there, and nobody walks into a shop under an open umbrella
+    const { g } = this, m = g.me; if (g.ride || m.on || m.fall || m.swim) { this.stop(); if (this.open || g.ride || m.swim) this.take(null); } if (this.open && g.hall) this.take(null); // both hands are needed there, and nobody walks into a shop under an open umbrella
     const a = this.act, [at, end] = a?.it.verb === 'read' ? [.12, .25] : [BITE, LIFT]; /* a page is turned faster than a bite is taken */ if (a) { a.t += DT; if (!a.done && a.t >= at) { a.done = true; this.bite(a.it); } if (a.t >= end) this.stop(); }
     m.hold = this.hand && !this.open ? this.hand.carry : null;
   }

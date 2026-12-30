@@ -4,7 +4,7 @@ Source of the lab [/ua/lab/vinnytsia/](https://yaroslavyermilov.io/ua/lab/vinnyt
 in which 10.8 × 8.4 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
 talk to them, go into a grocery, a bakery, a cafe or a bookshop (four real places of the map, in their real houses), buy something and sit down. Thirty invented people live on Soborna as themselves: the baker takes her tram to work, stands behind her counter and tells how the ride was. On the playgrounds of the map stand swings one can swing on, and flat stones skip over the
-Southern Buh; nobody counts how high or how many times. The hour and the weather are those of
+Southern Buh; nobody counts how high or how many times. One can swim in it, too. The hour and the weather are those of
 the real city at this moment. Trains call at the railway station, and people wait for them, get in and get out. One can also rise above the city, move it by hand, turn it and come down in front of any house, and colour all 47 256 houses by what is really known of them. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
 plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted, and the horse chestnut was grown by TreeGen
 (`models/NOTICE.md`). The four shops one can walk into are real places of the map, in the houses where the map has them, under its names and with its hours; their insides, their goods and prices and the people behind their counters are invented (see «A shop one can walk into»). The timetable of the trains is invented.
@@ -354,6 +354,18 @@ boat things go back into the bag, on a swing and in a fall the hands are busy. T
 New goods need a line in `GOODS`, one in `USES` (the verb, how many bites, what is seen in the hand instead of the paper bag: `PIECES` in
 `people.js`) and one in `TASTE`, or pages in `READ`, all in `src/goods.js`; `check.mjs "everything one buys"` uses up every one of them.
 The rules are `src/bag.js`; an umbrella has no effect on them but that it fills the hand.
+
+## In the river
+
+The water lies at height 0 and the bed of the Southern Buh under it goes down to about 3 m. The player walks in, the slower the deeper, and where the bed is
+more than `FLOAT` (1.35 m) down the water carries him: `afloat` in `src/sim.js` lifts what is under water and brakes it, so somebody who jumps in
+goes under a little and comes up. He swims at 1.5 m/s, with Shift at 2.4, treads water when the keys are let go, and walks out where the bank lets him; a fence
+on an embankment stops him from both sides. The hands are busy meanwhile: what he held goes into the bag, and only a boat is offered. Far from the bank one gets out
+of a boat over its side, and it drifts on without him. Nobody drowns or freezes; below ten degrees the page only says that the water is cold.
+There is no current and no diving, and passers-by and cars do not swim.
+
+The pose is `crawl` in `people.js`, turned about the hips in `Crowd.draw`; coat, hat and rucksack are not drawn in the water. The rings are those of the skipping stones
+(`ripple` in `toys.js`). The robot of `tools/walk.mjs` does not go into the water (`shy`): a footpath that leads there is a fault of the map. `ONLY=swim` of `tools/look.mjs` shows it.
 
 ## Opening hours and how full a place is
 

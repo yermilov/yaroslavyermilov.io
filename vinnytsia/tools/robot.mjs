@@ -66,7 +66,7 @@ export function follow(W, g, way, { run = false } = {}) {
 /** Through the door of every shop from six metres before it to a step behind it, and out again. */
 export const doors = ({ ROOMS, spot }) => ROOMS.flatMap(Q => { const p = [-Q.T - 6, -Q.T - 3, -Q.T, .9].map(v => spot(Q, Q.door.u, v)); return [{ what: `door of the ${Q.kind}, in`, R: Q, p }, { what: `door of the ${Q.kind}, out`, R: Q, p: [...p].reverse() }]; });
 /** A town with nobody in it: whoever walks by may stand in the way, but that is not a fault of the way. Parked cars stay, and so does all that is fixed. */
-export function empty(Game, now) { const g = new Game({ cars: 0, people: 0, trams: 0, buses: 0, now }); g.rollTrains = () => {}; g.inner.next = 1e9; return g; }
+export function empty(Game, now) { const g = new Game({ cars: 0, people: 0, trams: 0, buses: 0, now }); g.rollTrains = () => {}; g.inner.next = 1e9; g.shy = true; return g; }
 /** What the robot found that was not known before (fresh), and what of the known is no longer there (gone). One known place answers for one that was found: a second fence beside the first is new. Known places are in walk.json, written by SAVE=1 node tools/walk.mjs. Of the things one only steps round, parked cars nearly all of them, the number is kept and not the places: they move with every change to the parking. */
 export function news(l, known) {
   const now = l.filter(f => f.kind !== 'around'), pairs = [], used = new Set(); now.forEach(f => known.places.forEach(k => { const d = hyp(k[1] - f.x, k[2] - f.z); if (k[0] === f.kind && d < 5) pairs.push([d, f, k]); }));
