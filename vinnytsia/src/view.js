@@ -1,4 +1,4 @@
-// The eye of the game: behind the walker or the car, over the shoulder in a talk, slowly round the water tower in the menu.
+// The eye of the game: behind the walker or the car, over the shoulder in a talk, before the one who was chosen in the menu, with the water tower behind.
 import * as T from 'three';
 import { SWING, above, floor, gateAt, ht, inside, wrap } from './world.js';
 import { ROOMS, local } from './rooms.js';
@@ -16,7 +16,7 @@ export class View {
   get heading() { return this.a + this.turn; }
   place(dt, game, menu) {
     const { cam, eye, aim } = this, c = game.ride, hall = c ? null : game.hall, sit = !c && game.me.sit, m = game.me, k = c?.kind === 'traffic' ? 'car' : c?.kind, v = Math.abs(c?.v || 0), snap = dt >= 1; this.t += Math.min(dt, .1); this.idle += dt; if (this.idle > 2.2 && (v > 2 || !c) && !(k === undefined && this.phone)) { const q = 1 - Math.exp(-dt * 1.6); if (c) this.turn -= this.turn * q; this.up -= this.up * q; }
-    if (menu) { const s = Math.sin(this.t * .05) * .22 + .1, w = cam.aspect > 1.1, r = w ? 46 : 64, { x, z, y } = menu; eye.set(x - Math.cos(s) * r, y + 11, z + r * .62 + Math.sin(s) * r); cam.position.copy(eye); cam.fov = w ? 52 : 62; cam.lookAt(x + (w ? -9 : 0), y + (w ? 17 : 10), z - (w ? 11 : 0)); cam.updateProjectionMatrix(); this.a = Math.atan2(x - eye.x, z - eye.z); this.turn = 0; return; }
+    if (menu) { const w = cam.aspect > 1.1, { x, z, me } = menu, b = Math.atan2(x - me.x, z - me.z) + Math.sin(this.t * .13) * .05, s = Math.sin(b), c = Math.cos(b), r = w ? 5.2 : 5.4, o = w ? 1.4 : 0; /* before the one who was chosen, with the tower behind; the words take the left side, or the lower half of an upright screen */ eye.set(me.x - s * r + c * o, me.y + 1.25, me.z - c * r - s * o); cam.position.copy(eye); cam.fov = w ? 46 : 60; cam.lookAt(eye.x + s * 10, eye.y + (w ? 1.6 : -1.2), eye.z + c * 10); cam.updateProjectionMatrix(); this.a = b; this.turn = 0; return; }
     const talk = game.talk?.p; let head = c ? m.a : this.a; if ((k === 'car' || k === 'bike') && v > 3 && c.v > 0) head = Math.atan2(c.vx, c.vz); if (k === 'car' && c.v < -2 && this.idle > 1) head = m.a; if (talk) head = Math.atan2(talk.x - m.x, talk.z - m.z) + .32;
     this.a = snap ? head : c || talk ? this.a + wrap(head - this.a) * (1 - Math.exp(-dt * (k === 'boat' ? 2.4 : talk ? 3.5 : 5))) : this.a; if (talk) { this.turn -= this.turn * Math.min(1, dt * 4); this.up -= this.up * Math.min(1, dt * 4); }
     // on foot the look comes round to where one walks, as it does behind a car: it turns to the side the hands walk to. A hand on the look stops it at once. And it stays when they walk back, however little: forward is counted from the look, so there the two would chase each other round

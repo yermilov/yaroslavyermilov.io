@@ -61,6 +61,8 @@ body:has(#tram:not([hidden])) #fly{display:none}@media(max-width:760px),(max-hei
 @media(max-height:240px) and (max-width:560px){#use,.touch #use{right:80px}body[class] #speed{right:82px}}
 @media(max-width:330px){#top{right:8px;gap:4px}#now{left:8px;padding:0 9px 0 7px;gap:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#heroes{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;max-width:420px;padding:3px}#heroes button{aspect-ratio:1;min-width:44px;border-radius:10px;overflow:hidden;filter:brightness(.78)}#heroes button:hover{filter:none}#heroes [aria-pressed=true]{filter:none;box-shadow:0 0 0 3px var(--red)}#heroes canvas{display:block;width:100%;height:100%}#who{margin:8px 0 14px;font-size:15px;line-height:1.35}#who b{font-weight:700}body:not(.ready) #heroes,body:not(.ready) #who{display:none}
+@media(max-width:340px){#heroes{grid-template-columns:repeat(6,46px);overflow-x:auto;scrollbar-width:none}}@media(max-width:340px) and (max-height:700px){#menu p.i{display:none}}@media(max-height:640px){h1{font-size:clamp(44px,9vw,60px)}}@media(max-height:590px){#menu p.i{display:none}}@media(max-height:460px){h1{font-size:44px}#heroes{max-width:340px;margin-top:6px}#who{margin:4px 0 8px}}@media(max-height:270px){#menu h1+p,#who{display:none}#heroes{max-width:305px;margin:4px 0 8px;gap:6px}}
 </style></head><body class="menu">
 <canvas id="g"></canvas>
 <div id="cries" aria-live="off"></div>
@@ -80,6 +82,6 @@ body:has(#tram:not([hidden])) #fly{display:none}@media(max-width:760px),(max-hei
 <div id="nap" hidden><p data-t="dozing" role="status"></p></div>
 <div id="high"><header><button class="tru" data-a="tru"><i></i><b data-t="tru"></b></button><button id="down" data-a="down"><i>↓</i><b data-t="down"></b></button></header><div id="pad"><button data-a="left">⟲</button><button data-a="more">+</button><button data-a="right">⟳</button><button data-a="less">−</button></div></div>
 <section id="truth" hidden><div id="looks"><button data-l="height" data-t="height"></button><button data-l="front" data-t="front"></button></div><ul></ul><p data-t="house"></p><div id="house" hidden><b></b><span></span><em></em><em></em><small></small><button id="land" data-t="land"></button></div></section>
-<div id="menu"><div><h1 data-t="title"></h1><p data-t="sub"></p><p class="i" data-t="intro"></p><button id="go" data-t="go"></button><button id="rise" data-t="high"></button><div id="bar"><i></i></div><p id="load" data-t="load"></p><div id="keys"></div><p id="tch" data-t="touch"></p><p id="cr" data-t="credit"></p></div></div>
+<div id="menu"><div><h1 data-t="title"></h1><p data-t="sub"></p><p class="i" data-t="intro"></p><div id="heroes" role="group" data-a="hero"></div><p id="who" role="status"><b></b> <span></span></p><button id="go" data-t="go"></button><button id="rise" data-t="high"></button><div id="bar"><i></i></div><p id="load" data-t="load"></p><div id="keys"></div><p id="tch" data-t="touch"></p><p id="cr" data-t="credit"></p></div></div>
 <script src="game.js"></script>
 </body></html>

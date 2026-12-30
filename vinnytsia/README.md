@@ -1,7 +1,7 @@
 # Vinnytsia, an open city
 
 Source of the lab [/ua/lab/vinnytsia/](https://yaroslavyermilov.io/ua/lab/vinnytsia/): a 3D game in the browser
-in which 10.8 × 8.4 km of Vinnytsia are built by code from open map data. There is no goal: walk, take any parked
+in which 10.8 × 8.4 km of Vinnytsia are built by code from open map data. There is no goal: choose one of six people to be, walk, take any parked
 car or a bicycle, drive the Zurich tram, a trolleybus or a bus along its real line, steer a boat, stop people and
 talk to them, go into a grocery, a bakery, a cafe or a bookshop (four real places of the map, in their real houses), buy something and sit down. Thirty invented people live on Soborna as themselves: the baker takes her tram to work, stands behind her counter and tells how the ride was. On the playgrounds of the map stand swings one can swing on, and flat stones skip over the
 Southern Buh; nobody counts how high or how many times. One can swim in it, too. The hour and the weather are those of
@@ -68,6 +68,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |
 | `src/signs.js` | the boards on the walls: the names of the places of the map at the spots the bake chose, our colours for them, what their windows show |
 | `src/residents.js`, `folk.js` | thirty invented people of Soborna who stay themselves: the list; their day, their way through tram, car and shop, what they remember and say |
+| `src/heroes.js` | the six people one may walk as, chosen in the menu: body, height, clothes, colours, two sentences |
 | `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: which places of the map they are, walls, furniture and ways; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
 | `src/models.js`, `skin.js`, `people.js`, `cars.js`, `bikes.js`, `trams.js` | reading the packed models; bodies from distance fields (umbrellas, the dog); people and their clothes by weather; vehicles |
 | `models/*.py` | free models → `cars.js`, `people.js` and `rooms.js` of the page (Blender, then `pack.py`) |
@@ -91,6 +92,13 @@ A click beside the game lets go of the keys and stops nothing; only a hidden tab
 screen. It is there only where the browser allows it and the page is at least 480 px wide: an iPhone has no such thing, and inside
 the site the frame has to carry `allowfullscreen` (`GameFrame.astro`, asked for by `Vinnytsia.astro`). The robot of `tools/play.mjs`
 checks all four, but a headless browser refuses to go to the whole screen, so that step was only seen to be offered there.
+
+In the menu one chooses whom to walk as (`src/heroes.js`). The one who is chosen stands on that square with the tower behind, at night in a
+soft light, and the six portraits are taken by the game itself when it loads, so they wear what this weather asks for. Heroes differ in
+looks alone; all of them are invented, and none is one of the thirty of Soborna. The menu of a pause offers them too. Nothing is
+kept between visits. A new one is one more line of the list: `people.js` gives the picture a number below nought for the player (-1 is
+the first), and their colours are uniforms, because only one hero is ever in the picture. The packed bodies have no old women.
+`HERO=3 ... tools/look.mjs` takes the pictures as the fourth.
 
 ## Making the city bigger
 

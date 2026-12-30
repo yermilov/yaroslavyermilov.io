@@ -282,5 +282,7 @@
   {"file": "src/taxi.js", "from": "g.loose.splice(j, 1); g.yield_(c);", "to": "g.loose.splice(j, 1);", "check": "a taxi that is moved, parked or taken away gives back the crossing it had asked for"},
   {"file": "src/taxi.js", "from": "if (on && this.state === 'riding') this.anew();", "to": "if (on && this.state === 'riding') this.redo = true;", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"},
   {"file": "src/sim.js", "from": "if (!r.e || far > 200 && c !== this.ride) { c.dead = far > 60 && c !== this.ride;", "to": "if (!r.e || far > 200) { c.dead = far > 60;", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"},
-  {"file": "src/taxi.js", "from": "c.goal = null; c.pull = c.blink = 0; /*", "to": "c.goal = null; /*", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"}
+  {"file": "src/taxi.js", "from": "c.goal = null; c.pull = c.blink = 0; /*", "to": "c.goal = null; /*", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"},
+  {"file": "src/heroes.js", "from": "name: ['Леся', 'Lesia']", "to": "name: ['Оксана', 'Oksana']", "check": "the heroes of the menu are six different people, none of them a resident"},
+  {"file": "src/heroes.js", "from": "woman: 1, body: 8", "to": "woman: 1, body: 3", "check": "the heroes of the menu are six different people, none of them a resident"}
 ]
