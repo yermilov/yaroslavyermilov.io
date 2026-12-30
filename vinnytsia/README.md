@@ -114,6 +114,12 @@ Every traffic light of the map works: two streets that cross never have green to
 amber and 2 s when all stand, and people walk over while the street they cross has red. `check.mjs "no two streets"`
 tells. That much is the same for all 91 of them, and it knows nothing of lanes.
 
+The map gives the place of a light and not whom it speaks to, and the way its street was drawn says nothing about
+that. `faced` in `world.js` works it out: on a one-way street who drives along it, else who comes up to the crossing.
+The pole stands on his right (on his left where the right has no room), off the footpaths, and the lenses look back at him; a light in the middle of a crossing, or on a two-way street far from any,
+has lenses on both sides. `check.mjs "who drives up"` looks at the real lenses. By some streets the map has no
+light, and there the driver still sees none.
+
 Three crossings are described to the end, one record each in `src/junctions.js`: Soborna × Mahistratska,
 Soborna × Kniaziv Koriatovychiv some 44 m further east, and Kalichanska Square where Soborna ends. A record is plain data:
 the streets that lead away (`arms`, by heading), the lanes of every street one may come in by and where each lane may

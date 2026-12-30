@@ -165,6 +165,18 @@ export function lamp(g, a, t) {
 const shown = p => p.mv.find(m => m.turn === 'through') || p.mv[0] || { key: p.arm + '>' };
 /** The colour of a drawn light at x, z that faces drivers who come with heading a. */
 export function lit(g, a, x, z, t) { if (!g.rec) return lamp(g, a, t); let best = null; for (const p of g.in.values()) { if (p.minor) continue; const q = along(p.e, p.d > 0 ? p.e.len - p.stop : p.stop), d = Math.hypot(q.x - x, q.z - z) + Math.abs(wrap(p.a - a)) * 8; if (!best || d < best.d) best = { d, p }; } return best ? state(g, shown(best.p).key, t) : 'red'; }
+/** The crossing with lights nearest to x, z. */
+const crossingAt = (x, z) => { let best = null, d = 1e9; for (const g of B.signal.values()) { const r = Math.hypot(g.x - x, g.z - z); if (r < d) { d = r; best = g; } } return best; };
+/** The street whose middle is nearest to x, z among those drawn along heading a, or against it. */
+function streetOf(x, z, a) { let best = null; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [e, k] of near(roads, x + i * CELL, z + j * CELL)) { if (e.cls === 'service') continue; const p = e.p, o = k * 3, X = p[o + 3] - p[o], Z = p[o + 4] - p[o + 1], n = X * X + Z * Z || 1, t = clamp(((x - p[o]) * X + (z - p[o + 1]) * Z) / n, 0, 1), d = Math.hypot(x - p[o] - X * t, z - p[o + 1] - Z * t), c = (X * Math.sin(a) + Z * Math.cos(a)) / Math.sqrt(n); if (Math.abs(c) > .9 && !(best?.d <= d)) best = { d, e, s: e.run[k] + Math.sqrt(n) * t, dir: Math.sign(c) }; } return best; }
+/** Whom a light of the map speaks to: { to: the headings of those drivers beside it, by: their headings 6 m before the crossing, where the cars read their phase (a street may bend in between), g: the crossing whose phase it shows }. `a` is only the way its street was drawn. On a one-way street: who drives along it. Else: who comes up to the crossing, and both when it stands in the middle of it or no crossing is near. */
+function faced(x, z, a) {
+  const r = streetOf(x, z, a), g = crossingAt(x, z), back = wrap(a + Math.PI), one = v => [v > 0 ? a : back], f = g ? (g.x - x) * Math.sin(a) + (g.z - z) * Math.cos(a) : 0;
+  // the end of its street that lies at a crossing tells best: the middle of the lights may be beyond the light itself
+  const ends = r ? [[r.e.b, r.e.len - r.s, r.dir], [r.e.a, r.s, -r.dir]].filter(([n, d]) => B.signal.has(n) && d < 40) : [], end = ends.length < 2 ? ends[0] : r.e.one ? ends[0] : ends.find(([n]) => B.signal.get(n) === g);
+  const to = r?.e.one ? one(r.dir) : ends.length === 1 ? end[1] < 4 ? [a, back] : one(end[2]) : !g || Math.hypot(g.x - x, g.z - z) > 40 || Math.abs(f) < 4 ? [a, back] : one(f); if (!end) return { to, by: to, g };
+  const e = r.e, h = end[0] === e.b ? along(e, Math.max(0, e.len - 6)).a : along(e, Math.min(6, e.len)).a + Math.PI, up = end[2] > 0 ? a : back; return { to, by: to.map(v => wrap(Math.cos(v - up) > 0 ? h : h + Math.PI)), g: B.signal.get(end[0]) };
+}
 /** May somebody on foot step on street e at crossing g, and be over it `need` seconds later? Yes while nobody who drives along it has green: neither who comes in by it, nor who leaves by it straight on, nor who crosses the middle on it. Who turns into it gives way. */
 export function walk(g, e, t, need = 0) {
   if (!g.rec) { const a = along(e, e.len / 2).a; for (let u = 0; u < need; u += 1.5) if (lamp(g, a, t + u) !== 'red') return false; return lamp(g, a, t + need) === 'red'; }
@@ -266,6 +278,11 @@ export const squareAt = here;
 /** The monument or mural one stands before, or null: a mural is seen from further off. Those without a name are not told. */
 export function artAt(x, z) { let best = null, least = 1; for (const o of B.art) if (o.name[0]) { const d = Math.hypot(o.x - x, o.z - z) / (o.mural ? 26 : 13 + Math.max(0, o.size) / 2); if (d < least) { least = d; best = o; } } return best; }
 
+/** Where the pole of a light at x, z stands: on the pavement to the right of who comes with heading a, also where the street has two carriageways, and not in the middle of a footpath if a step along the street or away from it helps. On the left where the right has no such place or belongs to another square. */
+function kerbside(s, x, z, a, mine) {
+  const S = Math.sin(a), C = Math.cos(a), trod = (x, z) => s.path.some(([kind, , p]) => { if (kind !== 3) for (let i = 0; i + 3 < p.length; i += 2) { const X = p[i + 2] - p[i], Z = p[i + 3] - p[i + 1], t = clamp(((x - p[i]) * X + (z - p[i + 1]) * Z) / (X * X + Z * Z || 1), 0, 1); if (Math.hypot(x - p[i] - X * t, z - p[i + 1] - Z * t) < .7) return true; } return false; });
+  let any = null; for (const side of [1, -1]) for (const o of [0, -1, 1, -2, 2]) for (let k = 0, off = 0; k < 34 && off < 5; k++) { const X = x + S * o - C * .6 * k * side, Z = z + C * o + S * .6 * k * side; if (roadAt(X, Z).gap < .5) continue; off++; if (inside(X, Z) || !mine(X, Z)) continue; if (!trod(X, Z)) return [X, Z]; any ||= [X, Z]; } return any;
+}
 /** Would a car that stands here reach into a footpath of the map? */
 function trodden(s, x, z, a, type) {
   const S = Math.sin(a), C = Math.cos(a), [L, W] = SIZE.car[type]; for (const [kind, w, p] of s.path) if (kind !== 3) for (let i = 0; i + 3 < p.length; i += 2) {
@@ -292,7 +309,7 @@ function streetThings(s) {
     }
   }
   for (const [x, z, a] of LANTERNS) if (mine(x, z) && !inside(x, z)) { const l = [x, z, a]; l.old = 2; l.post = post(s, x, z, .2, 'lamp', { lamp: l, sq: s }); s.lamps.push(l); }
-  for (const p of s.prop) if (p[0] === 'bin') s.bins.push([p[1], p[2], 0]); else if (p[0] === 'bench' && ht(p[1], p[2]) > .2) { s.bins.push([p[1] + 1.4, p[2], 0]); } else if (p[0] === 'light') { let [, x, z, a] = p, k = 0; while (roadAt(x, z).gap < .5 && k++ < 34) { x -= Math.cos(a) * .6; z += Math.sin(a) * .6; } if (k > 33 || inside(x, z) || !mine(x, z)) { p[0] = 'none'; continue; } p[1] = x; p[2] = z; post(s, x, z, .1, 'sign'); } // a light belongs on the pavement, also where the street has two carriageways
+  for (const p of s.prop) if (p[0] === 'bin') s.bins.push([p[1], p[2], 0]); else if (p[0] === 'bench' && ht(p[1], p[2]) > .2) { s.bins.push([p[1] + 1.4, p[2], 0]); } else if (p[0] === 'light') { const { to, by, g } = faced(p[1], p[2], p[3]); p[3] = to[0]; p[5] = to; p[6] = g; p[7] = by; const q = kerbside(s, p[1], p[2], p[3], mine); if (!q) { p[0] = 'none'; continue; } [p[1], p[2]] = q; post(s, ...q, .1, 'sign'); }
   s.bins = s.bins.filter(([x, z]) => mine(x, z) && !inside(x, z)).map(([x, z, a]) => ({ kind: 'bin', x, z, a, y: ht(x, z) }));
 }
 
