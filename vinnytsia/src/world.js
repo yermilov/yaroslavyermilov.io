@@ -3,7 +3,7 @@
 import { footprint, station } from './sights.js';
 import { SIZE } from './body.js';
 import { JUNCTIONS } from './junctions.js';
-import { SHUT, YARD, YOUNG } from './yard.js';
+import { LANTERNS, SHUT, YARD, YOUNG } from './yard.js';
 import { ROOMS, atDoor, claim, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
 export async function unpack(b64) { const b = atob(b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return JSON.parse(await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
@@ -249,6 +249,8 @@ export const within2 = (a, x, z) => { let q = false; for (let i = 0, j = a.lengt
 /** The archway over this point, or null. */
 export function gateAt(x, z) { for (const g of near(gates, x, z)) if (x >= g.box[0] && x <= g.box[1] && z >= g.box[2] && z <= g.box[3] && within2(g.a, x, z)) return g; return null; }
 /** The part of Soborna, № 34 to 71, that was put together from photographs down to its trees, posts and stones. */
+/** Is this on the paved square of the water tower? Its lawns are cut out of the outline. */
+let laidOut; export const laid = (x, z) => { const r = B.marks.tower?.rr; if (!r) return false; laidOut ||= B.land.find(([k, p]) => k === 2 && within2(p, (r[0] + r[4]) / 2, (r[1] + r[5]) / 2))?.[1] || []; return within2(laidOut, x, z); };
 export const trueStreet = (e, x) => x > -622 && x < -258 && B.names[e.name]?.[0] === 'Соборна вулиця';
 /** The height that marks a clipped street linden: no tree of the map has it. */
 export const CLIP = 4.567;
@@ -289,6 +291,7 @@ function streetThings(s) {
       const type = rnd(h + .7) * 4 | 0; if (free && !trodden(s, x, z, q.a, type) && !s.parked.some(p => Math.hypot(p.x - x, p.z - z) < 5)) s.parked.push({ x, z, a: q.a + (rnd(h + .2) < .5 ? 0 : Math.PI), type, paint: rnd(h + .9) * 12 | 0, gone: false });
     }
   }
+  for (const [x, z, a] of LANTERNS) if (mine(x, z) && !inside(x, z)) { const l = [x, z, a]; l.old = 2; l.post = post(s, x, z, .2, 'lamp', { lamp: l, sq: s }); s.lamps.push(l); }
   for (const p of s.prop) if (p[0] === 'bin') s.bins.push([p[1], p[2], 0]); else if (p[0] === 'bench' && ht(p[1], p[2]) > .2) { s.bins.push([p[1] + 1.4, p[2], 0]); } else if (p[0] === 'light') { let [, x, z, a] = p, k = 0; while (roadAt(x, z).gap < .5 && k++ < 34) { x -= Math.cos(a) * .6; z += Math.sin(a) * .6; } if (k > 33 || inside(x, z) || !mine(x, z)) { p[0] = 'none'; continue; } p[1] = x; p[2] = z; post(s, x, z, .1, 'sign'); } // a light belongs on the pavement, also where the street has two carriageways
   s.bins = s.bins.filter(([x, z]) => mine(x, z) && !inside(x, z)).map(([x, z, a]) => ({ kind: 'bin', x, z, a, y: ht(x, z) }));
 }

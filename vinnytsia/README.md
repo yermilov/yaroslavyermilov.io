@@ -60,6 +60,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/toys.js`, `toybox.js` | swings (where they stand: `swingsOf` in `world.js`) and skipping stones: the rules; their picture. The rings on the water are in `post.js` |
 | `src/bag.js` | what the player carries and what can be done with it: the rules; their panel is in `panel.js`, the hand in `people.js` |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
+| `src/tower.js`, `LANTERNS` and `TURN` in `src/yard.js`, `laid` in `src/world.js` | the water tower and its square: brown and grey blocks, posts with three lanterns, trees in low boxes |
 | `src/cathedral.js`, `yard.js` | the cathedral with its wings, chapel, pavilion and terrace; the walls, steps, paving and young trees round it, which the rules know too |
 | `PLACES.md`, `tools/photos.json` | the places held against photographs, what still differs, what comes next; the cameras of those photographs |
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |

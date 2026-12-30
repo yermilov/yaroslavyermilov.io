@@ -12,6 +12,7 @@ Wikimedia Commons (`https://commons.wikimedia.org/?curid=NUMBER`).
 |---|---|---|---|---|---|
 | 0 | 30.12.2026 | Soborna 34 to 71, sixteen fronts | in `src/soborna.js`, by house | fronts, clipped lindens, cobbles between the rails, stepped lamp posts | the railing along the kerb east of it |
 | 1 | 30.12.2026 | `cathedral`: the Transfiguration Cathedral with its two wings, chapel, round-roofed pavilion and terrace | 176899403, 94424720, 28780582, 35594395, 72222569 | walls were lavender and are cream and white; towers and domes were too thin; side gables, wings, chapel, pavilion, steps, canopy, terrace wall and its lace railing were missing or plain boxes | capitals and cornices are simpler than the real ones; the mosaic is our own simple drawing; no old tree before the chapel, no museum gate, flags and flower beds; the slope of the ground there comes from a 30 m grid and is up to 2 m off |
+| 2 | 30.12.2026 | `tower`: the water tower and the square round it, with the yellow house opposite the door | the owner's phone video of 30.12.2026 (31 s, not kept here); 176938890, 177577280 | the tower was a regular octagon and is a stretched one, 14.1 by 8.2 m, with a pink base of blocks, brick, windows only in the four main walls, round windows under hoods, big arches, brackets, a domed roof with dormers and four clocks in gilded rings; the square was sand and is brown blocks with grey walks; posts with three lanterns, trees in low brown boxes, iron lids; the yellow front was made up | the wall away from the door is a guess, nobody photographed it; the tower's flag is ours; the real walk is wider and has no straight red border; the fir, the thuja, the steps and the porch of the yellow house are missing, so are the café and the sculptures; the white house at the far end is still the usual one |
 
 Leave as they are: `savoy` and everything of the kinds that `GUARDED` in `bake.py` leaves out, however good the photographs.
 
@@ -28,5 +29,5 @@ Seen while the cathedral was compared, worst first:
 
 ## Good places for the next runs
 
-The Capuchin church (43 photographs), Soborna 75 to 95, the square with the water tower, the theatre. Station, Vyshenka and
+The Capuchin church (43 photographs), Soborna 75 to 95, the theatre. Station, Vyshenka and
 the Old Town have fewer pictures (189, 48 and 19 within 900 m on 27.12.2026), and Vesniane has none: there somebody has to walk with a phone first.

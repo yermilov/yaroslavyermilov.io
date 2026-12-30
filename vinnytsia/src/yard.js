@@ -12,3 +12,7 @@ export const PAVED = [[4, [77, -143, 90, -143.5, 94, -139, 92, -134, 92, -127, 1
 export const YOUNG = [70.4, -147.2, 3.9, 58.6, -146, 3.3, 91.2, -130.9, 3.5, 88.2, -132, 3.2];
 /** Small firs behind the railing: [x, z, height]. */
 export const FIRS = [94.9, -138.2, 1.5, 94.1, -141, 2, 92.3, -143, 1.4, 89.9, -143.7, 1.7];
+/** Which way the water tower stands, its door to the east, and with it the rows of the blocks around: the long side of its outline on the map. */
+export const TURN = 1.363;
+/** Lamp posts with three lanterns on the square of the water tower: [x, z, turn]. */
+export const LANTERNS = [[-346.7, -313.4, 2.93], [-359.6, -316.4, 2.93], [-347.7, -336.9, 2.93], [-349.4, -294.8, 2.93], [-353.6, -275.3, 2.93]];

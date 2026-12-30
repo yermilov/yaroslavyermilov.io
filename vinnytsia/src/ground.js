@@ -1,7 +1,7 @@
 // The ground: near us a mesh every 4 m with real surfaces chosen by a drawn plan of streets, pavements and lawns; far away one coarse sheet of the whole city.
 import * as T from 'three';
-import { B, along, deck, ht, rnd, trueStreet } from './world.js';
-import { PAVED } from './yard.js';
+import { B, along, deck, ht, laid, rnd, trueStreet, within2 } from './world.js';
+import { PAVED, TURN } from './yard.js';
 import { RIPPLE, canvas, share, texture } from './kit.js';
 import { TEX } from './tex.js';
 
@@ -17,7 +17,10 @@ vec3 c0,n0,c1,n1,g,gn;float grow=uGrass;
 lay(p*.42,5.,c0,n0);lay(p*.36,6.,c1,n1);float bald=smoothstep(.45,.75,n2(p*.21)*.6+n2(p*1.3)*.4+(.45-grow*.45));g=mix(c0*mix(vec3(.120,.098,.052),vec3(.066,.098,.028),grow)*(.75+.5*mdm),c1*vec3(.082,.064,.042),bald*(1.-.55*grow));gn=mix(n0,n1,bald*.7);g*=mix(vec3(1.),tint*4.2,.45);
 vec3 c=g,n=gn;float rough=.95,dry=0.,flatness=0.;
 if(e>.003){vec3 q,w;lay(p*.45,8.,q,w);vec3 z=q*tint*.62*(.8+.4*mdm);c=mix(c,z,e);n=mix(n,w,e);rough=mix(rough,.92,e);}
-if(v>.003){vec3 q,w;float plaza=step(tint.b*1.02,tint.r*.78);if(plaza>.5)lay(p*.40,4.,q,w);else{q=tone(p*.52,2.);w=bump(p*.52,2.);}vec3 z=q*tint*(.80+.4*big)*(.9+.2*mdm);c=mix(c,z,v);n=mix(n,w,v);rough=mix(rough,.84,v);flatness=max(flatness,v*.35);}
+if(v>.003){vec3 q,w;float plaza=step(tint.b*1.02,tint.r*.78),laid=smoothstep(.35,.65,k.b)*step(r,.5);if(plaza>.5)lay(p*.40,4.,q,w);else{q=tone(p*.52,2.);w=bump(p*.52,2.);}vec3 z=q*tint*(.80+.4*big)*(.9+.2*mdm);
+if(laid>.01){/* small blocks: brown ones in rows, grey ones two and two */vec2 g0=mat2(${[Math.cos(TURN), Math.sin(TURN), -Math.sin(TURN), Math.cos(TURN)].map(v => v.toFixed(4))})*p,u,i,f,px=vec2(length(fwidth(g0)));float grey=step(tint.r*.62,tint.b);vec2 size;if(grey>.5){vec2 b=floor(g0/.42);f=fract(g0/.42);if(mod(b.x+b.y,2.)>.5)f=f.yx;float half_=floor(f.y*2.);f.y=fract(f.y*2.);i=b*3.+vec2(half_,half_*2.);size=vec2(.42,.21);}else{size=vec2(.21,.14);u=g0/size;u.x+=.5*mod(floor(u.y),2.);i=floor(u);f=fract(u);}
+vec2 e2=min(f,1.-f)*size;float lod=smoothstep(.5,.12,px.x/size.y),h=h12(i),joint=1.-smoothstep(.006,.014+px.x*.7,min(e2.x,e2.y));vec3 s=tint*(1.02+mix(.42,.55,grey)*(h-.5)*lod)*(1.+.42*step(.93,h12(i+5.))*lod*(1.-.6*grey))*(.80+.34*big)*(.90+.2*mdm);s*=mix(.86,1.-.62*joint,lod);z=mix(z,s,laid);w=mix(w,vec3((f-.5)*-.35*lod*(1.-joint),.5),laid);}
+c=mix(c,z,v);n=mix(n,w,v);rough=mix(rough,.84,v);flatness=max(flatness,v*.35);}
 if(r>.003){vec3 q,w,q2,w2;lay(p*.33,0.,q,w);lay(p*.29,1.,q2,w2);float old=smoothstep(.42,.6,n2(p*.07+3.)*.7+n2(p*.5)*.3),cut=step(.90,h12(floor(p*vec2(.13,.21)+.4*mdm)));vec3 z=mix(q,q2,old)*tint*(.74+.42*big+.16*mdm)*(1.-.24*cut);w=mix(w,w2,old);
 vec2 cr=p*.55+vec2(n2(p*1.1),n2(p*1.1+9.))*1.6;float vein=abs(n2(cr)-.5);z*=1.-.55*near*old*smoothstep(.016,.004,vein);float sett=smoothstep(.4,.6,k.b);if(sett>.01){/* cobbles in rows across the street */vec2 u=mat2(.968,.25,-.25,.968)*p*vec2(4.6,6.6);u.x+=.5*mod(floor(u.y),2.)+.3*n2(p*1.7);u.y+=.25*n2(p*2.1+5.);vec2 i=floor(u),f=fract(u)-.5;float h=h12(i),lod=smoothstep(.55,.12,max(length(dFdx(u)),length(dFdy(u)))),d=max(abs(f.x)*1.02,abs(f.y)*1.06),joint=smoothstep(.36,.49,d);vec3 s=tint*(1.05+.55*(h-.5)*lod)*mix(vec3(1.),vec3(1.10,1.02,.92),h12(i+3.)*.6)*(.84+.3*big)*mix(.78,1.-.62*joint,lod);z=mix(z,s,sett);w=mix(w,vec3(-f*.6*lod*smoothstep(.1,.45,d),.5),sett);}c=mix(c,z,r);n=mix(n,w,r);rough=mix(rough,.80,r);flatness=max(flatness,r);}
 c*=1.-.16*mid*(1.-near)*0.;diffuseColor.rgb=c;gTilt=-n.xy*(.9+.3*near)*mix(1.,.7,flatness);gRough=rough;
@@ -31,15 +34,19 @@ float far_=smoothstep(150.,205.,max(abs(p.x-lampBox.x),abs(p.y-lampBox.y)));if(u
 // lawn, wood, plaza, pitch, parking, sand, bed, playground, works: the paint, and the kind of surface: red asphalt, green paving, blue gravel, black grass
 const AREAS = [['#6d7a4a', '#000'], ['#56603c', '#000'], ['#a9886a', '#0f0'], ['#5f8a4a', '#000'], ['#5e5e62', '#f00'], ['#c9b68a', '#00f'], ['#7a5a4c', '#000'], ['#a08a68', '#00f'], ['#8a847a', '#00f']];
 
+/** The square of the water tower: brown blocks, the red border of the walks, the grey walks. Green and blue together on the plan are laid blocks. */
+const LAID = ['#8d7566', '#83635b', '#81837f'], home = a => { let n = 0; for (let i = 0; i < a.length; i += 2) { const x = a[i], z = a[i + 1], X = a[(i + 2) % a.length], Z = a[(i + 3) % a.length], l = Math.hypot(X - x, Z - z) || 1; for (const s of [-1, 1]) { const p = (x + X) / 2 + (Z - z) / l * s, q = (z + Z) / 2 - (X - x) / l * s; if (within2(a, p, q)) n += laid(p, q) ? 1 : -1; } } return n > 0; }; // a square is cut along the tiles: a piece belongs if the points a metre inside its edges do
+
 /** Draws the plan in small steps so that the game does not stop: a generator, `yield` after each piece of work. */
 export function* paint(s, P) {
   const T0 = B.tile, [ct, g] = canvas(P / 2), [ck, q] = canvas(P), kt = P / 2 / T0, kk = P / T0; g.setTransform(kt, 0, 0, kt, -s.x0 * kt, -s.z0 * kt); q.setTransform(kk, 0, 0, kk, -s.x0 * kk, -s.z0 * kk);
   const path = (a, st = 2) => { for (const c of [g, q]) { c.beginPath(); for (let i = 0; i < a.length; i += st) c[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); } }, stroke = (w, c, kind) => { g.lineWidth = w; g.strokeStyle = c; g.stroke(); if (kind) { q.lineWidth = w; q.strokeStyle = kind; q.stroke(); } };
   for (const c of [g, q]) c.lineCap = c.lineJoin = 'round'; g.fillStyle = '#7c7d5c'; g.fillRect(s.x0, s.z0, T0, T0); q.fillStyle = '#000'; q.fillRect(s.x0, s.z0, T0, T0);
-  for (const [kind, a, holes] of s.area) { path(a); for (const h of holes) for (const c of [g, q]) { for (let i = 0; i < h.length; i += 2) c[i ? 'lineTo' : 'moveTo'](h[i], h[i + 1]); c.closePath(); } g.fillStyle = AREAS[kind][0]; q.fillStyle = AREAS[kind][1]; g.fill('evenodd'); q.fill('evenodd'); }
+  for (const [kind, a, holes] of s.area) { path(a); for (const h of holes) for (const c of [g, q]) { for (let i = 0; i < h.length; i += 2) c[i ? 'lineTo' : 'moveTo'](h[i], h[i + 1]); c.closePath(); } const own = kind === 2 && home(a); g.fillStyle = own ? LAID[0] : AREAS[kind][0]; q.fillStyle = own ? '#0ff' : AREAS[kind][1]; g.fill('evenodd'); q.fill('evenodd'); }
   for (const [kind, a, tint] of PAVED) { path(a); g.fillStyle = tint; q.fillStyle = AREAS[kind][1]; g.fill(); q.fill(); }
   yield; for (const b of s.b) if (b[4] !== 2 && b[4] !== 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(4.2, '#8d877d', '#0f0'); } else if (b[4] === 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(2.2, '#8a8478', '#0f0'); }
-  yield; const near = streets(s, 25), stones = near.filter(e => trueStreet(e, along(e, e.len / 2).x)); for (const e of stones) { path(e.p, 3); stroke(e.w + 17, '#97908a', '#0f0'); } /* here the pavement goes on to the walls */ for (const [kind, w, a] of s.path) { if (kind === 3 && deck((a[0] + a.at(-2)) / 2, (a[1] + a.at(-1)) / 2)) continue; /* it lies on the bridge, not in the hollow */ path(a); if (kind === 1) stroke(w, '#9a8a6a', '#00f'); else stroke(w + .2, kind === 2 ? '#a19c92' : '#9a9286', '#0f0'); }
+  yield; const walks = [], near = streets(s, 25), stones = near.filter(e => trueStreet(e, along(e, e.len / 2).x)); for (const e of stones) { path(e.p, 3); stroke(e.w + 17, '#97908a', '#0f0'); } /* here the pavement goes on to the walls */ for (const [kind, w, a] of s.path) { if (kind === 3 && deck((a[0] + a.at(-2)) / 2, (a[1] + a.at(-1)) / 2)) continue; /* it lies on the bridge, not in the hollow */ path(a); if (kind === 1) stroke(w, '#9a8a6a', '#00f'); else if (laid((a[0] + a.at(-2)) / 2, (a[1] + a.at(-1)) / 2)) walks.push([w, a]); else stroke(w + .2, kind === 2 ? '#a19c92' : '#9a9286', '#0f0'); }
+  for (const [more, c] of [[2.6, LAID[1]], [.2, LAID[2]]]) for (const [w, a] of walks) { path(a); stroke(w + more, c, '#0ff'); } // a grey walk with a red border over the brown blocks of the square
   for (const e of near) if (e.cls !== 'service' && !e.dirt) { path(e.p, 3); stroke(e.w + 5, e.rank < 5 ? '#97908a' : '#8f8980', '#0f0'); }
   yield; for (const e of near) { path(e.p, 3); if (e.dirt) stroke(e.w, '#8f8066', '#00f'); else stroke(e.w, e.cls === 'service' ? '#626164' : e.rank < 5 ? '#4a4b50' : '#55555a', '#f00'); }
   for (const e of stones) { path(e.p, 3); stroke(e.w, '#7b7974', '#f0f'); }

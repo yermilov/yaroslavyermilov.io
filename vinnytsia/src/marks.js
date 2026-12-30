@@ -2,32 +2,14 @@
 import * as T from 'three';
 import { B, floor, ht, railAt, roadAt } from './world.js';
 import { SIGHTS } from './talk.js';
-import { Shape, U, canvas, glowing, plain, texture } from './kit.js';
-import { Site, beam, facing, flag, lit, mid, stoneM } from './site.js';
+import { Shape, U, glowing, plain } from './kit.js';
+import { Site, beam, facing, lit } from './site.js';
 import { cathedral } from './cathedral.js';
 import { station } from './station.js';
+import { tower } from './tower.js';
 
 const { max, min } = Math;
 
-function tower(m) {
-  const S = new Site(stoneM), w = S.w, [x, z] = mid(m), R = 7.1, O = { smooth: false, turn: Math.PI / 8 }, red = '#9c6550', dark = '#83503f', pale = '#cdb5a6', cos = Math.cos(Math.PI / 8);
-  w.lathe([[R + .55, -2], [R + .55, .9], [R + .3, 1.1], [R + .3, 3.9], [R + .5, 4], [R + .5, 4.35], [R, 4.5]], 8, 0, 0, 0, pale, O).lathe([[R, 4.4], [R - .15, 17.4]], 8, 0, 0, 0, red, O).lathe([[R - .1, 17.3], [R + .55, 18.4], [R + .55, 22.4], [R + .85, 22.8], [R + .85, 23.2], [R + .4, 23.3]], 8, 0, 0, 0, red, O);
-  w.lathe([[R + .4, 23.3], [R - 1.4, 24.6], [R - 4, 25.7], [2.3, 26.1]], 8, 0, 0, 0, '#69766f', O).lathe([[2.25, 25.8], [2.25, 26.8], [1.7, 26.9], [1.7, 30], [2.2, 30.2], [2.2, 30.6], [1.7, 30.7], [.9, 31.6], [0, 31.9]], 8, 0, 0, 0, red, O);
-  for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4, s = Math.sin(a), c = Math.cos(a), r = R * cos, b = a + Math.PI / 8, P = (k, o) => [s * k + c * o, c * k - s * o];
-    w.box(.95, 13.2, .5, Math.sin(b) * (R - .1), 11, Math.cos(b) * (R - .1), dark, { turn: b }); w.box(.42, 3.1, .42, Math.sin(b) * 2.05, 28.4, Math.cos(b) * 2.05, '#ece5d6', { turn: b });
-    for (const [y, h, wd] of [[5.6, 1.7, .9], [9, 1.9, .95], [12.6, 1.9, .95]]) { S.win(...(([u, v]) => [u, y, v])(P(r + .04, 0)), wd, h, { turn: a, frame: dark, arch: true, f: .26, deep: .16 }); }
-    for (let k = -2; k <= 2; k++) { const [u, v] = P(r + .28, k * .98); w.box(.5, .95, .5, u, 17.7, v, dark, { turn: a, top: [1.3, 1.6] }); } for (let k = -3; k <= 3; k++) { const [u, v] = P(r + .72, k * .76); w.box(.4, .5, .3, u, 22.25, v, dark, { turn: a }); }
-    if (i % 2) { const [u, v] = P(r + .55, 0), q = new Shape(); for (let k = 0; k < 20; k++) { const t = k * .314, e = (k + 1) * .314, D = .72; q.tri([0, 0, .02], [Math.cos(t) * D, Math.sin(t) * D, .02], [Math.cos(e) * D, Math.sin(e) * D, .02], '#38424a'); w.add(new Shape().quad([Math.cos(t) * D, Math.sin(t) * D, .06], [Math.cos(t) * 1.02, Math.sin(t) * 1.02, .06], [Math.cos(e) * 1.02, Math.sin(e) * 1.02, .06], [Math.cos(e) * D, Math.sin(e) * D, .06], dark), u, 20.4, v, a); } S.g.add(q, u, 20.4, v, a); }
-    const [u, v] = P(1.62 * cos, 0); S.g.add(new Shape().box(.55, 2, .1, 0, 1, 0, '#2a2f35'), u, 27.4, v, a);
-  }
-  const [dx, dz] = [0, (R + .3) * cos]; w.box(3.4, 3.9, .7, dx, 1.9, dz, pale).box(4, .35, 1, dx, 3.9, dz, '#ead0bf'); S.win(0, .1, dz + .36, 1.7, 2.3, { arch: true, frame: '#ead0bf', glass: '#4a2f22', f: .3 }); w.box(.08, 4.4, .08, 0, 33.8, 0, '#d8d8d4');
-  const g = S.put(x, m.g, z, .35 * Math.PI);
-  const [c, k] = canvas(256), face = texture(c), draw = d => { k.fillStyle = '#5c1f16'; k.beginPath(); k.arc(128, 128, 127, 0, 7); k.fill(); k.strokeStyle = '#efc36a'; k.lineWidth = 8; k.stroke(); k.fillStyle = '#f7dfa4'; for (let i = 0; i < 12; i++) { k.save(); k.translate(128, 128); k.rotate(i * Math.PI / 6); k.fillRect(-5, -112, 10, i % 3 ? 20 : 32); k.restore(); } for (const [t, l, w] of [[d % 720 / 360, 60, 13], [d % 60 / 30, 92, 8]]) { k.save(); k.translate(128, 128); k.rotate(t * Math.PI); k.fillRect(-w / 2, -l, w, l + 14); k.restore(); } face.needsUpdate = true; }; draw(0);
-  const M = new T.MeshStandardMaterial({ map: face, emissiveMap: face, emissive: '#fff', emissiveIntensity: .25, roughness: .5 }); for (let i = 0; i < 8; i += 2) { const a = i * Math.PI / 4, q = new T.Mesh(new T.CircleGeometry(1.45, 32), M), r = (R + .55) * cos + .1; q.position.set(Math.sin(a) * r, 20.4, Math.cos(a) * r); q.rotation.y = a; g.add(q); const o = new T.Mesh(new T.RingGeometry(1.4, 1.75, 32), plain()); o.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(66).fill([.42, .2, .13]).flat(), 3)); o.position.set(Math.sin(a) * (r + .02), 20.4, Math.cos(a) * (r + .02)); o.rotation.y = a; g.add(o); }
-  let last = 0; g.userData.set = h => { const d = Math.floor(h * 60 + 1e-6); if (d !== last) draw(last = d); }; // the hands show the hour of the game
-  g.add(flag(0, 35.2, 0, -.9)); return g;
-}
 function capuchin(m) {
   const { x, z, a, w: W, l: L } = facing(m, 0), S = new Site(), w = S.w, F = L / 2, white = '#efece6', P = '#8f98a5', rust = '#9c6a4e', N = 14.4, C = 3.2, hw = N / 2, h = 11.5;
   w.box(N, h + 3, L - 1, C, h / 2 - 1.5, -.5, white); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) w.box(.4, h, .9, C + s * (hw + .1), h / 2, F - 2 - i * 5.4, P); w.box(N + .7, .5, L, C, h, -.5, P);

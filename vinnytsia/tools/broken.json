@@ -250,5 +250,8 @@
   {"file": "src/bag.js", "from": "if (g.ride || m.on || m.fall) return g.say('busy');", "to": "", "check": "the umbrella opens in the street"},
   {"file": "src/bag.js", "from": "if (!a.done && a.t >= at)", "to": "if (!a.done)", "check": "the umbrella opens in the street"},
   {"file": "src/bag.js", "from": "if (h?.all && !h.left) this.hand = null;", "to": "if (h?.all && !h.left && !this.g.me.fall) this.hand = null;", "check": "the umbrella opens in the street"},
-  {"file": "src/bag.js", "from": " || it && !this.list.includes(it)", "to": "", "check": "the umbrella opens in the street"}
+  {"file": "src/bag.js", "from": " || it && !this.list.includes(it)", "to": "", "check": "the umbrella opens in the street"},
+  {"file": "src/yard.js", "from": "[-359.6, -316.4, 2.93]", "to": "[-375, -315, 2.67]", "check": "every lantern of the square by the water tower stands on its paving"},
+  {"file": "src/world.js", "from": "return within2(laidOut, x, z);", "to": "return true;", "check": "every lantern of the square by the water tower stands on its paving"},
+  {"file": "src/yard.js", "from": "TURN = 1.363", "to": "TURN = 1.0996", "check": "the water tower stands where its walls stop a walker"}
 ]
