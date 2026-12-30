@@ -356,12 +356,14 @@ walls one by one (`walls` in its line), because the hole for the door is cut in 
 ## The bag
 
 The player starts with an umbrella, and what is bought goes into the hand and stays in the bag (I, or the round button above the
-map) until it is used up. One hand holds one thing; Q or the red button uses it: the umbrella opens and folds, bread and cakes are eaten
-by the bite, coffee is drunk by the sip, a book is read page by page, onions are smelt and tins shaken. Two of a kind are one row. Nothing is
+map) until it is used up. One hand holds one thing; Q or the button with its picture uses it: the umbrella opens and folds, bread and cakes are eaten
+by the bite, coffee is drunk by the sip, a book is read page by page, onions are smelt and tins shaken. Two of a kind are one square with «×2», and a line under a picture shows how much of the last one is left. Nothing is
 counted and nobody gets hungry. An umbrella does not open under a roof and folds at the door of a shop; at the wheel, on a bicycle and in a
 boat things go back into the bag, on a swing and in a fall the hands are busy. The bag lasts until the page is reloaded: the frame of the site has no origin and so no storage.
 
-New goods need a line in `GOODS`, one in `USES` (the verb, how many bites, what is seen in the hand instead of the paper bag: `PIECES` in
+The panel is squares with pictures, all drawn in `src/icons.js`; words are only there for what is in the hand.
+
+New goods need a line in `GOODS`, a picture in `ART` of `src/icons.js`, one in `USES` (the verb, how many bites, what is seen in the hand instead of the paper bag: `PIECES` in
 `people.js`) and one in `TASTE`, or pages in `READ`, all in `src/goods.js`; `check.mjs "everything one buys"` uses up every one of them.
 The rules are `src/bag.js`; an umbrella has no effect on them but that it fills the hand.
 

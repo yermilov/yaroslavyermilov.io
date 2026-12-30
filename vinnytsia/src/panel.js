@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Talk, cry } from './talk.js';
 import { named } from './time.js';
 import { READ } from './goods.js';
+import { picture } from './icons.js';
 import { say, t } from './words.js';
 
 const $ = q => document.querySelector(q), svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, CLOUD = '<path d="M7 17.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.1 3.5 3.5 0 0 1-.2 6.9z"/>', HIGH = '<path d="M7 13.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.200 6.600a3.500 3.500 0 0 1-.2 6.900z"/>';
@@ -39,26 +40,29 @@ export class Air {
   }
 }
 
-/** What the player carries: a row for every thing, a tap takes it in the hand, the button beside it uses it. And the round button of what is in the hand. */
-const THING = {
-  umbrella: '<path d="M12 3.500v-1M3 12.500a9 9 0 0 1 18 0c-1.500-1.400-3-1.400-4.500 0-1.500-1.400-3-1.400-4.500 0-1.500-1.400-3-1.400-4.500 0-1.500-1.400-3-1.400-4.500 0zM12 12.500v6.500a2 2 0 0 1-4 0"/>', cup: '<path d="M6.500 8h11l-1.200 12.500H7.700zM5.500 8l1-3h11l1 3M7 12h10M7.500 16.500h9"/>', bread: '<path d="M4.500 19.500c-2-2-1-5 1.500-7.500l6-6c2.500-2.500 5.500-3.500 7.500-1.500s1 5-1.500 7.500l-6 6c-2.500 2.500-5.500 3.500-7.500 1.500zM8.500 11l3 3M12 7.500l3 3"/>', book: '<path d="M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5c-3.500-.5-6.500 0-8.500 1.500zM12 6.500V20"/>',
-  fruit: '<path d="M12 8c-2-1.700-7-1.200-7 4 0 4.500 3 8.500 5 8.500 1 0 1.200-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.500 0-5.200-5-5.700-7-4zM12 8c0-2 .8-4 3-5"/>', cake: '<path d="M3.500 13L17 6c2.500 1 3.500 3.500 3.500 7zM3.500 13v6h17v-6M3.500 16h17"/>', milk: '<path d="M7 9.500L9 5h6l2 4.500V21H7zM7 9.500h10M9 5V2.800h6V5M7 14h10"/>', tin: '<path d="M6 5.500c0-1.300 2.700-2.300 6-2.300s6 1 6 2.300v13c0 1.300-2.700 2.300-6 2.300s-6-1-6-2.300zM6 5.500c0 1.300 2.700 2.300 6 2.300s6-1 6-2.300M6 11.500c1 1 3 1.500 6 1.500s5-.5 6-1.500"/>',
-}, sign = it => svg(THING[it.verb === 'open' ? 'umbrella' : it.carry !== 'bag' ? it.carry : { carton: 'milk', tin: 'tin', cake: 'cake', torte: 'cake', sernyk: 'cake', bun: 'bread', croissant: 'bread' }[it.piece] || 'fruit']);
+/** What the player carries: a square with a picture for every thing, a tap takes it in the hand. Above the squares, what is in the hand: its name and the button that uses it. And the round button of the same thing over the map. */
+const DOES = {
+  open: '<path d="M12 3.500v-1M3 12.500a9 9 0 0 1 18 0c-1.500-1.400-3-1.400-4.500 0-1.500-1.400-3-1.400-4.500 0-1.500-1.400-3-1.400-4.500 0-1.500-1.400-3-1.400-4.500 0zM12 12.500v6.500a2 2 0 0 1-4 0"/>', fold: '<path d="M12 3.500V2M12 3.500l4.500 11.500c-1.400 1.600-3 1.600-4.500.4-1.500 1.200-3.100 1.200-4.500-.4zM12 3.500v16a1.900 1.900 0 0 1-3.800 0"/>', eat: '<path d="M7.500 3v18M4.500 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2.500 0-3-2-3-4.500C14 6 15.500 3 17 3z"/>', drink: '<path d="M6 9h12l-1.300 12H7.300zM5 9h14M12 9l1.500-6.500H17M7 14h10"/>',
+  read: '<path d="M12 6.500C10 5 7 4.500 3.500 5v13.500c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5c-3.500-.5-6.500 0-8.500 1.500zM12 6.500V20"/>', smell: '<path d="M13.500 3c0 4-5.500 8.500-5.500 12.500 0 2.500 2.500 3 4 2 .8 2.500 4.500 2.500 5.500 0M4 8c-1.500-1.500 1-2.500-.3-4.500M4 20c-1.500-1.500 1-2.500-.3-4.500"/>', shake: '<path d="M8.500 6h7v12h-7zM8.500 9h7M5.500 8.500c-1.300 2-1.300 5 0 7M2.800 7c-1.800 3-1.800 7 0 10M18.500 8.500c1.300 2 1.300 5 0 7M21.200 7c1.800 3 1.800 7 0 10"/>',
+}, SQUARES = 8;
 export class Sack {
   constructor(hush) {
-    this.hush = hush; this.rows = new Map(); this.box = $('#sack'); put($('#sack b'), t('bag')); $('#sackx').setAttribute('aria-label', t('close')); $('#sackx').addEventListener('click', () => this.show(false)); for (const [q, f] of [['#bagb', () => this.show()], ['#hold', () => this.use()]]) $(q).addEventListener('click', e => { f(); if (e.detail) $(q).blur(); });
+    this.hush = hush; this.cells = new Map(); this.box = $('#sack'); put($('#sack b'), t('bag')); $('#sackx').setAttribute('aria-label', t('close')); $('#sackx').addEventListener('click', () => this.show(false)); $('#act').addEventListener('click', () => { this.bag.use(); this.draw(this.bag); }); for (const [q, f] of [['#bagb', () => this.show()], ['#hold', () => this.use()]]) $(q).addEventListener('click', e => { f(); if (e.detail) $(q).blur(); });
   }
   show(v = this.box.hidden) { if (v) this.hush(); this.box.hidden = !v; $('#bagb').setAttribute('aria-expanded', String(v)); this.told = ''; if (this.bag) this.draw(this.bag); }
-  verb(it) { return t(it.verb === 'open' && this.bag.open ? 'fold' : it.verb); }
-  use(it) { if (!it && !this.bag.hand) return this.show(true); this.bag.use(it); }
+  does(it) { return it.verb === 'open' && this.bag.open ? 'fold' : it.verb; }
+  use() { if (!this.bag.hand) return this.show(true); this.bag.use(); }
   left(it) { return it.all ? t(it.verb === 'drink' ? 'leftDrink' : 'leftEat') + it.left : ''; }
-  /** A row lives as long as its thing: were it made anew at every bite, a finger already on it would press nothing. */
-  row(it) { const [d, a, u, w, n] = ['div', 'button', 'button', 'span', 'small'].map(q => document.createElement(q)); a.type = u.type = 'button'; a.innerHTML = sign(it); w.textContent = say(it.name); w.append(n); a.append(w); a.addEventListener('click', () => it.verb === 'open' ? this.bag.use(it) : this.bag.take(it === this.bag.hand ? null : it)); u.addEventListener('click', () => this.bag.use(it)); d.append(a, u); return { d, a, u, n }; }
-  /** Every few frames: the round button and, if open, the rows, when something has changed. */
+  /** A square lives as long as its thing: were it made anew at every bite, a finger already on it would press nothing. */
+  cell(it) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<i></i><u></u><s></s>'; b.title = say(it.name); b.addEventListener('click', () => { if (it.verb === 'open') this.bag.use(it); else this.bag.take(it === this.bag.hand ? null : it); this.draw(this.bag); }); return b; }
+  /** Every few frames: the round button and, if open, the squares, when something has changed. */
   draw(bag) {
-    this.bag = bag; const h = bag.hand, s = `${h?.key}|${h?.page}|${bag.open}|${bag.list.map(i => i.key + i.left)}|${this.box.hidden}`; if (s === this.told) return; this.told = s; const b = $('#hold'); b.hidden = !h; if (h) { $('#hold i').innerHTML = sign(h); b.title = `${this.verb(h)}: ${say(h.name)}`; b.setAttribute('aria-label', b.title); } if (this.box.hidden) return;
-    const l = $('#things'), at = [...l.children].findIndex(d => d.contains(document.activeElement)); for (const [it, r] of this.rows) if (!bag.list.includes(it)) { r.d.remove(); this.rows.delete(it); } for (const it of bag.list) { let r = this.rows.get(it); if (!r) { this.rows.set(it, r = this.row(it)); l.append(r.d); } r.n.textContent = [it === h && t('inhand'), this.left(it)].filter(Boolean).join(' · '); r.a.setAttribute('aria-pressed', String(it === h)); const v = this.verb(it); if (r.u.textContent !== v) { r.u.textContent = v; r.u.setAttribute('aria-label', `${v}: ${say(it.name)}`); } }
-    if (at >= 0 && !l.contains(document.activeElement)) l.children[Math.min(at, l.children.length - 1)].querySelector('button').focus(); const p = $('#leaf'), page = h?.verb === 'read' && h.page >= 0 ? say(READ[h.id][h.page]) : ''; p.hidden = !page; put(p, page.replaceAll(' / ', '\n')); put($('#sack p'), t(bag.list.length > 1 ? 'bagtip' : 'shops'));
+    this.bag = bag; const h = bag.hand, s = `${h?.key}|${h?.page}|${bag.open}|${bag.list.map(i => i.key + i.left)}|${this.box.hidden}`; if (s === this.told) return; this.told = s; const b = $('#hold'), look = (e, it) => { const k = it.key + (it.verb === 'open' && bag.open); if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = picture(it, bag.open); } }; b.hidden = !h; if (h) { look($('#hold i'), h); b.title = `${t(this.does(h))}: ${say(h.name)}`; b.setAttribute('aria-label', b.title); } if (this.box.hidden) return;
+    const l = $('#things'), act = $('#act'), was = document.activeElement, at = [...l.children].indexOf(was); for (const [it, c] of this.cells) if (!bag.list.includes(it)) { c.remove(); this.cells.delete(it); }
+    for (const it of bag.list) { let c = this.cells.get(it); if (!c) { this.cells.set(it, c = this.cell(it)); l.insertBefore(c, l.querySelector('div')); } look(c.firstChild, it); const n = Math.ceil(it.left / it.all) || 1, part = it.all ? it.left / it.all - n + 1 : 1; /* two loaves are one square with «×2», a bitten one has a line that gets shorter */ put(c.children[1], n > 1 ? `×${n}` : ''); c.lastChild.hidden = part === 1; c.lastChild.style.setProperty('--part', part); c.setAttribute('aria-label', [say(it.name), c.children[1].textContent, this.left(it)].filter(Boolean).join(', ')); c.setAttribute('aria-pressed', String(it === h)); }
+    const free = Math.max(SQUARES, Math.ceil(bag.list.length / 4) * 4) - bag.list.length, no = l.querySelectorAll('div'); for (let i = no.length; i < free; i++) l.append(document.createElement('div')); for (let i = free; i < no.length; i++) no[i].remove();
+    act.hidden = !h; put($('#inhand span'), h ? say(h.name) : t(bag.list.length > 1 ? 'bagtip' : 'shops')); put($('#inhand small'), h ? this.left(h) : ''); $('#inhand').classList.toggle('tip', !h); if (h) { const v = this.does(h); if (act.dataset.v !== v) { act.dataset.v = v; act.innerHTML = svg(DOES[v]) + '<span></span>'; act.lastChild.textContent = t(v); } act.setAttribute('aria-label', b.title); }
+    if (was === act && !h || at >= 0 && !was.isConnected) l.querySelectorAll('button')[Math.min(Math.max(was === act ? this.at : at, 0), bag.list.length - 1)].focus(); if (bag.list.includes(h)) this.at = bag.list.indexOf(h); /* a thing leaves the bag at its last bite, a moment before it leaves the hand */ const p = $('#leaf'), page = h?.verb === 'read' && h.page >= 0 ? say(READ[h.id][h.page]) : ''; p.hidden = !page; put(p, page.replaceAll(' / ', '\n'));
   }
 }
 

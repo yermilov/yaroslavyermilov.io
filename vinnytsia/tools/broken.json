@@ -241,6 +241,8 @@
   {"file": "src/signs.js", "from": "y = Math.max(Math.min(3.1, top), over", "to": "y = Math.max(2.05, Math.min(3.1, top), over", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
   {"file": "src/signs.js", "from": "if (AH <= 2048 || k < 24) return", "to": "if (true) return", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
   {"file": "src/front.js", "from": "if (P && !taken.has(P)) {", "to": "if (false) {", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/icons.js", "from": "rye: loaf(", "to": "rye_: loaf(", "check": "everything in the bag has a picture"},
+  {"file": "src/icons.js", "from": "open ? 'open' : 'fold'", "to": "'fold'", "check": "everything in the bag has a picture"},
   {"file": "src/bag.js", "from": "if (!it.left) this.list.splice", "to": "if (false) this.list.splice", "check": "everything one buys can be used"},
   {"file": "src/bag.js", "from": "if (!it || this.act || ", "to": "if (!it || ", "check": "everything one buys can be used"},
   {"file": "src/bag.js", "from": "it.left += u.parts || 0;", "to": "it.left = u.parts || 0;", "check": "everything one buys can be used"},
