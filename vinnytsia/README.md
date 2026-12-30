@@ -199,6 +199,10 @@ hour 12, and what they showed after the hours counted above belongs here too: tw
 at 11:19; and at 11:37 the watcher counted one car at Mahistratska that crossed the stop line outside the lanes of its way
 (NW>SE), the one such event in these runs. None of the three runs reached the afternoon or the evening.
 
+Eight minutes at noon at Kalichanska, played with 28 seeds on 30.12.2026, had a contact, a wrong lane or a wait of over three cycles in 7 to 12 of
+them, before and after the repairs of the footpaths. The checks play one seed that passes, so they catch a rule that breaks and not the rate; when a
+change in the city turns one of them red, count several seeds before and after.
+
 So the three crossings do not yet pass a day without a contact, and what is missing is named here and not hidden: a
 rule for two trams whose rails run together, a bus that turns left and waits for the bus that comes straight on, a
 phase for the walkers at the exits of the square, a driver who also sees what is straight before his bumper while he
@@ -206,23 +210,32 @@ turns, and somebody on a bicycle who looks back.
 
 ## A robot on foot
 
-`tools/walk.mjs` holds the keys of a person and walks every footpath of the map (`path` in a tile), both pavements of the three bridges there and
+`tools/walk.mjs` holds the keys of a person and walks every footpath of the map (`path` in a tile), both pavements of the four bridges for cars there and
 back, and through the doors of the shops, with the rules of `src/sim.js` and nothing of its own. The town is empty of people and traffic; parked cars
 stay. It lists where one is stopped (`blocked`), has to step aside (`around`), is lifted or dropped by more than 19 cm (`step`, `fall`), stands in a wall
 (`house`) or goes far below a bridge (`under`), each with its place in metres and what stood there. After a stop it is set down behind the thing and
 goes on, so one run lists everything. It sees no picture, and it does not walk the pavements of ordinary streets nor up to the doors of houses.
 
 What is known stands in `tools/walk.json`. A place that is not there makes the tool and `check.mjs "a robot walks"` (the middle of the city, about ten
-seconds) fail. After a new bake run the tool, look at what is new, and only then write the list anew with `SAVE=1`. On 29.12.2026 it held 130 places:
+seconds) fail. After a new bake run the tool, look at what is new, and only then write the list anew with `SAVE=1`. On 30.12.2026 it holds 30 places,
+423 m of 602 km, down from 130 the day before:
 
-- **The bridge of Chornovola Street has no deck.** 233 m of a main street and both its pavements lead down to the bed of the Southern Buh, 3.2 m under
-  water, while the route on the map leads over it; a car that drives there is carried back. `bridges` in `zone.json` names two bridges, and this is not one of them.
-- 84 fences cross a footpath with no gate, and 15 paths lead into a house.
-- Whoever walks under the end of a bridge with less than three metres above the feet is lifted on top of it (`floor` in `world.js`), at two places.
-- The deck of the Central Bridge ends 0.5 to 0.9 m above the ground beside it: three drops and two steps up at its corners.
-- Four footbridges over a hollow are only drawn on the ground of the hollow, 3.7 to 6.8 m below where they should be.
+- 15 paths lead into a house: the map draws a passage there and does not tag it.
+- Four ends of a path meet the walls of the stairs to the underpass at the station, and two others meet a wall as well.
+- One path runs into the water, one through a monument, and six times the ground jumps by 20 to 30 cm.
 
-And 215 times one has to step round something, 206 of them a car parked on the path.
+Three times one has to step round something: two bicycles and a sign. And a dirt path climbs to the side of the Chornovola Street bridge 9 m
+before its end, where the railing already stands.
+
+What keeps it so, each with its own check:
+
+- A bridge for cars is a line in `bridges` of `zone.json`: the way of the map, `half` its width with the pavements, `min` the height of the road at its
+  ends. `bake.py` levels the ground over the whole width of the deck where the bridge begins.
+- A footbridge of the map that hangs 0.8 m or more over the ground gets a deck by itself (`foot` in `bridges` of `base.js`), straight from bank to bank.
+- `gateways` in `bake.py` opens a fence as wide as the path where a path goes through it or ends right at it, and `trodden` in `src/world.js` parks no car on a path.
+- One steps up onto a deck from less than `STEP` below it. Whoever is lower stays below, and only where `HEAD` metres are left under the road; from the
+  side nobody gets in under it. On which side of a railing somebody is, `touch` in `src/world.js` reads from where they stood before the step (`was`),
+  not from where the step ends: guessing it from the end alone threw people through the railing or off the bridge.
 
 ## Trains
 

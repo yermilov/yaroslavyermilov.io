@@ -1,6 +1,6 @@
 // The places people know: drawn by hand after public photographs (looked at, not copied). Local frame: +z looks to the street, y from the ground.
 import * as T from 'three';
-import { B, floor, ht, railAt } from './world.js';
+import { B, floor, ht, railAt, roadAt } from './world.js';
 import { SIGHTS } from './talk.js';
 import { Shape, U, canvas, glowing, plain, texture } from './kit.js';
 import { Site, beam, facing, flag, lit, mid, stoneM } from './site.js';
@@ -95,9 +95,18 @@ void main(){float a=(.75-.55*h)*mix(.35,1.,n(vec2(q.x*2.,q.y*1.6-uT*11.)));vec3 
   const I = new T.InstancedMesh(geo, m, N + 7), k = new Float32Array((N + 7) * 2), o = new T.Object3D(); for (let i = 0; i < N + 7; i++) { const c = i >= N, t = (i - N) / 6 * 6.283; o.position.set(c ? (i === N ? 0 : Math.cos(t) * 3.4) : (i / (N - 1) - .5) * (L - 3), .3, c && i > N ? Math.sin(t) * 3.4 : 0); o.updateMatrix(); I.setMatrixAt(i, o.matrix); k.set([c ? .5 : i / (N - 1), i === N ? 1 : 0], i * 2); } geo.setAttribute('k', new T.InstancedBufferAttribute(k, 2)); I.frustumCulled = false; I.renderOrder = 3;
   I.name = 'jets'; g.add(S.mesh(plain()), I); g.position.set(x, 0, z); g.rotation.y = a; return g;
 }
+/** A footbridge over a hollow: planks on two beams, a railing on both sides, posts down to the ground. */
+function footbridge(S, b) {
+  const p = b.p, h = b.half, n = p.length / 3, wood = '#8d7a62', iron = '#4c565c', q = Array.from({ length: n }, (_, i) => { const j = max(0, i - 1) * 3, l = min(n - 1, i + 1) * 3; return { x: p[i * 3], z: p[i * 3 + 1], y: p[i * 3 + 2], a: Math.atan2(p[l] - p[j], p[l + 1] - p[j + 1]) }; }), at = (c, o, y) => [c.x - Math.cos(c.a) * o, c.y + y, c.z + Math.sin(c.a) * o];
+  for (let i = 0; i + 1 < n; i++) { const c = q[i], d = q[i + 1]; S.quad(at(c, -h, .02), at(c, h, .02), at(d, h, .02), at(d, -h, .02), i % 2 ? wood : '#84725b').quad(at(c, -h, -.16), at(c, h, -.16), at(d, h, -.16), at(d, -h, -.16), '#5d5142');
+    const l = Math.hypot(d.x - c.x, d.z - c.z), cut = min(.45, (h + .4) / l), on = k => ({ x: c.x + (d.x - c.x) * k, y: c.y + (d.y - c.y) * k, z: c.z + (d.z - c.z) * k, a: k ? d.a : c.a }), A = i ? c : on(cut), D = i + 2 < n ? d : on(1 - cut); // the railing leaves the ends open
+    for (const s of [-h, h]) { S.quad(at(c, s, .1), at(c, s, -.34), at(d, s, -.34), at(d, s, .1), iron); for (const y of [.55, 1.05]) beam(S, at(A, s, y), at(D, s, y), .06, .06, iron); beam(S, at(A, s, 0), at(A, s, 1.05), .06, .06, iron); if (i + 2 === n) beam(S, at(D, s, 0), at(D, s, 1.05), .06, .06, iron); }
+    const g = ht(c.x, c.z); if (i && i % 4 === 0 && c.y - g > 1) { for (const s of [-h * .8, h * .8]) { const [x, , z] = at(c, s, 0), low = ht(x, z) - .5; if (roadAt(x, z).gap > .5) S.box(.22, c.y - .3 - low, .22, x, (c.y - .3 + low) / 2, z, iron, { turn: c.a }); } } }
+}
 /** Bridges with a road deck: arches over the river, a straight beam on posts over the railway; parapets, lanterns are the street's own. The bridge of the railway itself: steel girders. */
 function bridges() {
   const S = new Shape(), R = new Shape(), stone = '#b9b2a4', dark = '#989184'; for (const b of B.over) {
+    if (b.foot) { footbridge(S, b); continue; }
     const p = b.p, n = Math.ceil(b.len / 2), q = []; for (let i = 0; i <= n; i++) { const s = b.len * i / n, r = b.run; let j = 1; while (j < r.length - 1 && r[j] < s) j++; const t = (s - r[j - 1]) / (r[j] - r[j - 1]), o = j * 3, v = c => p[o - 3 + c] + (p[o + c] - p[o - 3 + c]) * t; q.push({ s, x: v(0), z: v(1), y: v(2), a: Math.atan2(p[o] - p[o - 3], p[o + 1] - p[o - 2]) }); }
     let w0 = q.findIndex(c => ht(c.x, c.z) < 0), w1 = q.length - 1; const dry = w0 < 0; if (dry) w0 = 0; else while (w1 > 0 && ht(q[w1].x, q[w1].z) >= 0) w1--; const A = q[w0].s - 3, Z = q[w1].s + 3, k = Math.max(2, Math.round((Z - A) / 36)), span = (Z - A) / k, rise = Math.min(4.4, q[w0].y - 1.4);
     const under = c => { if (dry) { const g = ht(c.x, c.z); return c.y - g < 3 ? g - .6 : c.y - 1.2; } if (c.s < A || c.s > Z) return c.y - 1.1; const u = ((c.s - A) % span) / span * 2 - 1; return c.y - 1 - rise * Math.min(1, Math.abs(u) ** 2.4); }, at = (c, o, y) => [c.x - Math.cos(c.a) * o, y, c.z + Math.sin(c.a) * o], h = b.half, rd = Math.min(h - 1.6, h * .8);

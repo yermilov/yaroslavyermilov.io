@@ -72,7 +72,7 @@ export class Guests {
       const [u, v] = local(R, p.x, p.z), way = wayIn(R, [u, v], to); I.path = way ? way.slice(1) : [to]; if (I.job === 'out') I.path.push([R.door.u, -R.T / 2], [R.door.u, -R.T - .9]); I.k = 0; if (!I.path.length) I.path.push(to);
     }
     const [tu, tv] = I.path[I.k], [X, Z] = spot(R, tu, tv), dx = X - p.x, dz = Z - p.z, d = hyp(dx, dz); if (d < (I.k < I.path.length - 1 ? .22 : .12)) { if (++I.k >= I.path.length) this.there(p); return; }
-    p.v += (.95 - p.v) * .08; const s = Math.min(d, p.v * DT); let x = p.x + dx / d * s, z = p.z + dz / d * s; if (!(I.ghost > 0)) { const h = g.solid(x, z, .24, p.y, p); if (h) { x = h[0]; z = h[1]; } const m = g.me, D = hyp(x - m.x, z - m.z); if (!g.ride && !m.sit && D < .52 && D > .01) { x += (x - m.x) / D * (.52 - D); z += (z - m.z) / D * (.52 - D); } } else I.ghost -= DT;
+    p.v += (.95 - p.v) * .08; const s = Math.min(d, p.v * DT); let x = p.x + dx / d * s, z = p.z + dz / d * s; if (!(I.ghost > 0)) { const h = g.solid(x, z, .24, p.y, p, p); if (h) { x = h[0]; z = h[1]; } const m = g.me, D = hyp(x - m.x, z - m.z); if (!g.ride && !m.sit && D < .52 && D > .01) { x += (x - m.x) / D * (.52 - D); z += (z - m.z) / D * (.52 - D); } } else I.ghost -= DT;
     const went = hyp(x - p.x, z - p.z); p.stuck = went < s * .35 ? p.stuck + DT : Math.max(0, p.stuck - DT); if (p.stuck > 1.5) { p.stuck = 0; I.ghost = 1.2; } p.x = x; p.z = z; p.step += went; p.a += wrap(Math.atan2(dx, dz) - p.a) * .14;
   }
   there(p) {

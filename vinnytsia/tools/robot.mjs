@@ -20,12 +20,12 @@ export function line(p) {
     near(x, z, s) { let best = [1e9, s]; for (let i = leg(Math.max(0, s - 2)); i < q.length && run[i - 1] < s + 4; i++) { const A = q[i - 1], l = run[i] - run[i - 1], X = (q[i][0] - A[0]) / l, Z = (q[i][1] - A[1]) / l, t = Math.max(0, Math.min(l, (x - A[0]) * X + (z - A[1]) * Z)), d = hyp(x - A[0] - X * t, z - A[1] - Z * t); if (d < best[0] - 1e-6) best = [d, run[i - 1] + t]; } return best; } };
 }
 
-/** Everything one should be able to walk: the footpaths of the map, square by square, and both pavements of the three bridges, there and back. */
+/** Everything one should be able to walk: the footpaths of the map, square by square, and both pavements of the bridges for cars, there and back. */
 export function ways(W, only = () => true) {
   const { B, squares, finished } = W, out = [], KIND = ['path', 'dirt path', 'steps', 'footbridge'];
   for (const s of squares.values()) if (only(s.key)) s.path.forEach(([kind, w, a]) => { let p = []; const flush = () => { if (p.length > 1 && line(p).len > 1) out.push({ what: KIND[kind], over: kind === 3, p }); p = []; };
     for (let i = 0; i < a.length; i += 2) { const A = [a[i], a[i + 1]], Z = p.at(-1) || (i ? [a[i - 2], a[i - 1]] : A), n = Math.max(1, Math.ceil(hyp(A[0] - Z[0], A[1] - Z[1]) / 2)); for (let k = 1; k <= n; k++) { const q = [Z[0] + (A[0] - Z[0]) * k / n, Z[1] + (A[1] - Z[1]) * k / n]; if (finished(...q, 5)) p.push(q); else flush(); } } flush(); }); // the city ends where the map does
-  for (const b of B.over) for (const o of [1, -1]) for (const back of [false, true]) { const m = []; for (let i = 0; i < b.p.length; i += 3) m.push([b.p[i], b.p[i + 1]]); const l = line(m), p = []; const n = Math.ceil(l.len / 4); for (let k = 0; k <= n; k++) p.push(l.at(l.len * k / n, o * (b.half - .85))); if (back) p.reverse(); if (only(`${Math.floor(m[0][0] / B.tile)}_${Math.floor(m[0][1] / B.tile)}`)) out.push({ what: 'bridge', over: true, p }); }
+  for (const b of B.over) if (!b.foot) for (const o of [1, -1]) for (const back of [false, true]) { const m = []; for (let i = 0; i < b.p.length; i += 3) m.push([b.p[i], b.p[i + 1]]); const l = line(m), p = []; const n = Math.ceil(l.len / 4); for (let k = 0; k <= n; k++) p.push(l.at(l.len * k / n, o * (b.half - .85))); if (back) p.reverse(); if (only(`${Math.floor(m[0][0] / B.tile)}_${Math.floor(m[0][1] / B.tile)}`)) out.push({ what: 'bridge', over: true, p }); }
   return out;
 }
 

@@ -292,6 +292,13 @@ gap = np.take_along_axis(gap, best, 1)[:, 0].reshape(Y.shape); I = np.take_along
 t = np.clip((gap - 3.4) / foot, 0, 1); t = t * t * (3 - 2 * t); keep = wet & (gap > 0)
 Y = np.where(keep, Y, road_y * (1 - t) + Y * t)
 Y = np.where(gap < 3, Y, nd.gaussian_filter(Y, .7))
+# A deck is wider than the street that leads onto it: at both its ends the ground is level over the whole width, so that nobody steps up onto its pavement or falls off its corner.
+for e, c, ids in chains:
+    if not (q := {**Z['bridges'], **RAIL['over']}.get(str(e['id']))): continue
+    for i, j in ((ids[0], ids[1]), (ids[-1], ids[-2])):
+        u = (px[i] - px[j]) / np.hypot(*(px[i] - px[j])); s = (MX - px[i][0]) * u[0] + (MZ - px[i][1]) * u[1]; o = np.abs((MX - px[i][0]) * u[1] - (MZ - px[i][1]) * u[0]); near = (s > -4) & (s < 14) & (o < q['half'] + 12)
+        y = np.where(s[near] <= 0, py[i], dense[tree.query(px[i] + u * np.maximum(s[near], 0)[:, None])[1], 2]); fade = lambda v: (lambda k: k * k * (3 - 2 * k))(np.clip(v, 0, 1))
+        k = fade((q['half'] + 12 - o[near]) / 8) * fade((14 - s[near]) / 9) * np.clip((gap[near] - 2) / 2, 0, 1) * ~wet[near]; Y[near] = Y[near] * (1 - k) + y * k      # another street beside it stays as it is
 
 step('ground meets streets')
 edges = []; node_no = {}; of_way = collections.defaultdict(list)
@@ -649,6 +656,13 @@ for e in E:
         w = num(t.get('width')) or PW[c]; dirt = int(t.get('surface') in ('ground', 'dirt', 'unpaved', 'grass', 'earth') or c in ('path', 'track'))
         kind = 2 if c == 'steps' else 3 if t.get('bridge') else dirt; L = LineString(geom(e)).simplify(.3)
         share(L, lambda q, g: g.length > 1 and q['path'].append([kind, round(min(w, 9), 1), flat(g.coords)]))
+# A footbridge over a hollow gets a deck of its own, straight from bank to bank; one beside or on a street that has a deck lies on that one.
+for e in E:
+    t = T(e)
+    if e['type'] != 'way' or t.get('highway') not in PW or not t.get('bridge') or t.get('area') == 'yes' or t.get('tunnel') or len(e['geometry']) < 2: continue
+    L = LineString(geom(e)); n = max(2, math.ceil(L.length / 2) + 1); q = np.array([L.interpolate(k, normalized=True).coords[0] for k in np.linspace(0, 1, n)]); land_ = at(q[:, 0], q[:, 1]); y = np.linspace(land_[0], land_[-1], n)
+    if not finished.contains(L) or sum(deck(*v) is not None for v in q) > n / 2 or (y - land_).max() < .8: continue
+    w = min(num(t.get('width')) or PW[t['highway']], 9); bridges.append(dict(half=round(w / 2 + .4, 2), w=w, p=np.round(np.column_stack([q, np.maximum(y, land_)]), 2).ravel().tolist(), big=1, foot=1)); print(f'footbridge {e["id"]}: {L.length:.0f} m, {(y - land_).max():.1f} m over the ground at', q[n // 2].round())
 AREA = dict(lawn=0, wood=1, plaza=2, pitch=3, parking=4, sand=5, bed=6, play=7, works=8)
 def area_kind(t):
     if t.get('place') == 'square' or t.get('highway') == 'pedestrian': return 'plaza'
@@ -677,7 +691,7 @@ step('areas')
 # --- kerbs, crossings, fences, small things ------------------------------------------------------------------------
 cross = [(e, Point(m(e['lat'], e['lon']))) for e in E if e['type'] == 'node' and T(e).get('highway') == 'crossing']
 line_tree = shapely.STRtree([lines[i] for i in range(len(edges))]); drives = unary_union([lines[i].buffer(k[2] / 2 + .5) for i, k in enumerate(edges) if CLS[k[3]] == 'service'] + [p.buffer(2.6) for _, p in cross])
-edge_line = kerbed.simplify(.12).boundary.difference(drives).difference(unary_union([LineString(np.array(b['p']).reshape(-1, 3)[:, :2]).buffer(b['half'] + 2) for b in bridges if not b.get('rail')]))
+edge_line = kerbed.simplify(.12).boundary.difference(drives).difference(unary_union([LineString(np.array(b['p']).reshape(-1, 3)[:, :2]).buffer(b['half'] + 2) for b in bridges if not b.get('rail') and not b.get('foot')]))
 share(edge_line, lambda q, g: g.length > 2 and q['kerb'].append(flat(g.coords, 2)))
 def nearest_edge(p, among=lambda k: True):
     best = min(((lines[i].distance(p), int(i)) for i in line_tree.query(p.buffer(60)) if among(edges[i])), default=(99, 0)); i = best[1]
@@ -712,13 +726,27 @@ def aside(l): # a fence along a track stands at least two metres from its middle
             if .3 < d < 2: p = Point(q.x + (p.x - q.x) * 2 / d, q.y + (p.y - q.y) * 2 / d)
         out.append(p)
     return [g for g in parts(LineString(out).simplify(.05).difference(beds.buffer(1.9))) if g.length > 1]
+trodden = [(LineString(geom(e)).simplify(.3), min(num(T(e).get('width')) or PW[T(e)['highway']], 9) / 2 + .3) for e in E if e['type'] == 'way' and T(e).get('highway') in PW and T(e).get('area') != 'yes' and not T(e).get('bridge') and (not T(e).get('tunnel') or through(T(e))) and len(e['geometry']) > 1]; trodden_tree = shapely.STRtree([l for l, _ in trodden]); passages = 0
+def gateways(L):
+    """The map draws a path through a fence and seldom the gate: there is an opening as wide as the path. A fence that runs beside a path stays whole."""
+    global passages
+    holes = []; tips = lambda l: [(Point(q), np.subtract(q, p)) for g in parts(l) if not g.is_empty for q, p in ((g.coords[0], g.coords[1]), (g.coords[-1], g.coords[-2]))]
+    def meets(q, u, l):      # does the end q, which points along u, come to the line l from the side, and not run along it?
+        s = l.project(q); a, b = l.interpolate(max(0, s - .5)), l.interpolate(s + .5); v = np.array([b.x - a.x, b.y - a.y]); return q.distance(l) < .8 and abs(u[0] * v[1] - u[1] * v[0]) > .4 * np.hypot(*u) * np.hypot(*v)
+    for i in trodden_tree.query(L, 'dwithin', .8):
+        l, w = trodden[i]; holes += [l.buffer(w, cap_style='flat').union(g.buffer(w)).intersection(g.buffer(max(w, 4))) for g in parts(L.intersection(l)) if not g.is_empty]
+        holes += [q.buffer(w) for q, u in tips(L) if meets(q, u, l)] + [q.buffer(w) for q, u in tips(l) for f in parts(L) if meets(q, u, f)]      # two fences may meet right on the path, and a path may end right at one
+    passages += len(holes)
+    return L.difference(unary_union(holes)) if holes else L
 FENCE = dict(fence=0, wall=1, retaining_wall=1, hedge=2, city_wall=1)
 asphalt = [lines[i].buffer(k[2] / 2 + 1.2) for i, k in enumerate(edges) if not k[6] & 1] + WATERS; asphalt_tree = shapely.STRtree(asphalt)
 for e in E:
     t = T(e)
     if e['type'] == 'way' and t.get('barrier') in FENCE and len(e['geometry']) > 1:
         L = unary_union(aside(LineString(geom(e)).simplify(.3))); x0, z0, x1, z1 = L.bounds; L = L.difference(unary_union([shapely.clip_by_rect(asphalt[i], x0 - 1, z0 - 1, x1 + 1, z1 + 1) for i in asphalt_tree.query(L, 'intersects')]))
+        L = gateways(L)
         share(L, lambda q, g: g.geom_type == 'LineString' and g.length > 1.5 and q['fence'].append([FENCE[t['barrier']], num(t.get('height')) or (1.1 if t['barrier'] == 'hedge' else 1.6), flat(g.coords)]))
+print(passages, 'openings in fences where a path goes through')
 
 step('kerbs and things')
 # --- trees: tops of the canopy height map, but not on a roof, a street, a track or water; and the single ones of OSM
@@ -727,7 +755,8 @@ S = nd.gaussian_filter(C, 1.2); ty, tx = np.nonzero((S == nd.maximum_filter(S, s
 TX = (tx + .5) * (FX1 - FX0) / C.shape[1] + FX0; TZ = (ty + .5) * (FZ1 - FZ0) / C.shape[0] + FZ0
 rails = unary_union([LineString(np.array(k[2]).reshape(-1, 3)[:, :2]).buffer(2.4) for k in tracks] + [g.buffer(3.2) for g in railway] + [p.buffer(.6) for p in platforms])
 paved = unary_union([LineString(geom(e)).buffer(1.3) for e in E if e['type'] == 'way' and T(e).get('highway') in PW and len(e['geometry']) > 1])
-wide_ = [tarmac.buffer(.8), rails, water, paved]; small = shapely.STRtree([*solid, *stands]); [shapely.prepare(g) for g in wide_]
+decks = unary_union([LineString(np.array(b['p']).reshape(-1, 3)[:, :2]).buffer(b['half'] + .6) for b in bridges if b['big']])      # no crown through a bridge
+wide_ = [tarmac.buffer(.8), rails, water, paved, decks]; small = shapely.STRtree([*solid, *stands]); [shapely.prepare(g) for g in wide_]
 def taken(x, z):
     """Which of these points lie on something else. Asked piece by piece: joining it all into one shape first takes far longer."""
     out = np.zeros(len(x), bool); out[small.query(shapely.points(x, z), 'intersects')[0]] = True

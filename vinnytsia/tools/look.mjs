@@ -32,6 +32,9 @@ export const VIEWS = {
   boat: `await SAN.still(g=>{g.ride=g.loose.find(c=>c.kind==='boat')},260,{go:1})`, ride: `await SAN.still(g=>{g.ride=g.trams[1];g.trams[1].mine=true},120,{go:1})`, river: from(690, 14, 60, 560, 3, -180, 55), air: from(-520, 150, 160, -60, 0, -170, 52), blocks: from(-2600, 30, 700, -2300, 5, 500, 58), panel: on(-2500, 600), west: on(-3600, -300), yard: from(-420, 3, 560, -340, 4, 470, 58),
   chestnut: from(484.6, 1.7, 961.7, 480, 5.3, 947.5, 60), chestnut2: from(-974.9, 1.7, 769.4, -962, 7.5, 789.2, 60),
   crossM: above(318.5, -212, 320, -226, 58), crossK: above(373.2, -224.7, 360, -230, 62), cross2: above(318.5, -212, 340, -228, 84), crossC: above(-1136.1, -224.3, -1160, -222, 105), // the three described crossings (src/junctions.js) from straight above, north up, after a minute and a half of traffic
+  chornovola: from(-331, 13, -838, -385, 7, -908, 62), chornovolaend: from(-496, 2.6, -838, -440, 1.2, -875, 58), chornovolaeast: from(-262, 2.4, -976, -320, 6, -948, 58), // the bridge of Chornovola Street and both its ends
+  foot: from(-4350, 3.5, 1757, -4380, 3.2, 1736, 60), footend: from(-4371.5, 1.7, 1697, -4376, 1, 1716, 56), foot2: from(-1730, 5, -2712, -1754, 3, -2698, 60), foot3: from(-2343, 3, 2482, -2353, 5, 2473, 60), // footbridges over a hollow
+  gate: from(2876.5, 1.6, -671.6, 2892, 1, -664, 56), corner: from(409, 1.8, -240, 432, 1.2, -262, 58), // a fence that opens where a path goes through, and the corner of the Central Bridge
   station: from(2543, 2.4, -851, 2606, 6.5, -831, 55), stationair: from(2560, 46, -920, 2636, 0, -818, 50), platform: from(2685.4, 2.1, -860.3, 2644, 1.6, -780, 60), engine: train(0, 290, 0, 9, 2.5, 2.2, 42), coach: train(0, 290, 3, 0, -8, 2.2, 62, 60), local: train(5, 290, 0, 7, -2.6, 2.2, 46, 60), goods: train(4, 1010, 0, 16, 7, 2.6, 52), hoppers: train(4, 1010, 5, 0, 12, 3, 62),
 };
 export default async ({ run, shot, log }) => {

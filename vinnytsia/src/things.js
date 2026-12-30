@@ -28,7 +28,7 @@ export function* thingsOf(s) {
       if (old) { K.box(1.1, 6.4, d + .06, cx, y + 1.9, cz, (j * 7 + i) % 3 ? '#b98a5c' : '#ad7b50', { turn: t }).box(1.5, .22, d + .06, cx, y + 5.2, cz, '#7c6a58', { turn: t }); if (j % 4 === 2) for (const e of [-1, 1]) K.box(2.6, 5, 1.2, cx + Math.cos(t) * e * .9, y + 1.4, cz - Math.sin(t) * e * .9, '#a87a50', { turn: t, top: [.35, .85] }); }
       else if (kind === 1) K.box(.28, h + .5, d + .05, cx, y + h / 2 - .25, cz, '#a99c88', { turn: t }).box(.4, .1, d + .05, cx, y + h, cz, '#8b8174', { turn: t });
       else if (kind === 2) K.box(.8, h + .3, d + .1, cx, y + h / 2 - .15, cz, '#56703a', { turn: t, top: [.85, 1] });
-      else { S.box(.07, h, .07, x + (X - x) * j / n, ht(x + (X - x) * j / n, z + (Z - z) * j / n) + h / 2, z + (Z - z) * j / n, '#4d5458'); for (const e of [.25, h - .1]) S.box(.04, .05, d, cx, y + e, cz, '#4d5458', { turn: t }); for (let e = 0; e < 8; e++) { const v = (j + (e + .5) / 8) / n; S.box(.025, h - .3, .025, x + (X - x) * v, y + h / 2, z + (Z - z) * v, '#4d5458'); } } }
+      else { S.box(.07, h, .07, x + (X - x) * j / n, ht(x + (X - x) * j / n, z + (Z - z) * j / n) + h / 2, z + (Z - z) * j / n, '#4d5458'); for (const e of [.25, h - .1]) S.box(.04, .05, d, cx, y + e, cz, '#4d5458', { turn: t }); for (let e = 0; e < 8; e++) { const v = (j + (e + .5) / 8) / n; S.box(.025, h - .3, .025, x + (X - x) * v, y + h / 2, z + (Z - z) * v, '#4d5458'); } if (i + 5 > a.length && j === n - 1) S.box(.07, h, .07, X, ht(X, Z) + h / 2, Z, '#4d5458'); } }
   }
   yield;
   const sg = [], sig = []; for (const p of s.prop) { const [kind, x, z, a] = p, y = floor(x, z, 99), at = (o, f) => [x + Math.cos(a) * o + Math.sin(a) * f, z - Math.sin(a) * o + Math.cos(a) * f];

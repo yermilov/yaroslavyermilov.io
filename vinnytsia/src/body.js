@@ -31,13 +31,14 @@ export function dent(c, px, pz, hard) { if (hard < 3.2 || !c.dents) return; cons
 const RINGS = b => b.L < .5 ? [[0, b.W]] : [[b.L - b.W, b.W], [0, b.W], [-(b.L - b.W), b.W]];
 /** Against walls, trunks, posts. Calls hit(speed, post, x, z) for every blow. */
 export function fixed(b, hit) {
+  const w = b.last && hyp(b.last[0] - b.x, b.last[1] - b.z) < 1.5 ? b.last : null; // where it was after the last step, unless it has been put elsewhere since: that tells from which side it comes to the railing of a bridge
   let worst = 0; for (let turn = 0; turn < 2; turn++) { let any = false; for (const [t, r] of RINGS(b)) {
-    const px = b.x + sin(b.a) * t, pz = b.z + cos(b.a) * t; for (const c of touch(px, pz, r, b.y || 0)) {
+    const px = b.x + sin(b.a) * t, pz = b.z + cos(b.a) * t; for (const c of touch(px, pz, r, b.y || 0, false, w && { x: w[0] + sin(w[2]) * t, z: w[1] + cos(w[2]) * t })) {
       const cx = px - c.nx * (r - c.deep), cz = pz - c.nz * (r - c.deep), v = -(speedAt(b, cx - b.x, cz - b.z)[0] * c.nx + speedAt(b, cx - b.x, cz - b.z)[1] * c.nz);
       if (c.post && hit && v > 0 && hit(v, c.post, cx, cz) === 'gives') continue;
       any = true; b.x += c.nx * c.deep; b.z += c.nz * c.deep; const h = strike(b, null, cx, cz, c.nx, c.nz, { bounce: c.wall ? .12 : .2, rub: c.wall ? .3 : .12 }); if (h > worst) worst = h; if (!c.post && hit && h > 0) hit(h, null, cx, cz);
     } } if (!any) break; }
-  return worst;
+  b.last = [b.x, b.z, b.a]; return worst;
 }
 /** Two loose things push each other. `still(b)` tells whether b must not be moved. */
 export function pair(a, b, hit) {

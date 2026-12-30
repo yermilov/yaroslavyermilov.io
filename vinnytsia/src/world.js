@@ -1,6 +1,7 @@
 // The city as the rules see it: height, water, walls, bridges, streets. No three.js here, so tools/check.mjs can run it in node.
 // Metres; x east, z south, y up from the river. A heading `a` looks along (sin a, cos a).
 import { footprint, station } from './sights.js';
+import { SIZE } from './body.js';
 import { JUNCTIONS } from './junctions.js';
 import { ROOMS, atDoor, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
@@ -260,6 +261,13 @@ export const squareAt = here;
 /** The monument or mural one stands before, or null: a mural is seen from further off. Those without a name are not told. */
 export function artAt(x, z) { let best = null, least = 1; for (const o of B.art) if (o.name[0]) { const d = Math.hypot(o.x - x, o.z - z) / (o.mural ? 26 : 13 + Math.max(0, o.size) / 2); if (d < least) { least = d; best = o; } } return best; }
 
+/** Would a car that stands here reach into a footpath of the map? */
+function trodden(s, x, z, a, type) {
+  const S = Math.sin(a), C = Math.cos(a), [L, W] = SIZE.car[type]; for (const [kind, w, p] of s.path) if (kind !== 3) for (let i = 0; i + 3 < p.length; i += 2) {
+    const r = L + w; if (Math.min(p[i], p[i + 2]) > x + r || Math.max(p[i], p[i + 2]) < x - r || Math.min(p[i + 1], p[i + 3]) > z + r || Math.max(p[i + 1], p[i + 3]) < z - r) continue;
+    const n = Math.ceil(Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / .4) || 1; for (let k = 0; k <= n; k++) { const X = p[i] + (p[i + 2] - p[i]) * k / n - x, Z = p[i + 1] + (p[i + 3] - p[i + 1]) * k / n - z; if (Math.hypot(Math.max(0, Math.abs(X * S + Z * C) - L), Math.max(0, Math.abs(X * C - Z * S) - W)) < w / 2 + .1) return true; }
+  } return false;
+}
 /** Lamps, bins and parked cars follow from the streets, the same every time. */
 function streetThings(s) {
   const T = B.tile, mine = (x, z) => x >= s.x0 && x < s.x0 + T && z >= s.z0 && z < s.z0 + T;
@@ -275,7 +283,7 @@ function streetThings(s) {
       const q = along(e, d), side = rnd(h + .5) < .5 ? 1 : -1, o = e.w / 2 + 1.05, x = q.x - Math.cos(q.a) * o * side, z = q.z + Math.sin(q.a) * o * side;
       if (!mine(x, z) || roadAt(x, z).gap < .8 || railAt(x, z) < 3.8 || tramAt(x, z) < 2.9) continue;
       let free = true; for (const t of [-3, -1.5, 0, 1.5, 3]) for (const u of [-1.2, 0, 1.2]) { const X = x + Math.sin(q.a) * t + Math.cos(q.a) * u, Z = z + Math.cos(q.a) * t - Math.sin(q.a) * u; if (inside(X, Z) || ht(X, Z) < .3 || touch(X, Z, .5).length) free = false; }
-      if (free && !s.parked.some(p => Math.hypot(p.x - x, p.z - z) < 5)) s.parked.push({ x, z, a: q.a + (rnd(h + .2) < .5 ? 0 : Math.PI), type: rnd(h + .7) * 4 | 0, paint: rnd(h + .9) * 12 | 0, gone: false });
+      const type = rnd(h + .7) * 4 | 0; if (free && !trodden(s, x, z, q.a, type) && !s.parked.some(p => Math.hypot(p.x - x, p.z - z) < 5)) s.parked.push({ x, z, a: q.a + (rnd(h + .2) < .5 ? 0 : Math.PI), type, paint: rnd(h + .9) * 12 | 0, gone: false });
     }
   }
   for (const p of s.prop) if (p[0] === 'bin') s.bins.push([p[1], p[2], 0]); else if (p[0] === 'bench' && ht(p[1], p[2]) > .2) { s.bins.push([p[1] + 1.4, p[2], 0]); } else if (p[0] === 'light') { let [, x, z, a] = p, k = 0; while (roadAt(x, z).gap < .5 && k++ < 34) { x -= Math.cos(a) * .6; z += Math.sin(a) * .6; } if (k > 33 || inside(x, z) || !mine(x, z)) { p[0] = 'none'; continue; } p[1] = x; p[2] = z; post(s, x, z, .1, 'sign'); } // a light belongs on the pavement, also where the street has two carriageways
@@ -318,23 +326,39 @@ export const span = (x, z, y = 0) => y < 500 ? over(B.spans, x, z) : null;
 /** How high the bed of a railway track lies: as the line of the trains runs, elsewhere on the bridge or on the ground. */
 export function bed(x, z) { let d = .9, y = null; for (const [a, b, c, e, p, q] of near(ties, x, z)) { const X = c - a, Z = e - b, t = clamp(((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1), 0, 1), l = Math.hypot(x - a - X * t, z - b - Z * t); if (l < d) { d = l; y = p + (q - p) * t; } } return y ?? span(x, z)?.y ?? ht(x, z); }
 function over(list, x, z) {
-  for (const b of list) if (x > b.box[0] && x < b.box[1] && z > b.box[2] && z < b.box[3]) for (let i = 3; i < b.p.length; i += 3) {
-    const p = b.p, X = p[i] - p[i - 3], Z = p[i + 1] - p[i - 2], n = Math.hypot(X, Z), t = ((x - p[i - 3]) * X + (z - p[i - 2]) * Z) / n; if (t < 0 || t > n) continue;
-    const o = ((x - p[i - 3]) * Z - (z - p[i - 2]) * X) / n; if (Math.abs(o) < b.half) return { y: p[i - 1] + (p[i + 2] - p[i - 1]) * t / n, o, half: b.half, nx: Z / n, nz: -X / n, b };
-  }
+  for (const b of list) if (x > b.box[0] && x < b.box[1] && z > b.box[2] && z < b.box[3]) { let bend = null; for (let i = 3; i < b.p.length; i += 3) {
+    const p = b.p, X = p[i] - p[i - 3], Z = p[i + 1] - p[i - 2], n = Math.hypot(X, Z), t = ((x - p[i - 3]) * X + (z - p[i - 2]) * Z) / n; if (t < 0 || t > n && (t > n + .5 || i + 3 >= b.p.length)) continue;
+    const o = ((x - p[i - 3]) * Z - (z - p[i - 2]) * X) / n; if (Math.abs(o) >= b.half) continue;
+    const d = { y: p[i - 1] + (p[i + 2] - p[i - 1]) * Math.min(1, t / n), o, half: b.half, nx: Z / n, nz: -X / n, b }; if (t <= n) return d; bend ??= d; // on the outer side of a bend a wedge is left between two pieces: the deck goes on there
+  } if (bend) return bend; }
   return null;
 }
-/** What somebody at height y stands on here. */
-export function floor(x, z, y) { const R = roomAt(x, z); if (R) return R.y; const g = ht(x, z) + (onQuay(x, z) ? RISE : 0), d = deck(x, z) || span(x, z, y); return d && y > d.y - 2.6 && d.y > g - .5 ? d.y : g; }
+/** At both ends of a footbridge its railing begins a little later: a path may come to it from the side. */
+export const mouth = (b, x, z) => Math.min(Math.hypot(x - b.p[0], z - b.p[1]), Math.hypot(x - b.p.at(-3), z - b.p.at(-2))) < b.half + .4;
+/** Whose feet are less than STEP under a deck steps up onto it; whoever is lower stays below it, and goes there only where HEAD metres are left under the road: a person and the beams. */
+export const STEP = .9, HEAD = 2.7;
+/** The bridge over the head of somebody whose feet are at height y, or null. */
+export const above = (x, z, y) => { const d = deck(x, z) || span(x, z, y); return d && y <= d.y - STEP ? d : null; };
+/** What somebody stands on here whose feet are half a metre under y, or anywhere below it. */
+export function floor(x, z, y) { const R = roomAt(x, z); if (R) return R.y; const g = ht(x, z) + (onQuay(x, z) ? RISE : 0), d = deck(x, z) || span(x, z, y); return d && y - .5 > d.y - STEP && d.y > g - .5 ? d.y : g; }
 /** Is this point within the walls of a house? The rooms one can walk into and the archways do not count. */
 export function inside(x, z) {
   const s = here(x, z); if (!s || roomAt(x, z)) return false; const T = B.tile, l = s.rooms[Math.min(9, (x - s.x0) / T * 10 | 0) * 10 + Math.min(9, (z - s.z0) / T * 10 | 0)];
   for (const b of l) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) if (within2(b[4], x, z)) return !gateAt(x, z);
   return false;
 }
-/** Everything fixed that a circle touches: [{ nx, nz, deep, post }], the normal pointing at the circle's middle. Whoever is on foot fits through a door. */
-export function touch(x, z, r, y = 0, foot = false) {
-  const R = foot && roomAt(x, z); if (R) return within(R, x, z, r); let under; const out = [], d = deck(x, z) || span(x, z, y); if (d && y > d.y - 1) { const lim = d.half - r - .3, k = Math.abs(d.o) - lim; if (k > 0) { const s = Math.sign(d.o); out.push({ nx: -d.nx * s, nz: -d.nz * s, deep: k }); } return out; }
+/** Everything fixed that a circle touches: [{ nx, nz, deep, post }], the normal pointing at the circle's middle. Whoever is on foot fits through a door. `was` is where he stood before this step: it tells from which side he comes to a bridge. */
+export function touch(x, z, r, y = 0, foot = false, was = null) {
+  const R = foot && roomAt(x, z); if (R) return within(R, x, z, r); let under; const out = [], d = deck(x, z) || span(x, z, y);
+  if (d) {
+    const s = Math.sign(d.o) || 1, o = Math.abs(d.o), before = was ? Math.abs(d.o + (was.x - x) * d.nx + (was.z - z) * d.nz) : o, beside = !!was && before >= d.half, aside = { nx: d.nx * s, nz: d.nz * s, deep: d.half - o + .02, wall: true };
+    if (y > d.y - STEP) { // the railing. It holds from both sides, for a jump too; where the ground is as high as the deck a path may join it from the side
+      if (was ? beside && ht(x, z) < d.y - .25 : y < d.y - .4) { if (o > d.half - r - .3) out.push(aside); return out; }
+      const lim = d.half - r - .3, k = o - (was ? Math.max(lim, before - .05) : lim); if (k > 0 && !(d.b.foot && mouth(d.b, x, z))) out.push({ nx: -d.nx * s, nz: -d.nz * s, deep: k }); return out; // who is already closer to it than one can stand is led in bit by bit
+    }
+    const low = ht(x, z) - d.y + HEAD; if (low > 0 || beside && y - d.y + HEAD > .02) { // too low to stand in: whoever comes from beside the bridge stays there, whoever is under it goes back down the bank
+      const X = ht(x - .4, z) - ht(x + .4, z), Z = ht(x, z - .4) - ht(x, z + .4), l = Math.hypot(X, Z); out.push(beside || l < .02 || !was && d.half - o < low * .8 / l ? aside : { nx: X / l, nz: Z / l, deep: clamp(low * .8 / l, .02, .4), wall: true }); }
+  }
   for (const w of near(walls, x, z)) {
     if (foot && w[9] && !w[9].shut) { const l = atDoor(w[9], x, z, r); if (l) { out.push(...l); continue; } }
     const t = clamp(((x - w[0]) * (w[2] - w[0]) + (z - w[1]) * (w[3] - w[1])) / w[6] / w[6], 0, 1), X = x - w[0] - (w[2] - w[0]) * t, Z = z - w[1] - (w[3] - w[1]) * t, side = X * w[4] + Z * w[5], dist = Math.hypot(X, Z); if (dist > Math.max(r, w[7] ? 1.3 : 0)) continue;
@@ -346,8 +370,8 @@ export function touch(x, z, r, y = 0, foot = false) {
   return out;
 }
 /** Push somebody on foot out of walls, fences, trunks and lamps. Returns [x, z, nx, nz] or null when nothing was touched. */
-export function push(x, z, r, y = 0) {
-  let hit = null; for (let turn = 0; turn < 3; turn++) { const l = touch(x, z, r, y, true); if (!l.length) break; let m = l[0]; for (const c of l) if (c.deep > m.deep) m = c; x += m.nx * m.deep; z += m.nz * m.deep; hit = [x, z, m.nx, m.nz]; } return hit;
+export function push(x, z, r, y = 0, was = null) {
+  let hit = null; for (let turn = 0; turn < 3; turn++) { const l = touch(x, z, r, y, true, was); if (!l.length) break; let m = l[0]; for (const c of l) if (c.deep > m.deep) m = c; x += m.nx * m.deep; z += m.nz * m.deep; hit = [x, z, m.nx, m.nz]; } return hit;
 }
 /** The nearest street: gap is how far we are outside its asphalt, negative on it. */
 export function roadAt(x, z, among = null) {

@@ -31,13 +31,13 @@ float far_=smoothstep(150.,205.,max(abs(p.x-lampBox.x),abs(p.y-lampBox.y)));if(u
 const AREAS = [['#6d7a4a', '#000'], ['#56603c', '#000'], ['#a9886a', '#0f0'], ['#5f8a4a', '#000'], ['#5e5e62', '#f00'], ['#c9b68a', '#00f'], ['#7a5a4c', '#000'], ['#a08a68', '#00f'], ['#8a847a', '#00f']];
 
 /** Draws the plan in small steps so that the game does not stop: a generator, `yield` after each piece of work. */
-function* paint(s, P) {
+export function* paint(s, P) {
   const T0 = B.tile, [ct, g] = canvas(P / 2), [ck, q] = canvas(P), kt = P / 2 / T0, kk = P / T0; g.setTransform(kt, 0, 0, kt, -s.x0 * kt, -s.z0 * kt); q.setTransform(kk, 0, 0, kk, -s.x0 * kk, -s.z0 * kk);
   const path = (a, st = 2) => { for (const c of [g, q]) { c.beginPath(); for (let i = 0; i < a.length; i += st) c[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); } }, stroke = (w, c, kind) => { g.lineWidth = w; g.strokeStyle = c; g.stroke(); if (kind) { q.lineWidth = w; q.strokeStyle = kind; q.stroke(); } };
   for (const c of [g, q]) c.lineCap = c.lineJoin = 'round'; g.fillStyle = '#7c7d5c'; g.fillRect(s.x0, s.z0, T0, T0); q.fillStyle = '#000'; q.fillRect(s.x0, s.z0, T0, T0);
   for (const [kind, a, holes] of s.area) { path(a); for (const h of holes) for (const c of [g, q]) { for (let i = 0; i < h.length; i += 2) c[i ? 'lineTo' : 'moveTo'](h[i], h[i + 1]); c.closePath(); } g.fillStyle = AREAS[kind][0]; q.fillStyle = AREAS[kind][1]; g.fill('evenodd'); q.fill('evenodd'); }
   yield; for (const b of s.b) if (b[4] !== 2 && b[4] !== 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(4.2, '#8d877d', '#0f0'); } else if (b[4] === 4) { path(b[0]); for (const c of [g, q]) c.closePath(); stroke(2.2, '#8a8478', '#0f0'); }
-  yield; const near = streets(s, 25), stones = near.filter(e => trueStreet(e, along(e, e.len / 2).x)); for (const e of stones) { path(e.p, 3); stroke(e.w + 17, '#97908a', '#0f0'); } // here the pavement goes on to the walls for (const [kind, w, a] of s.path) { path(a); if (kind === 1) stroke(w, '#9a8a6a', '#00f'); else stroke(w + .2, kind === 2 ? '#a19c92' : '#9a9286', '#0f0'); }
+  yield; const near = streets(s, 25), stones = near.filter(e => trueStreet(e, along(e, e.len / 2).x)); for (const e of stones) { path(e.p, 3); stroke(e.w + 17, '#97908a', '#0f0'); } /* here the pavement goes on to the walls */ for (const [kind, w, a] of s.path) { if (kind === 3 && deck((a[0] + a.at(-2)) / 2, (a[1] + a.at(-1)) / 2)) continue; /* it lies on the bridge, not in the hollow */ path(a); if (kind === 1) stroke(w, '#9a8a6a', '#00f'); else stroke(w + .2, kind === 2 ? '#a19c92' : '#9a9286', '#0f0'); }
   for (const e of near) if (e.cls !== 'service' && !e.dirt) { path(e.p, 3); stroke(e.w + 5, e.rank < 5 ? '#97908a' : '#8f8980', '#0f0'); }
   yield; for (const e of near) { path(e.p, 3); if (e.dirt) stroke(e.w, '#8f8066', '#00f'); else stroke(e.w, e.cls === 'service' ? '#626164' : e.rank < 5 ? '#4a4b50' : '#55555a', '#f00'); }
   for (const e of stones) { path(e.p, 3); stroke(e.w, '#7b7974', '#f0f'); }
