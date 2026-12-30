@@ -5,6 +5,7 @@ import { blocksOf, housesOf } from './build.js';
 import { groundOf, water, wide } from './ground.js';
 import { fall, rails, sparks, thingsOf } from './things.js';
 import { marks } from './marks.js';
+import { didukh } from './didukh.js';
 import { railwayOf, wires } from './railway.js';
 import { dispose } from './kit.js';
 import { sightsOf } from './monuments.js';
@@ -50,6 +51,8 @@ export class City {
   ready(x, z, r) { return B.squares.every(k => this.away(k, x, z) > r || this.shown.has(k)); }
   get parked() { return [...this.shown.values()].flatMap(r => r.s.parked); }
   get bins() { return [...this.shown.values()].flatMap(r => r.s.bins); }
+  /** The didukh is built on the first day it stands and hidden on the others; from afar its berries, birds and twigs are thinner than a pixel. */
+  feast(on, eye) { if (on && !this.straw) this.town.add(this.straw = didukh()); const d = this.straw; if (!d) return; const far = Math.hypot(d.position.x - eye.x, d.position.z - eye.z); d.visible = on && far < 1200; d.userData.fine.visible = far < 130; }
   topple(post) { this.falling.push(post); }
   tick(t) { if (this.falling.length) this.falling = this.falling.filter(p => { const r = this.shown.get(p.key); return r && fall(r.s, r.w, p, t); }); }
 }

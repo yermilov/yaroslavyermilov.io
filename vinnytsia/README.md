@@ -63,6 +63,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/taxi.js`, `phone.js` | the taxi the player calls: where it may stop, how it comes, waits, drives and gets out of a jam; the phone with its app and the map |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
 | `src/tower.js`, `LANTERNS` and `TURN` in `src/yard.js`, `laid` in `src/world.js` | the water tower and its square: brown and grey blocks, posts with three lanterns, trees in low boxes |
+| `src/didukh.js`, `DIDUKH` and `RING` in `src/yard.js`, `didukhStands` in `src/time.js` | the didukh before the tower, from 22 December to 6 January: `yule.on` in `world.js` tells the picture (`feast` in `city.js`), the collisions and the names whether it stands. It is put up once nobody and no car is on its place (`vacant` in `sim.js`). `?at=2026-12-30T10:00Z` shows it |
 | `src/cathedral.js`, `yard.js` | the cathedral with its wings, chapel, pavilion and terrace; the walls, steps, paving and young trees round it, which the rules know too |
 | `PLACES.md`, `tools/photos.json` | the places held against photographs, what still differs, what comes next; the cameras of those photographs |
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |

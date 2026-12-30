@@ -16,3 +16,14 @@ export const FIRS = [94.9, -138.2, 1.5, 94.1, -141, 2, 92.3, -143, 1.4, 89.9, -1
 export const TURN = 1.363;
 /** Lamp posts with three lanterns on the square of the water tower: [x, z, turn]. */
 export const LANTERNS = [[-346.7, -313.4, 2.93], [-359.6, -316.4, 2.93], [-347.7, -336.9, 2.93], [-349.4, -294.8, 2.93], [-353.6, -275.3, 2.93]];
+/** The didukh, a tree of sheaves five metres high, on the same square: after the owner's phone video of 30.12.2026 and the news of Suspilne Vinnytsia about it. `a`: where its local z looks, to the tower. */
+export const DIDUKH = { x: -361.3, z: -292.9, a: TURN + Math.PI / 2, size: 6, name: ['Дідух єднання', 'The Didukh of Unity'], note: ['стоїть до 6 січня', 'stands until 6 January'] };
+/** The ring of straw bales on pallets and of crates round it: [kind, along, to the tower, turn]. The row before the tower lies as in the video, the other three sides are ours. */
+export const RING = [
+  ['bale', -2.34, 1.86, .05], ['crate', -1.45, 1.9, -.06], ['bale', -.57, 1.84, -.03], ['bale', .66, 1.87, .02], ['bale', 1.89, 1.84, -.02], ['crate', 2.78, 1.88, .05],
+  ['bale', 2.72, .92, 1.53], ['bale', 2.76, -.36, 1.61], ['crate', 2.7, -1.28, .12], ['bale', 1.92, -1.82, .1], ['bale', .66, -1.9, -.04], ['crate', -.27, -1.86, .2], ['bale', -1.2, -1.88, .03], ['bale', -2.4, -1.72, -.12], ['bale', -2.74, -.66, 1.5], ['bale', -2.78, .66, 1.6],
+];
+/** Length, width and height of a bale and of a crate, and how high the pallet under a bale is. */
+export const BALE = [1.2, .5, .45], CRATE = [.54, .54, .62], PALLET = .12;
+/** The ring and what it encloses as posts for a walker: [x, z, radius]. The broad ones in the middle leave no room inside. */
+export const didukhPosts = () => { const { x, z, a } = DIDUKH, s = Math.sin(a), c = Math.cos(a), at = (u, v, r) => [x + c * u + s * v, z - s * u + c * v, r]; return [at(0, 0, 1.75), at(1.35, 0, 1.55), at(-1.35, 0, 1.55), ...RING.flatMap(([kind, u, v, t]) => kind === 'crate' ? [at(u, v, .31)] : [-.36, 0, .36].map(d => at(u + Math.cos(t) * d, v - Math.sin(t) * d, .27)))]; };

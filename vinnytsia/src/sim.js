@@ -1,10 +1,10 @@
 // The rules: walking, driving, trams, boats, traffic, people and their errands. No picture and no clock of its own:
 // game.step(input) moves everything by 1/60 s. input = { go, turn, run, brake, use, back, look } (look: where the camera faces).
-import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside, keep, lamp, lane, passes, project, parted, push, rnd, roadAt, squareAt, squares, state, touch, tramAt, walk, way, wrap } from './world.js';
+import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside, keep, lamp, lane, passes, project, parted, push, rnd, roadAt, squareAt, squares, state, touch, tramAt, walk, way, wrap, yule } from './world.js';
 import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
 import { crossed, cycleway, door, find, footway, side } from './nav.js';
 import { around, person, stand, stopNear, trip } from './life.js';
-import { SKIES, busy, clock } from './time.js';
+import { SKIES, busy, clock, didukhStands } from './time.js';
 import { choose, isOpen, openSoon } from './hours.js';
 const EARLY = ['work', 'shift', 'school', 'staff'];
 import { Guests } from './guests.js';
@@ -14,6 +14,7 @@ import { boxes, carriages, coming, onTheWay, tracksAt } from './trains.js';
 import { Platform } from './platform.js';
 import { Toys } from './toys.js';
 import { Bag } from './bag.js';
+import { DIDUKH, didukhPosts } from './yard.js';
 import { Taxi } from './taxi.js';
 export { bot, route, side } from './nav.js';
 export const DT = 1 / 60;
@@ -62,7 +63,13 @@ export class Game {
     const m = this.at, far = c => hyp(c.x - m.x, c.z - m.z), old = this.loose.filter(c => c.kind === 'car' && !c.mine && !c.kept && c !== this.ride && far(c) > 60).sort((a, b) => far(b) - far(a)); let extra = this.loose.filter(c => c.kind === 'car').length - 24;
     const go = new Set(); for (const c of old) if (far(c) > 420 || extra > 0) { go.add(c); extra--; } if (go.size) { this.loose = this.loose.filter(c => !go.has(c)); for (const c of go) this.awake.delete(c); }
   }
-  count() { this.racks(); this.clock = clock(this.now + this.t * 1000); this.busy = busy(this.clock, this.sky); this.wantCars = this.maxCars && Math.round(this.maxCars * clamp(this.busy.cars, .2, 1)); this.wantPeople = this.maxPeople && Math.round(this.maxPeople * clamp(this.busy.people, .16, 1)); this.cyclists = (this.sky.temp > 6 ? .15 : this.sky.temp > -4 ? .06 : .02) * (1 - .8 * clamp(this.sky.rain || 0, 0, 1)) * (this.sky.snow > .3 ? .4 : 1) * (this.clock.h > 6 && this.clock.h < 22 ? 1 : .3); this.grip = this.sky.cover > .5 || this.sky.snow > .4 ? .42 : this.sky.wet > .3 ? .74 : 1; }
+  count() { this.racks(); this.clock = clock(this.now + this.t * 1000); this.yule = yule.on = didukhStands(this.clock) && (this.yule || this.vacant()); this.busy = busy(this.clock, this.sky); this.wantCars = this.maxCars && Math.round(this.maxCars * clamp(this.busy.cars, .2, 1)); this.wantPeople = this.maxPeople && Math.round(this.maxPeople * clamp(this.busy.people, .16, 1)); this.cyclists = (this.sky.temp > 6 ? .15 : this.sky.temp > -4 ? .06 : .02) * (1 - .8 * clamp(this.sky.rain || 0, 0, 1)) * (this.sky.snow > .3 ? .4 : 1) * (this.clock.h > 6 && this.clock.h < 22 ? 1 : .3); this.grip = this.sky.cover > .5 || this.sky.snow > .4 ? .42 : this.sky.wet > .3 ? .74 : 1; }
+
+  /** Is the place of the didukh free? It is put up only then: nobody is caught in the straw, and no car has to be moved out of it. Who stands there at midnight sees it once they step aside. */
+  vacant() {
+    const { x, z } = DIDUKH, on = [...this.people || [], ...this.ride ? [] : [this.me]].filter(p => hyp(p.x - x, p.z - z) < 6), cars = [...this.bodies(x, z, 14)];
+    return !didukhPosts().some(([X, Z, r]) => on.some(p => hyp(p.x - X, p.z - Z) < r + .4) || cars.some(c => boxed(c, X, Z, r + .2)));
+  }
 
   /** Bicycles stand by shops, cafés and schools of the squares around us, always the same ones. */
   racks() {
@@ -86,6 +93,7 @@ export class Game {
   }
 
   step(i) {
+    yule.on = this.yule; // the town is one for all games, the calendar is each one's own
     if (i.stop) { const c = this.ride, car = c?.kind === 'car' || c?.kind === 'bike', v = c?.v || 0; i = { ...i, go: car ? (v > .5 ? -1 : v < -.5 ? 1 : 0) : c ? 0 : i.go, brake: !!c && !car }; } // the one button that only stops
     this.look = i.look ?? this.at.a; this.hands = i; /* the camera reads them: it turns with the walker */ this.t += DT; const c = this.ride, m = this.me; if (this.t > (this.nextCount || 0)) { this.nextCount = this.t + 5; this.count(); this.tidy(); }
     if (i.use) this.use(); if (i.thing) this.bag.use(); if (i.back) this.rescue('asked');

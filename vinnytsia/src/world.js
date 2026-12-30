@@ -3,7 +3,7 @@
 import { footprint, station } from './sights.js';
 import { SIZE } from './body.js';
 import { JUNCTIONS } from './junctions.js';
-import { LANTERNS, SHUT, YARD, YOUNG } from './yard.js';
+import { DIDUKH, LANTERNS, SHUT, YARD, YOUNG, didukhPosts } from './yard.js';
 import { ROOMS, atDoor, claim, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
 export async function unpack(b64) { const b = atob(b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return JSON.parse(await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
@@ -14,6 +14,8 @@ export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const wrap = a => { a %= 2 * Math.PI; return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a; };
 
 export let B = null;                 // tiles/base.js
+/** Does the didukh stand on its square? The rules tell by their calendar (count in sim.js); without it nothing there stops anybody. */
+export const yule = { on: false };
 export const squares = new Map();    // 'i_j' -> one finished square with its fine ground, houses, trees, things
 const CELL = 12, OFF = 16800, walls = new Map(), gates = new Map(), posts = new Map(), roads = new Map(), train = new Map(), trams = new Map(), ties = new Map(), slabs = new Map(); // OFF keeps cell numbers positive and is a whole number of cells
 const num = (x, z) => ((x + OFF) / CELL | 0) * 4096 + ((z + OFF) / CELL | 0), NONE = [];
@@ -241,6 +243,7 @@ export function addSquare(key, v) {
   for (const p of [...YARD.map(l => l.p), ...SHUT]) for (let k = 0; k + 3 < p.length; k += 2) if (Math.floor(p[k] / T) === i && Math.floor(p[k + 1] / T) === j) wall(s, p[k], p[k + 1], p[k + 2], p[k + 3], 0);
   for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0);
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
+  if (Math.floor(DIDUKH.x / T) === i && Math.floor(DIDUKH.z / T) === j) for (const [x, z, r] of didukhPosts()) post(s, x, z, r, 'didukh');
   for (let k = 0; k < YOUNG.length; k += 3) if (Math.floor(YOUNG[k] / T) === i && Math.floor(YOUNG[k + 1] / T) === j) s.t = [...s.t, ...YOUNG.slice(k, k + 3)];
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], trunk(s.t[k], s.t[k + 1], s.t[k + 2]), 'tree');
   for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
@@ -276,7 +279,7 @@ export function dropSquare(key) { const s = squares.get(key); if (!s) return; sq
 const slots = new Map(), slot = (i, j, s) => s ? slots.set(i * 256 + j, s) : slots.delete(i * 256 + j), here = (x, z) => slots.get(Math.floor(x / B.tile) * 256 + Math.floor(z / B.tile));
 export const squareAt = here;
 /** The monument or mural one stands before, or null: a mural is seen from further off. Those without a name are not told. */
-export function artAt(x, z) { let best = null, least = 1; for (const o of B.art) if (o.name[0]) { const d = Math.hypot(o.x - x, o.z - z) / (o.mural ? 26 : 13 + Math.max(0, o.size) / 2); if (d < least) { least = d; best = o; } } return best; }
+export function artAt(x, z) { let best = null, least = 1; for (const o of yule.on ? [...B.art, DIDUKH] : B.art) if (o.name[0]) { const d = Math.hypot(o.x - x, o.z - z) / (o.mural ? 26 : 13 + Math.max(0, o.size) / 2); if (d < least) { least = d; best = o; } } return best; }
 
 /** Where the pole of a light at x, z stands: on the pavement to the right of who comes with heading a, also where the street has two carriageways, and not in the middle of a footpath if a step along the street or away from it helps. On the left where the right has no such place or belongs to another square. */
 function kerbside(s, x, z, a, mine) {
@@ -389,7 +392,7 @@ export function touch(x, z, r, y = 0, foot = false, was = null) {
     if (w[7] && side < 0 && t > 0 && t < 1) out.push({ nx: w[4], nz: w[5], deep: r - side, wall: true }); else if (dist < r) out.push({ nx: dist > 1e-4 ? X / dist : w[4], nz: dist > 1e-4 ? Z / dist : w[5], deep: r - dist, wall: true });
   }
   const c0 = (x - r - .5 + OFF) / CELL | 0, c1 = (x + r + .5 + OFF) / CELL | 0, d0 = (z - r - .5 + OFF) / CELL | 0, d1 = (z + r + .5 + OFF) / CELL | 0; // a thin post is filed under one cell only
-  for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const p of posts.get(i * 4096 + j) || NONE) if (!p.down) { const X = x - p.x, Z = z - p.z, l = Math.hypot(X, Z), k = r + p.r; if (l < k && !(p.r > .5 && out.some(h => h.post === p))) out.push({ nx: l > 1e-4 ? X / l : 1, nz: l > 1e-4 ? Z / l : 0, deep: k - l, post: p }); }
+  for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) for (const p of posts.get(i * 4096 + j) || NONE) if (!p.down && (yule.on || p.kind !== 'didukh')) { const X = x - p.x, Z = z - p.z, l = Math.hypot(X, Z), k = r + p.r; if (l < k && !(p.r > .5 && out.some(h => h.post === p))) out.push({ nx: l > 1e-4 ? X / l : 1, nz: l > 1e-4 ? Z / l : 0, deep: k - l, post: p }); }
   return out;
 }
 /** Push somebody on foot out of walls, fences, trunks and lamps. Returns [x, z, nx, nz] or null when nothing was touched. */

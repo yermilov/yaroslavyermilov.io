@@ -17,6 +17,8 @@ const FREE = [[11, 25], [0, 1], [7, 24]];
 export const feast = c => FREE.some(f => f[0] === c.month && f[1] === c.of);
 /** Is it a day off? */
 export const off = c => c.day % 6 === 0 || feast(c);
+/** Does the didukh stand before the water tower? From 22 December to 6 January, then it is threshed: so it was announced for 2026, and here it is so every winter. */
+export const didukhStands = c => c.month === 11 && c.of >= 22 || c.month === 0 && c.of <= 6;
 /** The instant of the same local day at hour h. When the clocks change, an hour that comes twice means the first one, and one that never comes means an hour later. */
 const ahead = ms => { const c = clock(ms); return Math.round((c.date * DAY + c.h * HOUR - ms) / 6e4) * 6e4; };
 export const atHour = (ms, h) => { const local = clock(ms).date * DAY + h * HOUR, before = ahead(local - DAY), after = ahead(local + DAY), fits = [before, after].filter(o => ahead(local - o) === o); return local - (fits.length ? Math.max(...fits) : before); };
