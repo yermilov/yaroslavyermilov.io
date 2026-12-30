@@ -104,7 +104,7 @@ export class Folk {
   /** How somebody goes: whoever has a car takes it for anything far, when it stands where they are (`lot`; not given: the day is only being planned). Without it, by tram. */
   mode(S, a, b, by, lot) { return S.r.car && far(a, b) > 700 && (lot === undefined || lot && far(lot, a) < 150) ? 'car' : by === 'car' ? 'tram' : by; }
   /** How long a way takes, in ms: on foot by one's own pace, by tram with the wait, by car with the parking. */
-  est(S, a, b, by, lot) { const d = far(a, b), m = this.mode(S, a, b, by, lot); return 1000 * (m === 'car' ? 90 + d * 1.5 / 9 : m === 'tram' && this.ride(a, b) ? 420 + d * 1.3 / 6 : 20 + d * 1.3 / S.r.pace); }
+  est(S, a, b, by, lot) { const d = far(a, b), m = this.mode(S, a, b, by, lot); return 1000 * (m === 'car' ? 90 + d * 1.5 / 9 : m === 'tram' && this.ride(a, b) ? 420 + d * 1.3 / (this.g.service ? 4 : 6) /* by the real timetable a tram makes some 14 km/h with its stops */ : 20 + d * 1.3 / S.r.pace); }
   /** By which tram from one place to another: the lines that call near both, in that order, and the stop to wait at. Null when walking is as good. */
   ride(a, b) {
     const key = `${round(a.x)},${round(a.z)},${round(b.x)},${round(b.z)}`; if (this.rides.has(key)) return this.rides.get(key); const all = [];
@@ -149,7 +149,7 @@ export class Folk {
         for (const t of g.trams) { const o = R.opts.find(o => o.n === t.line); if (o && Math.abs(t.s - B.transit[t.line].stops[o.i].s - B.transit[t.line].nose) < 10 && (!t.live || t.door > .5)) { t.on++; S.boarded(t, { since: g.t - (now - S.since) / 1000 }); break; } }
         if (S.where === 'wait' && now > S.next) { S.next = now + 2500; const d = far(st.spot, m); if (d < NEAR && d > CLOSE) this.stand(S); }
       } else if (S.where === 'tram') {
-        const t = S.t, l = B.transit[t.line]; if (t.line !== S.o.n) this.off(S, t, null); /* it turned round with her in it: out at the end of the line */ else if (!t.live && t.s > l.stops[S.o.j].s + l.nose - 3) this.off(S, t, l.stops[S.o.j]);
+        const t = S.t, l = B.transit[t.line]; if (t.gone || t.line !== S.o.n) this.off(S, t, null); /* it turned round with her in it: out at the end of the line */ else if (!t.live && t.s > l.stops[S.o.j].s + l.nose - 3) this.off(S, t, l.stops[S.o.j]);
         else if (t.live && t.s > l.stops[S.o.j].s + l.nose + 45) { S.note('missed'); if (S.o.j < l.stops.length - 1) S.o = { ...S.o, j: S.o.j + 1 }; else this.off(S, t, null); } /* the doors never opened at her stop: the next one */
       } else if (S.where === 'car') {
         const c = S.c; if (!c) { if (now >= S.t1) this.kerb(S); continue; } if (c.dead) { this.lostCar(c); continue; } if (c.goal || c.hit !== undefined) { S.aimless = 0; continue; }
@@ -168,7 +168,7 @@ export class Folk {
   start(S, from, seen, body = null) {
     const T = S.trip, g = this.g, c = S.car;
     if (T.by === 'car') { if (!seen && !body) { S.leg = { to: { x: from.x, z: from.z } }; this.away(S); return true; } if (c && c !== g.ride && g.loose.includes(c) && this.walk(S, from, 'drive', !body, { car: c }, body)) return true; T.by = 'tram'; } /* seen, and her car is not there to be seen: today without it */
-    if (T.by === 'tram' && !(T.ride = this.ride(from, T.to))) T.by = 'foot';
+    if (T.by === 'tram' && (!(T.ride = this.ride(from, T.to)) || g.service && !T.ride.opts.some(o => g.service.comes(o.n, o.i, 25)))) { T.by = 'foot'; T.ride = null; } // no line there, or none before the first tram and after the last
     if (this.walk(S, from, T.by === 'tram' ? 'wait' : 'arrive', !body, {}, body, seen)) return true; if (body) body.dead = true; S.b = null; return false;
   }
   /** A stage on foot. With `from` it begins there, as a body when the player is near (`seen`), otherwise as a time; without `from` the one who walks unseen becomes a body where she is by now. False when no way was found for a body: the time goes on. */

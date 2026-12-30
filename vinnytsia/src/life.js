@@ -62,8 +62,8 @@ export function trip(x, z, c, w, rand, far = 260) {
 }
 /** The pavement beside a stop. */
 export function stand(l, i, along, inside) { const s = l.stops[i]; if (s.spot) return s.spot; const q = along(l, s.s); let o = 2.8, p; do p = { x: q.x - Math.cos(q.a) * o, z: q.z + Math.sin(q.a) * o }; while ((inside(p.x, p.z) || roadAt(p.x, p.z).gap < 1) && (o += .4) < 13); return s.spot = { ...p, a: q.a }; }
-/** The nearest stop to a point, of any line or of one kind: { n: the line, i, d }. */
-export function stopNear(x, z, lim, along, inside, kind = null) { let best = null; B.transit.forEach((l, n) => (!kind || l.kind === kind) && l.stops.forEach((s, i) => { if (i > l.stops.length - 2 || hyp(s.x - x, s.z - z) > Math.min(lim, best?.d ?? lim) + 16) return; const q = stand(l, i, along, inside), d = hyp(q.x - x, q.z - z); if (d < lim && (!best || d < best.d)) best = { n, i, d, s, spot: q }; })); return best; }
+/** The nearest stop to a point, of any line or of one kind, and only one that `ok(n, i)` says yes to: { n: the line, i, d }. */
+export function stopNear(x, z, lim, along, inside, kind = null, ok = null) { let best = null; B.transit.forEach((l, n) => (!kind || l.kind === kind) && l.stops.forEach((s, i) => { if (i > l.stops.length - 2 || hyp(s.x - x, s.z - z) > Math.min(lim, best?.d ?? lim) + 16 || ok && !ok(n, i)) return; const q = stand(l, i, along, inside), d = hyp(q.x - x, q.z - z); if (d < lim && (!best || d < best.d)) best = { n, i, d, s, spot: q }; })); return best; }
 /** The street a point stands on, in both languages, or null. */
 export function streetOf(x, z, r = 90) { let best = null; for (let k = 0; k < 3 && !best; k++) for (let i = 0; i < (k ? 8 : 1); i++) { const q = roadAt(x + Math.sin(i * .785) * k * r / 3, z + Math.cos(i * .785) * k * r / 3, e => B.names[e.name]?.[0]); if (q.e && (!best || q.gap < best.gap)) best = q; } return best ? B.names[best.e.name] : null; }
 export function districtOf(x, z) { let best = null; for (const d of B.district) { const k = hyp(d[2] - x, d[3] - z); if (!best || k < best.k) best = { k, name: [d[0], d[1]] }; } return best && best.k < 1200 ? best.name : null; }

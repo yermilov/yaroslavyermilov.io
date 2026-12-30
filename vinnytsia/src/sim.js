@@ -4,6 +4,7 @@ import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside,
 import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
 import { crossed, cycleway, door, find, footway, side } from './nav.js';
 import { around, person, stand, stopNear, trip } from './life.js';
+import { Service } from './service.js';
 import { SKIES, busy, clock, didukhStands } from './time.js';
 import { choose, isOpen, openSoon } from './hours.js';
 const EARLY = ['work', 'shift', 'school', 'staff'];
@@ -38,7 +39,7 @@ export function boxed(b, x, z, r) {
 /** What stays with a car when it parks, is taken or drives off: its look, its number plate, its dents. */
 const same = c => ({ type: c.type, paint: c.paint, dents: c.dents, look: c.look, tag: c.tag ?? c.id ?? c.x });
 export class Game {
-  constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1, folk = false, at = null } = {}) {
+  constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1, folk = false, timed = false, at = null } = {}) {
     this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this); this.toys = new Toys(this); this.bag = new Bag(this); this.taxi = new Taxi(this);
     const q = this.onRoad(-313, -282), s = at ? { ...at, y: floor(at.x, at.z, ht(at.x, at.z) + 2) } : q; // `at`: where the page lets one begin, { x, z, a }. Without it one begins beside one's car; with it the car waits on the street nearby
     this.me = { x: s.x, z: s.z, y: s.y, a: s.a, v: 0, vy: 0, step: 0, air: false };
@@ -47,6 +48,7 @@ export class Game {
     for (const [x, z] of [[640, -205], [-240, 378], [80, -640]]) { const p = this.shore(x, z); if (p) this.loose.push(weigh({ kind: 'boat', x: p.x, z: p.z, y: 0, a: p.a, steer: 0, home: p })); }
     let n = 0; this.trams = B.transit.flatMap((l, i) => { const many = l.kind === 'tram' ? trams : trams && buses && Math.max(1, Math.round(l.len / 2600 * buses)); return Array.from({ length: many }, (_, k) => ({ kind: l.kind, id: n++, line: i, s: Math.min(l.len - 30, l.len * (k + .2 + .6 * rnd(i)) / many + 21), v: 0, hold: 0, door: 0, on: 6 + rnd(i * 3 + k) * 20 | 0, next: 0, bell: 0, shift: 0, fresh: true })); });
     for (const t of this.trams) this.placeTram(t);
+    this.service = timed ? new Service(this) : null; if (timed) { this.trams = []; this.service.tick(); } // `timed`: only what the real timetable has on the way at this hour (service.js), as on the page. Without it the lines are filled evenly at any hour, and the checks find a tram, a trolleybus and a bus on every line
     this.platform = new Platform(this); this.taken = new Map(); this.rollTrains(); this.rollTrams(null, true); this.maxCars = cars; this.maxPeople = people; this.count();
     for (let i = 0; i < this.wantCars * 60 && this.traffic.length < this.wantCars; i++) this.spawnCar(40, 300);
     for (let i = 0; i < this.wantPeople * 20 && this.people.length < this.wantPeople; i++) this.spawnPerson(true);
@@ -63,7 +65,7 @@ export class Game {
     const m = this.at, far = c => hyp(c.x - m.x, c.z - m.z), old = this.loose.filter(c => c.kind === 'car' && !c.mine && !c.kept && c !== this.ride && far(c) > 60).sort((a, b) => far(b) - far(a)); let extra = this.loose.filter(c => c.kind === 'car').length - 24;
     const go = new Set(); for (const c of old) if (far(c) > 420 || extra > 0) { go.add(c); extra--; } if (go.size) { this.loose = this.loose.filter(c => !go.has(c)); for (const c of go) this.awake.delete(c); }
   }
-  count() { this.racks(); this.clock = clock(this.now + this.t * 1000); this.yule = yule.on = didukhStands(this.clock) && (this.yule || this.vacant()); this.busy = busy(this.clock, this.sky); this.wantCars = this.maxCars && Math.round(this.maxCars * clamp(this.busy.cars, .2, 1)); this.wantPeople = this.maxPeople && Math.round(this.maxPeople * clamp(this.busy.people, .16, 1)); this.cyclists = (this.sky.temp > 6 ? .15 : this.sky.temp > -4 ? .06 : .02) * (1 - .8 * clamp(this.sky.rain || 0, 0, 1)) * (this.sky.snow > .3 ? .4 : 1) * (this.clock.h > 6 && this.clock.h < 22 ? 1 : .3); this.grip = this.sky.cover > .5 || this.sky.snow > .4 ? .42 : this.sky.wet > .3 ? .74 : 1; }
+  count() { this.racks(); this.clock = clock(this.now + this.t * 1000); this.yule = yule.on = didukhStands(this.clock) && (this.yule || this.vacant()); this.service?.tick(); this.busy = busy(this.clock, this.sky); this.wantCars = this.maxCars && Math.round(this.maxCars * clamp(this.busy.cars, .2, 1)); this.wantPeople = this.maxPeople && Math.round(this.maxPeople * clamp(this.busy.people, .16, 1)); this.cyclists = (this.sky.temp > 6 ? .15 : this.sky.temp > -4 ? .06 : .02) * (1 - .8 * clamp(this.sky.rain || 0, 0, 1)) * (this.sky.snow > .3 ? .4 : 1) * (this.clock.h > 6 && this.clock.h < 22 ? 1 : .3); this.grip = this.sky.cover > .5 || this.sky.snow > .4 ? .42 : this.sky.wet > .3 ? .74 : 1; }
 
   /** Is the place of the didukh free? It is put up only then: nobody is caught in the straw, and no car has to be moved out of it. Who stands there at midnight sees it once they step aside. */
   vacant() {
@@ -293,20 +295,23 @@ export class Game {
   room(t) { const q = t.at[0], K = LINER[t.kind], b = { ...q, L: K.L + 2, W: K.W + .3 }; for (const o of this.bodies(q.x, q.z, K.L + 6)) if (o.tram !== t && meet(b, o)) return false; return hyp(q.x - this.me.x, q.z - this.me.z) > K.L + 4; }
   rollTrams(i, first = false) {
     const m = this.at; for (const t of this.trams) {
-      const d = hyp(t.x - m.x, t.z - m.z), road = t.kind !== 'tram', was = t.live; if (road && !was && d < 400 && t !== this.ride) { if (first || d > 170) this.placeTram(t); t.live = (first || d > 170) && this.room(t); } else t.live = d < 420 || t === this.ride;
-      if (t.live !== !!was) this.rolling = this.trams.filter(t => t.live); if (t.live) { if (!t.body) { if (road) t.v = 6; this.placeTram(t); } if (!first) this.rollTram(t, t === this.ride ? i : null); continue; }
+      if (t.gone) continue;
+      const d = hyp(t.x - m.x, t.z - m.z), road = t.kind !== 'tram', was = t.live, waits = this.service && t.t0 > this.service.now /* it stands at the terminus until its minute */; if (road && !was && d < 400 && t !== this.ride) { const may = first || d > 170 || t.starts; /* one that sets out before the player's eyes is seen from its first metre */ if (may) this.placeTram(t); t.live = may && this.room(t); if (t.live || d > 170) t.starts = false; } else { t.live = d < 420 || t === this.ride; if (this.service && t.live && !was && !first && t !== this.ride) { this.service.apart(t, this.rolling); t.live = !this.service.crowds(t, this.rolling); } /* it becomes a body only where there is room for one */ }
+      if (t.live !== !!was) this.rolling = this.trams.filter(t => t.live); if (t.live) { if (!t.body) { if (road) t.v = waits ? 0 : 6; this.placeTram(t); } if (!first) this.rollTram(t, t === this.ride ? i : null); continue; }
       if (was) { t.shift = 0; t.round = 0; t.wait = 0; this.yield_(t); }
-      t.body = null; t.door = 0; t.v = 6; if (first) continue; this.timetable(t); if ((this.ids + t.id + Math.round(this.t * 60)) % 30 === 0) this.placeTram(t); // far away only the timetable runs
+      t.body = null; t.door = 0; t.v = waits ? 0 : 6; if (first) continue; this.timetable(t); if ((this.ids + t.id + Math.round(this.t * 60)) % 30 === 0) this.placeTram(t); // far away only the timetable runs
     }
   }
-  /** Far from the player a tram or a bus is only its timetable: six metres a second along its line, and back from the end. */
-  timetable(t) { t.s += 6 * DT; if (t.s > B.transit[t.line].len - 1) this.turn(t); }
+  /** Far from the player a tram or a bus is only its timetable: where service.js wants it, or without that six metres a second along its line, and back from the end. */
+  timetable(t) { if (this.service) return this.service.roll(t, DT); t.s += 6 * DT; if (t.s > B.transit[t.line].len - 1) this.turn(t); }
   ring(t) { if (t.bell > this.t) return; t.bell = this.t + 2.5; if (t.kind === 'tram') this.say('bell', { x: t.x, z: t.z }); else if (t.block === this.at || t === this.ride) this.say('honk', { x: t.x, z: t.z }); }
   /** Gives back every crossing that it holds. */
   /** Takes a crossing without lights. Whoever has it keeps it while he moves; if he stands there for four seconds, the next one who has waited long may have it. (When everybody who had waited simply took it, four cars at one crossing took it from each other sixty times a second and nobody went.) */
   take(n, c) { if (this.taken.get(n) !== c) { this.taken.set(n, c); c.took = this.t; } }
   yield_(t) { for (const [n, h] of this.taken) if (h === t) this.taken.delete(n); }
-  turn(t) { this.yield_(t); t.line = B.transit[t.line].back; t.s = 22; t.next = 0; t.served = -1; t.end = 0; t.n = 0; t.shift = 0; t.on = 4 + this.rand() * 9 | 0; }
+  turn(t) { if (this.service && t !== this.ride) return this.service.end(t); this.about(t); if (this.service) { t.long = 0; this.service.anchor(t); } }
+  /** Onto the line that leads back, at its beginning. */
+  about(t) { this.yield_(t); t.line = B.transit[t.line].back; t.s = 22; t.next = 0; t.served = -1; t.end = 0; t.n = 0; t.shift = 0; t.on = 4 + this.rand() * 9 | 0; }
   /** How far a bus may go before a red light, or a crossing that somebody else has taken. */
   allowed(t, l, ahead = 99) {
     let most = 999; t.red = t.held = t.kept = false; t.n ||= 0; const now = this.now / 1000 + this.t, N = l.nodes || []; while (N[t.n] && N[t.n].s < t.s - 9) { const n = N[t.n++].n; if (this.taken.get(n) === t) this.taken.delete(n); }
@@ -332,7 +337,7 @@ export class Game {
     const here = next && Math.abs(gap) < 9 && t.v < .15; t.door += clamp((here ? 1 : 0) - t.door, -DT * 1.4, DT * 1.4);
     if (here && t.door > .95 && t.served !== stop) { t.served = stop; this.folk?.halt(t, stop); if (hand) { t.next = stop + 1; t.hold = Math.max(t.hold, i ? 0 : 7); } const off = Math.min(Math.max(0, t.on - (this.folk ? this.folk.aboard(t) : 0)), this.rand() * 3.6 | 0); t.on -= off; if (hyp(t.x - this.at.x, t.z - this.at.z) < 260) for (let k = 0; k < off; k++) this.alight(t, k); let n = 0; for (const p of this.people) if (p.wait && !p.board && hyp(p.x - t.x, p.z - t.z) < 45 && (p.res ? p.res.takes(t) : p.wait.n === t.line || cos(p.wait.spot.a - t.a) > .5)) { p.board = t; n++; } if (n) t.hold = Math.max(t.hold, 9); if (hand) { const more = this.rand() * 3 | 0; this.carried += more; t.on += more; t.got = more; t.from = next; } else t.on += this.rand() * 3 | 0; }
     if (hand && t.ask && here && t.door > .9 && t.hold < 4) return this.use(); if (hand && t.from && !here && t.door < .3) { this.say('board', { n: t.got, stop: t.from }); t.from = null; } if (!hand) t.from = null; // told when the doors have closed: only then is it known who got in
-    if (t.s > l.len - 1) { t.end = (t.end || 0) + DT; t.s = l.len - 1; t.v = 0; if (hand && t.end < DT * 1.5) this.say('terminus'); if (t.end > (hand ? 2 : .5)) { this.turn(t); if (hand) this.say('turn'); } }
+    if (t.s > l.len - 1) { t.end = (t.end || 0) + DT; t.s = l.len - 1; t.v = 0; if (hand && t.end < DT * 1.5) this.say('terminus'); if (t.end > (hand ? 2 : .5)) { this.turn(t); if (t.gone) return; if (hand) this.say('turn'); } }
     this.placeTram(t); if (t.v > .2) for (const b of t.body) this.shove(b, K.L + 4, t === this.ride, h => { t.v *= 1 - Math.min(.2, h * .012); });
     if (t.v > 1) for (const b of t.body) { for (const p of this.people) if (p.near < 80 && !p.gate) this.run(b, p, t === this.ride); if (!this.ride) this.run(b, this.me); }
   }
@@ -497,10 +502,12 @@ export class Game {
 
   // --- people
   addPerson(p, why, from, to, way, more = {}) { const o = { ...p, self: p, kind: 'person', uid: ++this.ids, why, from, to, way, k: 1, v: 0, x: way[0][0], z: way[0][1], y: 0, a: way[1] ? Math.atan2(way[1][0] - way[0][0], way[1][1] - way[0][1]) : from.a || 0, step: this.rand() * 3, hop: 0, sx: 0, sz: 0, near: 0, pace: p.pace * (why === 'stroll' || why === 'dog' ? .72 : 1) * (this.sky.rain > .3 ? 1.12 : 1), dog: why === 'dog', stuck: 0, idle: 0, ...more }; if (o.bike) { o.dog = false; o.lean = 0; } o.y = floor(o.x, o.z, 1e3); o.near = hyp(o.x - this.at.x, o.z - this.at.z); this.people.push(o); return o; }
+  /** The nearest stop where something calls in the next minutes. */
+  stopFor(q) { return stopNear(q.x, q.z, 520, along, inside, null, this.service && ((n, i) => this.service.comes(n, i))); }
   spawnPerson(first = false) {
     const m = this.at, t = trip(m.x, m.z, this.clock, this.sky, () => this.rand()); if (!t) return; let { from, to } = t; const more = {}; if (t.long > 260 && t.long < 3200 && t.p.age > 11 && t.p.age < 67 && this.rand() < this.cyclists) more.bike = true;
     if (!more.bike && (t.long > 900 || (t.long > 350 && this.rand() < .6))) { // far: by tram or bus, or by car
-      const goes = hyp(from.x - m.x, from.z - m.z) < 320, s = goes ? stopNear(from.x, from.z, 520, along, inside) : stopNear(to.x, to.z, 520, along, inside), car = goes && t.p.age > 21 && this.rand() < .8 ? this.ownCar(from) : null;
+      const goes = hyp(from.x - m.x, from.z - m.z) < 320, s = goes ? this.stopFor(from) : this.stopFor(to), car = goes && t.p.age > 21 && this.rand() < .8 ? this.ownCar(from) : null;
       if (car) { more.car = car; more.drive = to; more.final = to; to = { x: car.x - cos(car.a) * -1.5, z: car.z + sin(car.a) * -1.5 }; } else if (!s) { if (t.long > 900) return; } else if (goes) { if (this.people.filter(p => p.stop?.spot === s.spot).length > 6) return; more.stop = s; more.final = to; const k = (this.rand() - .5) * 7; to = { x: s.spot.x + sin(s.spot.a) * k, z: s.spot.z + cos(s.spot.a) * k }; } else from = { ...s.spot, stop: s };
     }
     if (from.poi?.shop && this.inner.R?.place === from.poi.shop) return; const way = more.bike ? cycleway(from, to) : this.free(from, to); if (!way) return; let k = 0; if (more.bike) more.pace = 4.1 + t.p.pace * .7;

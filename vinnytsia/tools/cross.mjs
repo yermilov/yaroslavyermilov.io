@@ -77,7 +77,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(codes.some(c => c) ? 1 : 0);
   }
   const { load } = await import('./load.mjs'), W = load(), { Game, DT } = await import('../src/sim.js');
-  const J = W.B.cross[+one], at = stand(W, J), g = new Game({ cars: 44, people: 60, now: Date.UTC(2026, 9, 13, 21 + (+process.env.FROM || 0)) }); Object.assign(g.me, at); const o = watch(W, g, J), none = { go: 0, turn: 0, look: 0 }, t0 = Date.now();
+  const J = W.B.cross[+one], at = stand(W, J), g = new Game({ cars: 44, people: 60, timed: !!process.env.REAL, now: Date.UTC(2026, 9, 13, 21 + (+process.env.FROM || 0)) }); Object.assign(g.me, at); const o = watch(W, g, J), none = { go: 0, turn: 0, look: 0 }, t0 = Date.now();
   for (let h = 0; h < hours; h++) { for (let n = 0; n < 3600 / DT; n++) { g.step(none); o.step(); g.events.length = 0; } if (process.env.HOURLY) console.log(`${J.key} ${h + 1} h: ${o.passed} cars, ${(Date.now() - t0) / 1000 | 0} s; apart: ${o.after.length} cars touched after both had left${o.wrong().map(x => '\n     ' + x).join('')}`); }
   const bad = o.wrong(); if (process.env.ALL) for (const k of ['red', 'lane', 'way', 'blink', 'hit', 'gone', 'foot', 'tramRed']) if (o[k].length) console.log(`${J.key} ${k}: ${o[k].join(' | ')}`); console.log(`${bad.length ? 'FAIL' : 'ok  '} ${J.name[1]}, ${hours} h from ${+process.env.FROM || 0}:00, watched from ${Math.round(at.x)},${Math.round(at.z)}: ${o.sum()}${bad.length ? '\n     ' + bad.join('\n     ') : ''}`); process.exit(bad.length ? 1 : 0);
 }

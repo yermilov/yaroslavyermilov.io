@@ -7,7 +7,7 @@ talk to them, go into a grocery, a bakery, a cafe or a bookshop (four real place
 Southern Buh; nobody counts how high or how many times. One can swim in it, too. The hour and the weather are those of
 the real city at this moment. Trains call at the railway station, and people wait for them, get in and get out. One can also rise above the city, move it by hand, turn it and come down in front of any house, and colour all 47 256 houses by what is really known of them. Archways lead into the courtyards, and 28 monuments and 21 murals stand where they really are. Streets, houses, trees and sounds are computed here; the surfaces (asphalt,
 plaster, brick) are CC0 photographs; people, vehicles, furniture and goods are free models, thinned and repainted, and the horse chestnut was grown by TreeGen
-(`models/NOTICE.md`). The four shops one can walk into are real places of the map, in the houses where the map has them, under its names and with its hours; their insides, their goods and prices and the people behind their counters are invented (see «A shop one can walk into»). The timetable of the trains is invented.
+(`models/NOTICE.md`). The four shops one can walk into are real places of the map, in the houses where the map has them, under its names and with its hours; their insides, their goods and prices and the people behind their counters are invented (see «A shop one can walk into»). The timetable of the trains is invented; trams, trolleybuses and buses go by the real one (see «Which tram is out now»).
 Photos on Wikimedia Commons were only looked at. Monuments and murals are our own simple drawings after the title
 and the theme of the real work, not copies of it: the originals belong to their authors.
 
@@ -18,7 +18,7 @@ npm ci
 tools/check.sh                             # the rules, with bots, in up to eight processes: about a minute. ALL=1 prints the numbers
 node tools/check.mjs "tram"                # only the checks with this in their name
 node tools/broken.mjs --named              # breaks the rules of tools/broken.json one by one in a copy: every check named there must turn red
-HOURLY=1 node tools/cross.mjs 24           # a day of bots at the described crossings: red lights run, wrong lanes, blows, who waits how long. `node tools/cross.mjs 1 kali` for one of them, FROM=15 for the hour to start at, ALL=1 for every case
+HOURLY=1 node tools/cross.mjs 24           # a day of bots at the described crossings: red lights run, wrong lanes, blows, who waits how long. `node tools/cross.mjs 1 kali` for one of them, FROM=15 for the hour to start at, ALL=1 for every case, REAL=1 with only the trams and buses of the real timetable, as on the page
 node tools/walk.mjs                        # a robot walks all 600 km of footpaths, the bridges and the doors of the shops: every place that holds one up, in half a minute. AT=-271,510 for what is near a point, SAVE=1 after a repair
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
@@ -56,6 +56,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/kit.js`, `tex.js`, `sky.js`, `post.js` | materials that get wet, snowed on and lit by lamps; surfaces; sky and light; mirrors, corners, glow, tone |
 | `src/sights.js`, `monuments.js` | how much ground each monument takes; monuments, people of bronze and the pictures of the murals |
 | `src/railway.js` | ballast, sleepers and rails, masts and the wire over the main lines; where a street crosses the tracks |
+| `src/service.js`, `timetable.js`, `runs.js` | which trams, trolleybuses and buses are out at this minute; the game's timetable and its numbers, made after the real one |
 | `src/trains.js`, `platform.js` | the invented timetable (where every train is, from the clock alone), carriages and doors; who waits, gets in and gets out |
 | `src/wagons.js` | what the trains look like and how they light the way |
 | `src/site.js`, `station.js` | the kit all landmarks are built from; the station: house, porch, stairs, platforms, roofs |
@@ -123,6 +124,34 @@ The page loads `tex.js`, `base.js` (every street) and `far.js` (distant blocks) 
 squares around the player. A wider city makes the first files grow, but not the work in a frame.
 
 The railway is main lines, sidings and the station's tracks. Branches into plants stay out.
+
+## Which tram is out now
+
+Every tram, trolleybus and bus on the page is one run of the timetable: it appears at the start of its line at its minute, drives to the
+end and leaves the street. So 55 trams, 66 buses and 37 trolleybuses are out at eight on a working day, some twenty of each kind at
+ten in the evening and none at three at night; a day off has its own numbers, and trolleybuses 1 and 13 do not run then.
+
+The numbers in `src/runs.js` were read from <https://depo.vn.ua> on 29.12.2026 (marshrutky: its table as of 10.12.2026). The site allows
+its data to be used with a direct link, which stands under the game. Its table of minutes is not in this repository: we keep for each line,
+way and kind of day the first and the last run, how many leave in every hour and the minutes on the way, and `timetable.js` spreads the runs
+evenly inside the hour. Marshrutky publish no time on the way, so 14.5 km/h is assumed for them. Vehicles that come from the depot and
+join their line half-way are left out. Five routes of the map (trolleybuses 6а and 8, buses 23А, 25 and 32А) are in no current timetable
+and do not run here. Nothing is live: a real delay or a cancelled run is not known to the game.
+
+Near the player a driver drives as the street lets him; far away the vehicle is where its time says, and one that is late or early by less
+than 600 m makes it up at 12 m/s at most (`roll` in `service.js`). At the end of the line one the player can see turns round when a run of the
+way back leaves within a minute and a half; the others are taken off. The one the player sits in always turns and goes on, by night too.
+Passers-by walk to a stop only when something calls there within ten minutes, and whoever is asked at night names the first one.
+
+A tram, a trolleybus or a bus becomes a body only where there is room for one (`crowds`), so two lines that leave one terminus in the same
+minute follow each other. With these trams each of the three crossings was watched for an hour from 8:00 and from 17:00 on 30.12.2026
+(`REAL=1`): no tram or bus stood longer than 113 s, two cars were touched, a walker was hit by a tram and another crossed on red, and south of
+Kalichanska Square two trams touched, where that is known to happen (below).
+
+`new Game({ timed: true })` switches this on, and the page does. Without it every line is filled evenly at any hour, which is what most checks
+and the numbers of the crossings below were made with. `check.mjs "real timetable"` compares the hours with the counts of the site.
+To renew the numbers the study's scripts are in the archive of juggernaut task f27829ff; a new bake that changes the order of `B.transit`
+keeps them right as long as each line is followed by the line that leads back.
 
 ## A crossing with traffic lights
 
