@@ -74,6 +74,18 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 `trains`, `platform` and `yard` never import three.js, so the checks run them without a
 browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
 
+## The hands on the page
+
+One begins on the square before the water tower, 61 m from it and facing it (`START` in `main.js`; the rules take it as `at` and
+otherwise begin beside the car, which the checks rely on). On foot the look comes round to where one walks, at up to 1.1 rad a
+second: `view.js` turns it to the side the keys or the stick walk to (the rules keep the last hands in `game.hands`). A mouse or a finger on
+the look stops it at once and for 0.7 s after, and it does not follow when one walks back, however little, because forward is counted
+from the look and the two would chase each other.
+A click beside the game lets go of the keys and stops nothing; only a hidden tab pauses. The button with four corners takes the whole
+screen. It is there only where the browser allows it and the page is at least 480 px wide: an iPhone has no such thing, and inside
+the site the frame has to carry `allowfullscreen` (`GameFrame.astro`, asked for by `Vinnytsia.astro`). The robot of `tools/play.mjs`
+checks all four, but a headless browser refuses to go to the whole screen, so that step was only seen to be offered there.
+
 ## Making the city bigger
 
 1. In `zone.json` widen `columns` or `rows`. A square is 400 m; column 0, row 0 starts at `origin`.

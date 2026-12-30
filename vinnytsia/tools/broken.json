@@ -223,5 +223,10 @@
   {"file": "src/folk.js", "from": "if (g.ride && ours(g.ride)) { delete g.ride.tag; g.ride.kept = false; } ", "to": "", "check": "when the clock is moved while one of the thirty is at a door"},
   {"file": "src/folk.js", "from": ", ...(notes && { notes }) };", "to": " };", "check": "whoever of the thirty finds the door shut turns round"},
   {"file": "src/folk.js", "from": "if (S.f.learns(r, w)) return", "to": "if (r.job === 'pupil' || r.job === 'student') return", "check": "the student who sells books on Saturday"},
-  {"file": "src/folk.js", "from": "learns(r, w) { return this.study(w.at) && r.job !== 'teacher'; }", "to": "learns(r, w) { return this.study(w.at); }", "check": "the student who sells books on Saturday"}
+  {"file": "src/folk.js", "from": "learns(r, w) { return this.study(w.at) && r.job !== 'teacher'; }", "to": "learns(r, w) { return this.study(w.at); }", "check": "the student who sells books on Saturday"},
+  {"file": "src/view.js", "from": "this.a = wrap(this.a + this.spin * dt); }", "to": "}", "check": "on foot the look comes round to where one walks"},
+  {"file": "src/view.js", "from": "&& i.go >= 0 && Math.hypot", "to": "&& Math.hypot", "check": "on foot the look comes round to where one walks"},
+  {"file": "src/view.js", "from": "this.spin = snap || this.idle <= .7 ? 0 :", "to": "this.spin = snap ? 0 :", "check": "on foot the look comes round to where one walks"},
+  {"file": "src/sim.js", "from": "this.hands = i; ", "to": "", "check": "on foot the look comes round to where one walks"},
+  {"file": "src/sim.js", "from": "    if (!at) for (const o of [2.4, 3, 3.6, -2.4, 0])", "to": "    for (const o of [2.4, 3, 3.6, -2.4, 0])", "check": "on foot the look comes round to where one walks"}
 ]

@@ -33,12 +33,12 @@ export function boxed(b, x, z, r) {
 /** What stays with a car when it parks, is taken or drives off: its look, its number plate, its dents. */
 const same = c => ({ type: c.type, paint: c.paint, dents: c.dents, look: c.look, tag: c.tag ?? c.id ?? c.x });
 export class Game {
-  constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1, folk = false } = {}) {
+  constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1, folk = false, at = null } = {}) {
     this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this); this.toys = new Toys(this);
-    const q = this.onRoad(-313, -282);
-    this.me = { x: q.x, z: q.z, y: q.y, a: q.a, v: 0, vy: 0, step: 0, air: false };
+    const q = this.onRoad(-313, -282), s = at ? { ...at, y: floor(at.x, at.z, ht(at.x, at.z) + 2) } : q; // `at`: where the page lets one begin, { x, z, a }. Without it one begins beside one's car; with it the car waits on the street nearby
+    this.me = { x: s.x, z: s.z, y: s.y, a: s.a, v: 0, vy: 0, step: 0, air: false };
     this.trains = []; this.beside_ = null; this.wagons = []; this.horned = new Map(); this.traffic = []; this.loose = []; this.trams = []; this.rolling = []; this.people = []; this.racked = new Set(); this.awake = new Set(); let p; for (let d = 0; d < 80; d += 2) { p = side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, q.e.w / 4 + (q.e.one ? q.e.w / 4 : 0) + 1); if (this.empty(p.x, p.z)) break; } this.loose.push(this.newCar({ type: 1, paint: 4, mine: true, x: p.x, z: p.z, a: q.a }));
-    for (const o of [2.4, 3, 3.6, -2.4, 0]) { const at = d => side({ x: p.x + sin(q.a) * d, z: p.z + cos(q.a) * d, a: q.a }, o), s = at(-4); Object.assign(this.me, { x: s.x, z: s.z, y: floor(s.x, s.z, q.y + 1) }); if ([-4, -2, 0, 2, 4, 6, 8].every(d => { const n = at(d); return !this.solid(n.x, n.z, .4, this.me.y, this.me); })) break; } // beside it, with room to walk
+    if (!at) for (const o of [2.4, 3, 3.6, -2.4, 0]) { const at = d => side({ x: p.x + sin(q.a) * d, z: p.z + cos(q.a) * d, a: q.a }, o), s = at(-4); Object.assign(this.me, { x: s.x, z: s.z, y: floor(s.x, s.z, q.y + 1) }); if ([-4, -2, 0, 2, 4, 6, 8].every(d => { const n = at(d); return !this.solid(n.x, n.z, .4, this.me.y, this.me); })) break; } // beside it, with room to walk
     for (const [x, z] of [[640, -205], [-240, 378], [80, -640]]) { const p = this.shore(x, z); if (p) this.loose.push(weigh({ kind: 'boat', x: p.x, z: p.z, y: 0, a: p.a, steer: 0, home: p })); }
     let n = 0; this.trams = B.transit.flatMap((l, i) => { const many = l.kind === 'tram' ? trams : trams && buses && Math.max(1, Math.round(l.len / 2600 * buses)); return Array.from({ length: many }, (_, k) => ({ kind: l.kind, id: n++, line: i, s: Math.min(l.len - 30, l.len * (k + .2 + .6 * rnd(i)) / many + 21), v: 0, hold: 0, door: 0, on: 6 + rnd(i * 3 + k) * 20 | 0, next: 0, bell: 0, shift: 0, fresh: true })); });
     for (const t of this.trams) this.placeTram(t);
@@ -83,7 +83,7 @@ export class Game {
 
   step(i) {
     if (i.stop) { const c = this.ride, car = c?.kind === 'car' || c?.kind === 'bike', v = c?.v || 0; i = { ...i, go: car ? (v > .5 ? -1 : v < -.5 ? 1 : 0) : c ? 0 : i.go, brake: !!c && !car }; } // the one button that only stops
-    this.look = i.look ?? this.at.a; this.t += DT; const c = this.ride, m = this.me; if (this.t > (this.nextCount || 0)) { this.nextCount = this.t + 5; this.count(); this.tidy(); }
+    this.look = i.look ?? this.at.a; this.hands = i; /* the camera reads them: it turns with the walker */ this.t += DT; const c = this.ride, m = this.me; if (this.t > (this.nextCount || 0)) { this.nextCount = this.t + 5; this.count(); this.tidy(); }
     if (i.use) this.use(); if (i.back) this.rescue('asked');
     if (this.talk) { const p = this.talk.p; if (this.ride || p.dead || p.fall || hyp(p.x - m.x, p.z - m.z) > 4.5) this.endTalk('left'); else { i = { ...i, go: 0, turn: 0, run: false, brake: false }; if (!m.sit) m.a += wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a) * .12; } }
     if (m.hold && (this.ride || this.t - m.since > 420)) m.hold = null;

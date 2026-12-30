@@ -10,12 +10,14 @@ interface Props {
   /** Shown until the game paints. */
   background: string;
   sandbox?: string;
+  /** Let the game take the whole screen when its own button asks for it. */
+  fullscreen?: boolean;
 }
 
-const { src, title, background, sandbox = 'allow-scripts' } = Astro.props;
+const { src, title, background, sandbox = 'allow-scripts', fullscreen = false } = Astro.props;
 ---
 
-<iframe class="game-frame" src={src} title={title} sandbox={sandbox} style={`background: ${background}`}></iframe>
+<iframe class="game-frame" src={src} title={title} sandbox={sandbox} allowfullscreen={fullscreen} style={`background: ${background}`}></iframe>
 
 <style>
   /* The window minus the site header and the lab padding, as in the Offline Llama lab. */
