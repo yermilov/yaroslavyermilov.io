@@ -309,5 +309,14 @@
   {"file": "src/words.js", "from": "s_station:", "to": "s_statio:", "check": "every sight and every taxi has its picture, and every sight its short name"},
   {"file": "src/maps.js", "from": "const plain = s => s.toLowerCase()", "to": "const plain = s => s", "check": "the search finds a place by the beginning of any of its words, in both languages, the known ones first"},
   {"file": "src/maps.js", "from": "{ sight: s }, 3)", "to": "{ sight: s }, -9)", "check": "the search finds a place by the beginning of any of its words, in both languages, the known ones first"},
-  {"file": "src/chart.js", "from": "to = (x, z) => inside(m.x, m.z) ||", "to": "to = (x, z) => true || inside(m.x, m.z) ||", "check": "who leaves the way on foot by a few steps is led back to it round the corner of a house, never through it"}
+  {"file": "src/chart.js", "from": "to = (x, z) => inside(m.x, m.z) ||", "to": "to = (x, z) => true || inside(m.x, m.z) ||", "check": "who leaves the way on foot by a few steps is led back to it round the corner of a house, never through it"},
+  {"file": "src/world.js", "from": "wall(s, x, z, ...c[(k + 1) % 4], 0)); }", "to": "0); }", "check": "a box for used clothes stands free"},
+  {"file": "src/world.js", "from": "[...B.art, ...BOXES,", "to": "[...B.art,", "check": "a box for used clothes stands free"},
+  {"file": "src/boxes.js", "from": "x: 1750.8, z: -1324.9", "to": "x: 1746.8, z: -1310.9", "check": "a box for used clothes stands free"},
+  {"file": "src/boxes.js", "from": "x: 495.5, z: -1158.5", "to": "x: 497.5, z: -1163.5", "check": "a box for used clothes stands free"},
+  {"file": "src/things.js", "from": "many(a, b, l, (o, v) =>", "to": "many(a, b, l.slice(1), (o, v) =>", "check": "every box for used clothes is drawn"},
+  {"file": "src/things.js", "from": "v.z); o.rotation.y = v.a; }); k.name", "to": "v.z); o.rotation.y = -v.a; }); k.name", "check": "every box for used clothes is drawn"},
+  {"file": "src/things.js", "from": "o.position.set(v.x, ht(v.x, v.z), v.z); o.rotation.y = v.a; }); k.name", "to": "o.position.set(l[0].x, ht(v.x, v.z), l[0].z); o.rotation.y = v.a; }); k.name", "check": "every box for used clothes is drawn"},
+  {"file": "src/boxes.js", "from": "  { x: -5968.03", "to": "  // { x: -5968.03", "check": "a box for used clothes stands free"},
+  {"file": "src/maps.js", "from": "for (const o of BOXES) if (!o.of)", "to": "for (const o of BOXES) if (o.of)", "check": "the search of the map finds the boxes"}
 ]

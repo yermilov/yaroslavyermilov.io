@@ -5,6 +5,7 @@ import { districtOf, streetOf } from './life.js';
 import { KIND, crowd, hoursAt, tell } from './hours.js';
 import { STOPS, fingers } from './chart.js';
 import { PACE } from './taxi.js';
+import { BOXES } from './boxes.js';
 import { HUE, glyph, line } from './glyphs.js';
 import { $, h, pressed, put, slides } from './dom.js';
 import { EN, say, t } from './words.js';
@@ -22,7 +23,7 @@ const plain = s => s.toLowerCase().replace(/[’'ʼ`"«»“”.,№-]/g, ' ').r
 let book = null; const BOOK = () => {
   if (book) return book; const add = (l, kind, name, x, z, more, up) => l.push({ kind, name, x, z, more, up, uk: ` ${plain(name[0])}`, en: ` ${plain(name[1])}` }), l = []; for (const s of SIGHTS()) add(l, 'star', s.name, s.x, s.z, { sight: s }, 3); for (const d of B.district) add(l, 'pin', [d[0], d[1]], d[2], d[3], {}, 1.6);
   const streets = new Map(); for (const e of B.edges) if (e.name && B.names[e.name]?.[0]) { const q = streets.get(e.name); if (!q || e.len > q.len) streets.set(e.name, e); } for (const e of streets.values()) { const q = along(e, e.len / 2); add(l, 'way', B.names[e.name], q.x, q.z, {}, 1.2); }
-  for (const s of STOPS()) add(l, 'bus', s.name, s.x, s.z, { stop: s }, .5); for (const o of B.art) if (o.name[0]) add(l, o.mural ? 'mural' : 'statue', o.name, o.x, o.z, { art: o }, .9); for (const p of B.poi) add(l, p.kind, p.name, p.x, p.z, { poi: p }, .8); return book = l;
+  for (const s of STOPS()) add(l, 'bus', s.name, s.x, s.z, { stop: s }, .5); for (const o of B.art) if (o.name[0]) add(l, o.mural ? 'mural' : 'statue', o.name, o.x, o.z, { art: o }, .9); for (const p of B.poi) add(l, p.kind, p.name, p.x, p.z, { poi: p }, .8); for (const o of BOXES) if (!o.of) add(l, 'pin', o.name.map((n, i) => `${n}, ${o.at[i]}`), o.x, o.z, {}, .8); return book = l;
 };
 /** The best answers to what was typed: names that begin with it, then words of names, the near ones first. */
 export function find(text, me, n = 14) {

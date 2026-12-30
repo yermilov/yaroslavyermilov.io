@@ -3,6 +3,7 @@
 import { footprint, station } from './sights.js';
 import { SIZE } from './body.js';
 import { JUNCTIONS } from './junctions.js';
+import { BOXES, outline } from './boxes.js';
 import { DIDUKH, LANTERNS, SHUT, YARD, YOUNG, didukhPosts } from './yard.js';
 import { ROOMS, atDoor, claim, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
@@ -244,6 +245,7 @@ export function addSquare(key, v) {
   for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0);
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
   if (Math.floor(DIDUKH.x / T) === i && Math.floor(DIDUKH.z / T) === j) for (const [x, z, r] of didukhPosts()) post(s, x, z, r, 'didukh');
+  for (const o of BOXES) if (Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) { const c = outline(o); c.forEach(([x, z], k) => wall(s, x, z, ...c[(k + 1) % 4], 0)); }
   for (let k = 0; k < YOUNG.length; k += 3) if (Math.floor(YOUNG[k] / T) === i && Math.floor(YOUNG[k + 1] / T) === j) s.t = [...s.t, ...YOUNG.slice(k, k + 3)];
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], trunk(s.t[k], s.t[k + 1], s.t[k + 2]), 'tree');
   for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
@@ -278,8 +280,8 @@ const post = (s, x, z, r, kind, more) => { const p = { x, z, r, kind, key: s.key
 export function dropSquare(key) { const s = squares.get(key); if (!s) return; squares.delete(key); closeRooms(key); slot(s.i, s.j, null); for (const m of [walls, gates, posts]) for (const k of s.cells) { const l = m.get(k); if (!l) continue; const q = l.filter(v => (m === walls ? v[8] : v.key) !== key); q.length ? m.set(k, q) : m.delete(k); } }
 const slots = new Map(), slot = (i, j, s) => s ? slots.set(i * 256 + j, s) : slots.delete(i * 256 + j), here = (x, z) => slots.get(Math.floor(x / B.tile) * 256 + Math.floor(z / B.tile));
 export const squareAt = here;
-/** The monument or mural one stands before, or null: a mural is seen from further off. Those without a name are not told. */
-export function artAt(x, z) { let best = null, least = 1; for (const o of yule.on ? [...B.art, DIDUKH] : B.art) if (o.name[0]) { const d = Math.hypot(o.x - x, o.z - z) / (o.mural ? 26 : 13 + Math.max(0, o.size) / 2); if (d < least) { least = d; best = o; } } return best; }
+/** The monument, mural or box for clothes one stands before, or null: a mural is seen from further off. Those without a name are not told. */
+export function artAt(x, z) { let best = null, least = 1; for (const o of [...B.art, ...BOXES, ...yule.on ? [DIDUKH] : []]) if (o.name[0]) { const d = Math.hypot(o.x - x, o.z - z) / (o.mural ? 26 : 13 + Math.max(0, o.size) / 2); if (d < least) { least = d; best = o; } } return best?.of || best; }
 
 /** Where the pole of a light at x, z stands: on the pavement to the right of who comes with heading a, also where the street has two carriageways, and not in the middle of a footpath if a step along the street or away from it helps. On the left where the right has no such place or belongs to another square. */
 function kerbside(s, x, z, a, mine) {

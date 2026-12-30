@@ -1,9 +1,11 @@
 // Street furniture: kerbs, lamps, fences, benches, stops, signals; tram rails and wires.
 import * as T from 'three';
-import { B, along, floor, ht, laid, lit, lane } from './world.js';
+import { B, along, floor, ht, laid, lit, lane, squareAt } from './world.js';
 import { Shape, U, canvas, glowing, plain, share, texture } from './kit.js';
 import { frameOf } from './toybox.js';
 import { TURN } from './yard.js';
+import { BOXES } from './boxes.js';
+import { clothesBox } from './clothes.js';
 
 let M; const mats = () => M ||= { steel: plain({ roughness: .55, metalness: .35 }), stone: stone(), glow: new T.MeshBasicMaterial({ color: '#8d8a84', toneMapped: false }), wire: new T.LineBasicMaterial({ color: '#0c0d0e' }), rail: new T.MeshStandardMaterial({ color: '#77736d', roughness: .28, metalness: .9, side: T.DoubleSide }) };
 const stone = () => { const m = plain({ roughness: .92, side: T.DoubleSide }); m.onBeforeCompile = s => { share(s); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{float a=n2(vWp.xz*2.3+vWp.y*3.),b=n2(vWp.xz*19.+vWp.y*23.);diffuseColor.rgb*=.62+.42*a+.22*b;}'); }; m.customProgramCacheKey = () => 'stone'; return m; };
@@ -47,6 +49,7 @@ export function* thingsOf(s) {
   if (S.p.length) g.add(S.mesh(m.steel)); if (K.p.length) g.add(K.mesh(m.stone)); yield;
   if (near.length) g.add(many(new T.PlaneGeometry(1, 1), M.pane ||= new T.MeshStandardMaterial({ color: '#a9c3cc', transparent: true, opacity: .35, roughness: .08, metalness: .3, side: T.DoubleSide, depthWrite: false }), near, (o, v) => { o.position.set(v[0], v[1], v[2]); o.rotation.y = v[3]; o.scale.set(v[4], v[5], 1); }, false));
   if (sg.length) g.add(many(new T.PlaneGeometry(.62, .62), M.sign ||= new T.MeshStandardMaterial({ map: signC(), side: T.DoubleSide, roughness: .5 }), sg, (o, v) => { o.position.set(v[0], v[2] + 2.75, v[1]); o.rotation.y = v[3]; }));
+  { const l = BOXES.filter(o => squareAt(o.x, o.z) === s); if (l.length) for (const [a, b] of clothesBox()) { const k = many(a, b, l, (o, v) => { o.position.set(v.x, ht(v.x, v.z), v.z); o.rotation.y = v.a; }); k.name = 'clothes'; g.add(k); } }
   if (s.lamps.length) { g.userData.poles = []; for (const [i, made] of [lamp, oldLamp, triLamp].entries()) { const l = s.lamps.filter(v => +(v.old || 0) === i); if (!l.length) continue; const [a, b] = made(), f = (o, v) => { o.position.set(v[0], ht(v[0], v[1]), v[1]); o.rotation.y = v[2]; }, p = many(a, m.steel, l, f), h = many(b, m.glow, l, f, false); g.userData.poles.push([l, p, h]); g.add(p, h); } }
   g.userData.signals = sig.map(v => ({ v, g: v[5] })); const w = []; for (const v of s.lamps) { let best = null; for (const q of wired(v[0], v[1])) { const d = Math.hypot(q[0] - v[0], q[2] - v[1]); if (d < 13 && (!best || d > best.d)) best = { q, d }; } if (best) w.push(v[0], ht(v[0], v[1]) + 6.7, v[1], best.q[0], best.q[1] + .2, best.q[2]); } if (w.length) { const L = new T.BufferGeometry(); L.setAttribute('position', new T.Float32BufferAttribute(w, 3)); g.add(new T.LineSegments(L, m.wire)); }
   return g;
