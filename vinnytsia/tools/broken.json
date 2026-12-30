@@ -269,5 +269,18 @@
   {"file": "src/sim.js", "from": "b.a += b.w * DT; this.bank(b); this.bump(b); if (ht(b.x, b.z) > -.1 || !finished(b.x, b.z, 5))", "to": "b.a += b.w * DT; this.bump(b); if (!finished(b.x, b.z, 5))", "check": "a boat left at full speed stays in the river"},
   {"file": "src/sim.js", "from": "const level = o => Math.abs((o.y ?? m.y) - m.y) < 2.2;", "to": "const level = o => true;", "check": "nothing on a bridge can be reached from the water under it"},
   {"file": "src/sim.js", "from": "&& Math.abs((p.y ?? y) - y) < 2.2) { const X = x - p.x", "to": ") { const X = x - p.x", "check": "nothing on a bridge can be reached from the water under it"},
-  {"file": "src/sim.js", "from": "c.kind === 'boat' && !deck(m.x, m.z)", "to": "c.kind === 'boat'", "check": "nothing on a bridge can be reached from the water under it"}
+  {"file": "src/sim.js", "from": "c.kind === 'boat' && !deck(m.x, m.z)", "to": "c.kind === 'boat'", "check": "nothing on a bridge can be reached from the water under it"},
+  {"file": "src/taxi.js", "from": "return p ? p.mv.map(m => m.steps.slice(1)) : g.ways(d > 0 ? e.b : e.a, e, d).map(o => [o]);", "to": "return B.all[d > 0 ? e.b : e.a].map(o => [o]);", "check": "a taxi comes, is boarded and stops at the kerb nearest to where it was sent, in the centre"},
+  {"file": "src/taxi.js", "from": "const l = kerbs(to.x, to.z).map(", "to": "const l = kerbs(to.x + 300, to.z).map(", "check": "a taxi comes, is boarded and stops at the kerb nearest to where it was sent, in the centre"},
+  {"file": "src/taxi.js", "from": "if (this.state === 'waiting') this.off(); }", "to": "}", "check": "a taxi makes its way through the traffic of an afternoon"},
+  {"file": "src/taxi.js", "from": "if (hyp(to.x - p.x, to.z - p.z) < SHORT) return { no: 'near' };", "to": "", "check": "a taxi is refused with a reason, next door, from the wheel, from the water, twice"},
+  {"file": "src/taxi.js", "from": "{ this.release(); this.tell('away'); return; }", "to": "{ return; }", "check": "a taxi that is called off, walked away from or kept waiting drives off as a plain car"},
+  {"file": "src/sim.js", "from": "return this.taxi.stop(); // a passenger only asks", "to": "return this.say('fast'); // a passenger only asks", "check": "a passenger stops the taxi, rides on, and is not left in the road"},
+  {"file": "src/taxi.js", "from": "this.stood > 110)", "to": "this.stood > 1e9)", "check": "a taxi that is stuck goes on along its way, and a passenger who dozes wakes up there"},
+  {"file": "src/taxi.js", "from": "this.set(on ? 'there' : 'waiting');", "to": "this.set('waiting');", "check": "a taxi that is stuck goes on along its way, and a passenger who dozes wakes up there"},
+  {"file": "src/sim.js", "from": "settle(c) { c.dead = true; this.yield_(c);", "to": "settle(c) { c.dead = true;", "check": "a taxi that is moved, parked or taken away gives back the crossing it had asked for"},
+  {"file": "src/taxi.js", "from": "g.loose.splice(j, 1); g.yield_(c);", "to": "g.loose.splice(j, 1);", "check": "a taxi that is moved, parked or taken away gives back the crossing it had asked for"},
+  {"file": "src/taxi.js", "from": "if (on && this.state === 'riding') this.anew();", "to": "if (on && this.state === 'riding') this.redo = true;", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"},
+  {"file": "src/sim.js", "from": "if (!r.e || far > 200 && c !== this.ride) { c.dead = far > 60 && c !== this.ride;", "to": "if (!r.e || far > 200) { c.dead = far > 60;", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"},
+  {"file": "src/taxi.js", "from": "c.goal = null; c.pull = c.blink = 0; /*", "to": "c.goal = null; /*", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"}
 ]

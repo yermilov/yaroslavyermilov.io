@@ -26,6 +26,7 @@ node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # th
 TOUCH=1 DPR=2 node tools/shot.mjs $G OUT tools/play.mjs 390x700 "lang=en&touch"
 URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/play.mjs 1280x800   # inside the site
 node tools/shot.mjs $G OUT tools/above.mjs 1280x800                        # the view from above and the coloured houses with real events, then their buttons at every window size; also TOUCH=1 390x640 touch, SWEEP=0
+node tools/shot.mjs $G OUT tools/phone.mjs 1440x810                        # the phone: a taxi ordered, boarded, stopped, slept through; the map on its screen; also TOUCH=1 390x640; PART=phone tools/sizes.mjs for its buttons
 node tools/shot.mjs $G OUT tools/bag.mjs 1280x800                          # the bag with real keys: umbrella, bread to the last crumb, a book; also TOUCH=1 390x700 touch
 node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # into every shop with real keys: buy, sit, leave, the shut door at night; also TOUCH=1, ONLY=cafe
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
@@ -59,6 +60,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/site.js`, `station.js` | the kit all landmarks are built from; the station: house, porch, stairs, platforms, roofs |
 | `src/toys.js`, `toybox.js` | swings (where they stand: `swingsOf` in `world.js`) and skipping stones: the rules; their picture. The rings on the water are in `post.js` |
 | `src/bag.js` | what the player carries and what can be done with it: the rules; their panel is in `panel.js`, the hand in `people.js` |
+| `src/taxi.js`, `phone.js` | the taxi the player calls: where it may stop, how it comes, waits, drives and gets out of a jam; the phone with its app and the map |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
 | `src/tower.js`, `LANTERNS` and `TURN` in `src/yard.js`, `laid` in `src/world.js` | the water tower and its square: brown and grey blocks, posts with three lanterns, trees in low boxes |
 | `src/cathedral.js`, `yard.js` | the cathedral with its wings, chapel, pavilion and terrace; the walls, steps, paving and young trees round it, which the rules know too |
@@ -354,6 +356,23 @@ boat things go back into the bag, on a swing and in a fall the hands are busy. T
 New goods need a line in `GOODS`, one in `USES` (the verb, how many bites, what is seen in the hand instead of the paper bag: `PIECES` in
 `people.js`) and one in `TASTE`, or pages in `READ`, all in `src/goods.js`; `check.mjs "everything one buys"` uses up every one of them.
 The rules are `src/bag.js`; an umbrella has no effect on them but that it fills the hand.
+
+## The phone and the taxi
+
+T, or the round button above the map, takes out the phone. It has one app, a taxi for passengers, and the map, which lives on its screen now
+and turns it on its side (M and the small map still open it at once). One picks a sight from the list or any point of the map («Go by taxi»),
+sees how far it is and how long it takes, and orders. A car comes along real streets from out of sight, stops at the kerb and waits five
+minutes; E gets in. The passenger only asks: E or the phone stops the car where the driver can, sends it on, changes the address, or sleeps the
+rest of the way (the squares at the other end are loaded first). There is no money in it.
+
+The taxi is a car of the street traffic (`moveCars` in `sim.js`) with `cab` set, so it keeps lanes, lights and the right of way of trams. At a kerb
+it is a standing car, and what it does next is said by `taxi.js` and by nobody else. Its way comes from `course` in `nav.js`, not from `find`: the traffic
+does not turn round in a street and at a described crossing takes only the turns that are written down, and a way that asks for another turn is
+lost at the first corner. It stops only where `able` finds room: off the rails, clear of walls, stop lines and the mouths of streets. An
+island or a park has no such place, so the car stops at the nearest one and the mark on the map leads on from there. Whatever holds it for too long,
+`hop` puts it on along its own way, and `arrive` is the last resort. There is one taxi, and the residents do not use it.
+
+`check.mjs "taxi"` sends it over the whole city with no picture; `tools/phone.mjs` plays the phone on the page (`TOUCH=1` for fingers).
 
 ## In the river
 

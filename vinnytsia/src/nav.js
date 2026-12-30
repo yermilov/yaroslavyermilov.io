@@ -10,7 +10,7 @@ class Heap {
   pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; for (let i = 0; ;) { let k = i; for (const c of [i * 2 + 1, i * 2 + 2]) if (c < a.length && a[c][0] < a[k][0]) k = c; if (k === i) break; [a[k], a[i]] = [a[i], a[k]]; i = k; } } return top; }
 }
 /** Marks the streets one can both reach and leave: on foot, and by car with its one-way signs. Without this a way may begin in a yard that leads nowhere. */
-function reach() {
+export function reach() {
   if (B.reach) return; B.reach = true; const good = B.edges.filter(usable);
   const flood = (start, ways) => { const seen = new Uint8Array(B.nodes), q = [start]; seen[start] = 1; while (q.length) for (const m of ways[q.pop()]) if (!seen[m]) { seen[m] = 1; q.push(m); } return seen; }, lists = () => Array.from({ length: B.nodes }, () => []);
   const any = lists(), on = lists(), off = lists(); for (const e of good) { any[e.a].push(e.b); any[e.b].push(e.a); on[e.a].push(e.b); off[e.b].push(e.a); if (!e.one) { on[e.b].push(e.a); off[e.a].push(e.b); } }
@@ -35,6 +35,17 @@ export function find(from, to, walk = false, limit = 9000) {
     for (const [e, dir] of B.all[k]) if (fine(e) && (dir > 0 || back(e))) add(dir > 0 ? e.b : e.a, d + e.len * slow(e), [e, dir, k]);
   }
   if (!done.has(END)) return null; const steps = []; for (let n = END; n !== null;) { const p = prev.get(n); steps.unshift(p); n = p[2]; } return { steps, s0, s1: g, len: dist.get(END) };
+}
+/** The way of a driver who is in street e, faces dir and has gone s metres of it, to the best of several places: { e, dir, s (metres along the street as it is drawn), cost }. He never turns round, and at a crossing he takes only the turns `turns(e, dir)` names, each a list of [street, direction]. Returns { steps, s1, long, goal } or null. */
+export function course(head, goals, turns, limit = 30000) {
+  reach(); const ends = new Map(), key = (e, d) => e.id * 2 + (d > 0 ? 1 : 0), fit = new Heap(), best = new Map(), slow = e => ({ service: 6, living_street: 2, residential: 1.35, unclassified: 1.2 }[e.cls] || 1), X = goals.reduce((s, g) => s + g.x, 0) / goals.length, Z = goals.reduce((s, g) => s + g.z, 0) / goals.length, R = Math.max(0, ...goals.map(g => hyp(g.x - X, g.z - Z)));
+  for (const g of goals) { const k = key(g.e, g.dir); ends.set(k, [...ends.get(k) || [], g]); } const gone = (g, e) => g.dir > 0 ? g.s : e.len - g.s, est = (e, d) => { const p = B.at[d > 0 ? e.b : e.a]; return Math.max(0, hyp(p[0] - X, p[1] - Z) - R) * .98; };
+  /* a node is the END of a street, so that which street one came by is known there */ const add = (cost, e, dir, from, steps, long) => { const k = key(e, dir); if (cost < (best.get(k) ?? 1e9)) { best.set(k, cost); fit.add(cost + est(e, dir), { e, dir, from, steps, long, cost }); } }, end = (cost, long, from, step, g) => fit.add(cost + g.cost, { g, from, steps: [step], long });
+  const enter = (cost, long, e, dir, from, before, s = 0) => { for (const g of ends.get(key(e, dir)) || []) if (gone(g, e) > s + (from ? 0 : 30)) end(cost + (gone(g, e) - s) * slow(e), long + gone(g, e) - s, before.length ? { from, steps: before } : from, [e, dir], g); add(cost + (e.len - s) * slow(e), e, dir, from, [...before, [e, dir]], long + e.len - s); };
+  enter(0, 0, head.e, head.dir, null, [], head.s); for (let n = 0; fit.a.length && n < limit; n++) {
+    const [, v] = fit.pop(); if (v.g) { const steps = []; for (let q = v; q; q = q.from) steps.unshift(...q.steps); return { steps, s1: v.g.s, long: v.long, goal: v.g }; } if (v.cost > best.get(key(v.e, v.dir))) continue;
+    for (const t of turns(v.e, v.dir)) { let cost = v.cost, long = v.long; for (const [e] of t.slice(0, -1)) { cost += e.len; long += e.len; } const [e, dir] = t.at(-1); if (e.drive) enter(cost, long, e, dir, v, t.slice(0, -1)); }
+  } return null;
 }
 const span = ({ steps, s0, s1 }, i) => { const [e, dir] = steps[i]; return [e, dir, i ? (dir > 0 ? 0 : e.len) : s0, i === steps.length - 1 ? s1 : dir > 0 ? e.len : 0]; };
 /** The line on the map and for the bot: [[x, z], ...] on the right side of the street. `against` is set when no legal way exists. */
