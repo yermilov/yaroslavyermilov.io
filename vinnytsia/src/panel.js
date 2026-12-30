@@ -8,7 +8,9 @@ import { say, t } from './words.js';
 
 const $ = q => document.querySelector(q), svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, CLOUD = '<path d="M7 17.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.1 3.5 3.5 0 0 1-.2 6.9z"/>', HIGH = '<path d="M7 13.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.200 6.600a3.500 3.500 0 0 1-.2 6.900z"/>';
 const ICON = { sun: '<circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2.200M12 19.300v2.200M2.500 12h2.200M19.300 12h2.200M5.300 5.300l1.500 1.500M17.200 17.200l1.500 1.500M18.700 5.300l-1.500 1.500M6.800 17.200l-1.500 1.500"/>', moon: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>', cloudy: CLOUD, partly: '<path d="M15.500 4.200v-1.700M20 6l1.100-1.100M21.500 10.500h1.300M11.300 6.200A4.200 4.200 0 0 1 19.500 9.500"/><path d="M6 19a3.600 3.600 0 0 1-.3-7.200 5 5 0 0 1 9.600 1 3.200 3.200 0 0 1-.2 6.200z"/>', rain: HIGH + '<path d="M8 17l-1.200 3.500M12.500 17l-1.200 3.500M17 17l-1.200 3.500"/>', drizzle: HIGH + '<path d="M9 17.500l-.6 1.700M14.500 17.500l-.6 1.700"/>', snow: HIGH + '<path d="M8 17.500v.1M12 20v.1M16 17.500v.1M8 21.500v.1M16 21.500v.1" stroke-width="2.800"/>', fog: '<path d="M4 8h12M7 12h13M4 16h11M18.500 16h1.500M19 8h1"/>' };
-const icon = (k, dark) => svg(ICON[k === 'clear' ? dark ? 'moon' : 'sun' : k === 'partly' && dark ? 'cloudy' : k]);
+export const icon = (k, dark) => svg(ICON[k === 'clear' ? dark ? 'moon' : 'sun' : k === 'partly' && dark ? 'cloudy' : k]);
+/** +7°, −3°, 0° */
+export const degrees = v => { const n = Math.round(v); return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}°`; };
 const two = n => String(n).padStart(2, '0'), hhmm = h => `${two(h | 0)}:${two(Math.min(59, (h % 1) * 60 + 1e-6 | 0))}`, put = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 
 /** The talk: the other one's words, up to five things to ask, and a line for one's own question. */
@@ -35,7 +37,7 @@ export class Air {
   show(v = this.box.hidden) { this.box.hidden = !v; $('#now').setAttribute('aria-expanded', String(v)); }
   /** Every few frames: the chip and, if open, the panel. */
   draw(clock, w, dark, live) {
-    const k = named(w), T0 = Math.round(w.temp), s = `${hhmm(clock.h)}|${k}|${T0}|${dark}|${this.hour === null}|${this.sky}|${live}`; if (s === this.told) return; this.told = s; put($('#now b'), hhmm(clock.h)); const i = `${k}${dark}`; if (this.i !== i) { this.i = i; $('#now i').innerHTML = icon(k, dark); } put($('#now span'), `${T0 > 0 ? '+' : T0 < 0 ? '−' : ''}${Math.abs(T0)}°`); $('#now').setAttribute('aria-label', `${t('air')}: ${hhmm(clock.h)}, ${t('w_' + k)}, ${T0}°`); $('#now').title = t('air');
+    const k = named(w), T0 = Math.round(w.temp), s = `${hhmm(clock.h)}|${k}|${T0}|${dark}|${this.hour === null}|${this.sky}|${live}`; if (s === this.told) return; this.told = s; put($('#now b'), hhmm(clock.h)); const i = `${k}${dark}`; if (this.i !== i) { this.i = i; $('#now i').innerHTML = icon(k, dark); } put($('#now span'), degrees(T0)); $('#now').setAttribute('aria-label', `${t('air')}: ${hhmm(clock.h)}, ${t('w_' + k)}, ${T0}°`); $('#now').title = t('air');
     if (document.activeElement !== $('#hour')) $('#hour').value = clock.h; put($('#hm'), hhmm(clock.h)); const own = this.hour !== null || this.sky; put($('#src'), own ? t('own') : live ? t('live') : t('guess')); for (const b of $('#skies').children) b.setAttribute('aria-pressed', String(own ? this.sky === b.dataset.k : b.dataset.k === 'now'));
   }
 }

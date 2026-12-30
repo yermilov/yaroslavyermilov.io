@@ -1,5 +1,5 @@
 // The way from one place to another by street: for the line on the map, for drivers and for people on foot.
-import { B, along, clamp, deck, finished, inside,ht, project, roadAt, squareAt, wrap } from './world.js';
+import { B, along, clamp, deck, finished, inside,ht, project, roadAt, squareAt, touch, wrap } from './world.js';
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
 export const side = (q, o) => ({ x: q.x - cos(q.a) * o, z: q.z + sin(q.a) * o });       // o metres to the right of a heading
 export const usable = e => e.fit ??= [0, e.len / 2, e.len].every(s => { const q = along(e, s); return finished(q.x, q.z, 8); });
@@ -52,6 +52,20 @@ const span = ({ steps, s0, s1 }, i) => { const [e, dir] = steps[i]; return [e, d
 export function route(from, to, walk = false) {
   const r = find(from, to, walk); if (!r) return walk ? [] : Object.assign(route(from, to, true), { against: true }); const out = [];
   r.steps.forEach((_, i) => { const [e, dir, a, b] = span(r, i), n = Math.max(1, Math.ceil(Math.abs(b - a) / 5)); for (let k = 0; k <= n; k++) { const q = along(e, a + (b - a) * k / n); if (dir < 0) q.a += Math.PI; const p = side(q, e.one ? 0 : Math.min(2.6, e.w / 4)); out.push([p.x, p.z]); } }); return out;
+}
+/** May one stand at this point, r metres clear of everything? And go straight from one point to another? A fence is thinner than a step, so the way is looked at every 80 cm. */
+const open_ = (x, z, r) => { if (!squareAt(x, z)) return false; const b = deck(x, z), y = ht(x, z); return !!(b || y > .3 && !inside(x, z)) && !touch(x, z, r, b ? b.y ?? y : y, true).length; };
+export const straightOn = (x, z, X, Z) => { const n = Math.ceil(hyp(X - x, Z - z) / .8); for (let k = 1; k < n; k++) if (!open_(x + (X - x) * k / n, z + (Z - z) * k / n, .45)) return false; return true; };
+/** On foot across squares and yards, where no street goes: a search over a grid of three metres that keeps off walls, fences and water, its corners cut where nothing stands between. [[x, z], ...], or null: too far, no way, or its squares are not loaded. A house as the goal is reached when one stands before it, a closed yard when one stands at its wall. */
+export function stroll(from, to, far = 460, limit = 9000) {
+  const C = 3, D = hyp(to.x - from.x, to.z - from.z); if (D > far) return null; const seen = new Map(), key = (i, j) => (i + 512) * 1024 + j + 512, free = (i, j) => { const k = key(i, j); let v = seen.get(k); if (v === undefined) { const x = from.x + i * C, z = from.z + j * C; seen.set(k, v = open_(x, z, .4)); } return v; };
+  const I = Math.round((to.x - from.x) / C), J = Math.round((to.z - from.z) / C); let near = 0; if (!free(I, J)) for (near = 2; near < 18; near++) if (Array.from({ length: 16 }, (_, k) => free(Math.round(I + sin(k * .3927) * near), Math.round(J + cos(k * .3927) * near))).some(Boolean)) break; if (near > 17) return null; if (near) near++;
+  const open = new Heap(), best = new Map([[key(0, 0), 0]]), prev = new Map(), done = new Set(), est = (i, j) => Math.max(0, hyp(i - I, j - J) - near); open.add(est(0, 0), [0, 0]); let end = null, by = null; for (let n = 0; open.a.length && n < limit; n++) {
+    const [, [i, j]] = open.pop(), k = key(i, j); if (done.has(k)) continue; done.add(k); const e = hyp(i - I, j - J); if (!by || e < by.e) by = { e, p: [i, j] }; if (est(i, j) < .7) { end = [i, j]; break; } const d = best.get(k);
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { if (!a && !b || Math.abs(i + a) > 500 || Math.abs(j + b) > 500) continue; const q = key(i + a, j + b); if (done.has(q) || !free(i + a, j + b) || a && b && !(free(i + a, j) && free(i, j + b))) continue; const w = d + hyp(a, b); if (w < (best.get(q) ?? 1e9) && straightOn(from.x + i * C, from.z + j * C, from.x + (i + a) * C, from.z + (j + b) * C)) { best.set(q, w); prev.set(q, [i, j]); open.add(w + est(i + a, j + b), [i + a, j + b]); } }
+  }
+  if (!end && by && by.e * C < (near ? 40 : 12)) end = by.p; /* a house with a closed yard, a spot behind a fence: as near as one can come */ if (!end) return null; const l = []; for (let p = end; p; p = prev.get(key(...p))) l.unshift(p); const clear = (a, b) => straightOn(from.x + a[0] * C, from.z + a[1] * C, from.x + b[0] * C, from.z + b[1] * C);
+  const out = [l[0]]; for (let i = 0; i < l.length - 1;) { let k = Math.min(l.length - 1, i + 60); while (k > i + 1 && !clear(l[i], l[k])) k--; out.push(l[k]); i = k; } return out.map(([i, j]) => [from.x + i * C, from.z + j * C]);
 }
 const kerb = e => { if (e.cls === 'service' || e.dirt) return Math.max(.4, e.w / 2 - .7); if (e.bridge) { const q = along(e, e.len / 2), d = deck(q.x, q.z); if (d) return Math.max(e.w / 2 - .6, Math.min(e.w / 2 + 1.4, d.half - .9 - Math.abs(d.o))); } return e.w / 2 + 1.8; };
 /** A step on the pavement o metres from the middle of the street, or nearer to it where a house stands right at the kerb. */

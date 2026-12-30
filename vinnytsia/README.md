@@ -26,13 +26,14 @@ node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # th
 TOUCH=1 DPR=2 node tools/shot.mjs $G OUT tools/play.mjs 390x700 "lang=en&touch"
 URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/play.mjs 1280x800   # inside the site
 node tools/shot.mjs $G OUT tools/above.mjs 1280x800                        # the view from above and the coloured houses with real events, then their buttons at every window size; also TOUCH=1 390x640 touch, SWEEP=0
-node tools/shot.mjs $G OUT tools/phone.mjs 1440x810                        # the phone: a taxi ordered, boarded, stopped, slept through; the map on its screen; also TOUCH=1 390x640; PART=phone tools/sizes.mjs for its buttons
+node tools/shot.mjs $G OUT tools/phone.mjs 1440x810                        # the phone: both apps, a taxi ordered, boarded, stopped, slept through; also TOUCH=1 390x640. PART=apps or PART=ride plays one half
 node tools/shot.mjs $G OUT tools/bag.mjs 1280x800                          # the bag with real keys: umbrella, bread to the last crumb, a book; also TOUCH=1 390x700 touch and 350x556, the frame of the site on a phone
 node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # into every shop with real keys: buy, sit, leave, the shut door at night; also TOUCH=1, ONLY=cafe
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 PHOTOS=DIR node tools/photo.mjs cathedral OUT                               # the game from where photographs of a finished place were taken, beside them (PLACES.md)
 DAY=rain+snow ONLY=soborna,drive node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step          # pictures by weather and place
-TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH
+TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH. PART=phone and PART=map do the same for the apps on the phone, ONLY=riding one screen of them
+LIMIT=500 TO=DIR node tools/shot.mjs $G OUT tools/pictures.mjs 960x600 'step&at=2026-07-11T12:00Z'   # the pictures of the phone (`pics/`), photographed in the game itself
 LIMIT=560 node tools/shot.mjs $G OUT tools/folk.mjs 1280x720                # the baker's morning: door, stop, tram, counter, «Як дорога?»; also TOUCH=1 LANG_=en
 node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame, street, cathedral, river, bridge, station and the four rooms; run it alone. ONLY=cafe, DAY='12,{like:"clear"}'
 node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # three rounds of the city; memory must stay level
@@ -60,7 +61,8 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/site.js`, `station.js` | the kit all landmarks are built from; the station: house, porch, stairs, platforms, roofs |
 | `src/toys.js`, `toybox.js` | swings (where they stand: `swingsOf` in `world.js`) and skipping stones: the rules; their picture. The rings on the water are in `post.js` |
 | `src/bag.js` | what the player carries and what can be done with it: the rules; their panel is in `panel.js`, the hand in `people.js` |
-| `src/taxi.js`, `phone.js` | the taxi the player calls: where it may stop, how it comes, waits, drives and gets out of a jam; the phone with its app and the map |
+| `src/taxi.js` | the taxi the player calls: where it may stop, how it comes, waits, drives and gets out of a jam |
+| `src/phone.js`, `uklon.js`, `maps.js`, `glyphs.js`, `dom.js` | the phone and its home screen; the taxi app; the map app with its search; their signs and colours; small tools for making a screen |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
 | `src/tower.js`, `LANTERNS` and `TURN` in `src/yard.js`, `laid` in `src/world.js` | the water tower and its square: brown and grey blocks, posts with three lanterns, trees in low boxes |
 | `src/didukh.js`, `DIDUKH` and `RING` in `src/yard.js`, `didukhStands` in `src/time.js` | the didukh before the tower, from 22 December to 6 January: `yule.on` in `world.js` tells the picture (`feast` in `city.js`), the collisions and the names whether it stands. It is put up once nobody and no car is on its place (`vacant` in `sim.js`). `?at=2026-12-30T10:00Z` shows it |
@@ -76,7 +78,8 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `models/chestnut.mjs` | a tree of TreeGen → `src/chestnut.js`: places of its branches and leaves, and one picture; the page never loads TreeGen |
 | `src/truth.js`, `tools/truth.mjs` | what is known of a house and what was guessed: the marks, their colours and words; the tool that writes `tiles/truth.js` |
 | `src/above.js` | the view from above: camera, hand, the house under a finger, houses in the colours of what is known |
-| `src/view.js`, `chart.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
+| `src/chart.js` | the map itself: `Board` paints it for both apps, `Chart` keeps the mark, the way to it and the small round map |
+| `src/view.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
 `world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
 `trains`, `platform`, `bag` and `yard` never import three.js, so the checks run them without a
@@ -370,11 +373,24 @@ The rules are `src/bag.js`; an umbrella has no effect on them but that it fills 
 
 ## The phone and the taxi
 
-T, or the round button above the map, takes out the phone. It has one app, a taxi for passengers, and the map, which lives on its screen now
-and turns it on its side (M and the small map still open it at once). One picks a sight from the list or any point of the map («Go by taxi»),
-sees how far it is and how long it takes, and orders. A car comes along real streets from out of sight, stops at the kerb and waits five
+T, or the round button above the map, takes out the phone. It has two apps, a taxi and a map (M and the small round map open the map at once), and the city
+lives on around it. Both are made to look and work like the ones people really use, so one points at things and does not read lists: a sight is
+chosen by its picture, any other place by the pin one carries over the map, by a search, or by a touch on the map. The apps carry no logo and no picture
+of a real company; the word «Уклон» is all that was taken.
+
+The taxi app shows how far it is and how long it takes, and orders. A car comes along real streets from out of sight, stops at the kerb and waits five
 minutes; E gets in. The passenger only asks: E or the phone stops the car where the driver can, sends it on, changes the address, or sleeps the
 rest of the way (the squares at the other end are loaded first). There is no money in it.
+
+Every picture of a sight and of a car is the game photographed by `tools/pictures.mjs`: take them again when a sight is rebuilt. They are plain files in
+`pics/` beside the page, because a sandboxed frame may show an image and may not fetch one.
+
+Each map is a `Board`: the still part is painted once, wider than the screen, and slides under the finger; cars and trams are drawn over it. A screen of the
+taxi app is made anew only when `built` says that it consists of something else. Figures change in their places, or a finger would lose the button
+it is on and the map it pulls. An offer is reckoned again while one moves (`stale`). On foot the way crosses squares and yards (`stroll` in `nav.js`) when that is
+clearly shorter than the streets, and is kept while one follows it.
+
+The phone fills a narrow window and lies on its side in a low one, by container queries of its glass (`@container glass` in `index.html`).
 
 The taxi is a car of the street traffic (`moveCars` in `sim.js`) with `cab` set, so it keeps lanes, lights and the right of way of trams. At a kerb
 it is a standing car, and what it does next is said by `taxi.js` and by nobody else. Its way comes from `course` in `nav.js`, not from `find`: the traffic

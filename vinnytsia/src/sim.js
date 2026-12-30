@@ -16,7 +16,7 @@ import { Toys } from './toys.js';
 import { Bag } from './bag.js';
 import { DIDUKH, didukhPosts } from './yard.js';
 import { Taxi } from './taxi.js';
-export { bot, route, side } from './nav.js';
+export { bot, route, side, straightOn, stroll } from './nav.js';
 export const DT = 1 / 60;
 /** How deep the feet of a swimmer hang: the water is at 0 and carries whoever has no ground above that. */
 export const FLOAT = 1.35;

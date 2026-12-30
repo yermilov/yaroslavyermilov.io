@@ -301,5 +301,13 @@
   {"file": "src/sim.js", "from": "if (!r.e || far > 200 && c !== this.ride) { c.dead = far > 60 && c !== this.ride;", "to": "if (!r.e || far > 200) { c.dead = far > 60;", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"},
   {"file": "src/taxi.js", "from": "c.goal = null; c.pull = c.blink = 0; /*", "to": "c.goal = null; /*", "check": "a new address counts from the same step, and a crash seen from above does not take the taxi away"},
   {"file": "src/heroes.js", "from": "name: ['Леся', 'Lesia']", "to": "name: ['Оксана', 'Oksana']", "check": "the heroes of the menu are six different people, none of them a resident"},
-  {"file": "src/heroes.js", "from": "woman: 1, body: 8", "to": "woman: 1, body: 3", "check": "the heroes of the menu are six different people, none of them a resident"}
+  {"file": "src/heroes.js", "from": "woman: 1, body: 8", "to": "woman: 1, body: 3", "check": "the heroes of the menu are six different people, none of them a resident"},
+  {"file": "src/nav.js", "from": "k / n, .45)) return false; return true; };", "to": "k / n, .45)) return true; return true; };", "check": "the way on foot crosses squares and yards and never a wall, a fence or water"},
+  {"file": "src/nav.js", "from": "if (!end && by && by.e", "to": "if (!end && !by && by.e", "check": "the way on foot crosses squares and yards and never a wall, a fence or water"},
+  {"file": "src/chart.js", "from": "if (best && best.d < 9) {", "to": "if (best && best.d < 0) {", "check": "the way to a mark near by is short, and who walks it is not sent another way"},
+  {"file": "src/chart.js", "from": "long(line) < long(street) * .85", "to": "long(line) < long(street) * .05", "check": "the way to a mark near by is short, and who walks it is not sent another way"},
+  {"file": "src/words.js", "from": "s_station:", "to": "s_statio:", "check": "every sight and every taxi has its picture, and every sight its short name"},
+  {"file": "src/maps.js", "from": "const plain = s => s.toLowerCase()", "to": "const plain = s => s", "check": "the search finds a place by the beginning of any of its words, in both languages, the known ones first"},
+  {"file": "src/maps.js", "from": "{ sight: s }, 3)", "to": "{ sight: s }, -9)", "check": "the search finds a place by the beginning of any of its words, in both languages, the known ones first"},
+  {"file": "src/chart.js", "from": "to = (x, z) => inside(m.x, m.z) ||", "to": "to = (x, z) => true || inside(m.x, m.z) ||", "check": "who leaves the way on foot by a few steps is led back to it round the corner of a house, never through it"}
 ]

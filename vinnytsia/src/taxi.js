@@ -42,6 +42,10 @@ export class Taxi {
     const { g } = this, p = this.aboard ? this.car : g.me; if (hyp(to.x - p.x, to.z - p.z) < SHORT) return { no: 'near' };
     for (const a of kerbs(p.x, p.z, 12)) { const w = lead(g, { e: a.e, dir: a.dir, s: a.dir > 0 ? a.s : a.e.len - a.s }, to); if (w) return { long: w.long }; } return { no: 'noway' };
   }
+  /** Is what plan() said of a place still true? `from`: where it was asked, { x, z, on }. Not when one has gone further than `far`, got in or out, or crossed the line where a ride is too short. */
+  holds(said, from, to, far) { const p = this.aboard ? this.car : this.g.me; return from.on === this.aboard && hyp(p.x - from.x, p.z - from.z) <= far && hyp(to.x - p.x, to.z - p.z) < SHORT === (said.no === 'near'); }
+  /** Where that is asked from now. */
+  get here() { const p = this.aboard ? this.car : this.g.me; return { x: p.x, z: p.z, on: this.aboard }; }
   /** Calls a car, or tells the driver one sits with where to go. Says what is wrong, or nothing. */
   order(to) {
     const { g } = this, on = this.aboard; if (!on && this.state === 'there') this.release(); if (!on && this.state) return 'has'; if (!on && g.ride) return 'out'; if (g.me.swim) return 'wet'; const p = this.plan(to); if (p.no) return p.no;
