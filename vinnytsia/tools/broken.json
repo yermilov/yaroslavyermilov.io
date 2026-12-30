@@ -240,5 +240,15 @@
   {"file": "src/signs.js", "from": " || !(s.b[b]?.[1] >= LOW)", "to": "", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
   {"file": "src/signs.js", "from": "y = Math.max(Math.min(3.1, top), over", "to": "y = Math.max(2.05, Math.min(3.1, top), over", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
   {"file": "src/signs.js", "from": "if (AH <= 2048 || k < 24) return", "to": "if (true) return", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
-  {"file": "src/front.js", "from": "if (P && !taken.has(P)) {", "to": "if (false) {", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"}
+  {"file": "src/front.js", "from": "if (P && !taken.has(P)) {", "to": "if (false) {", "check": "every board on a wall is the name of a place of the map, on the house and the wall where the map has it"},
+  {"file": "src/bag.js", "from": "if (!it.left) this.list.splice", "to": "if (false) this.list.splice", "check": "everything one buys can be used"},
+  {"file": "src/bag.js", "from": "if (!it || this.act || ", "to": "if (!it || ", "check": "everything one buys can be used"},
+  {"file": "src/bag.js", "from": "it.left += u.parts || 0;", "to": "it.left = u.parts || 0;", "check": "everything one buys can be used"},
+  {"file": "src/bag.js", "from": "if (g.hall) return g.say('indoors');", "to": "", "check": "the umbrella opens in the street"},
+  {"file": "src/bag.js", "from": "if (this.open && g.hall) this.take(null);", "to": "", "check": "the umbrella opens in the street"},
+  {"file": "src/bag.js", "from": "if (this.open || g.ride) this.take(null);", "to": "", "check": "the umbrella opens in the street"},
+  {"file": "src/bag.js", "from": "if (g.ride || m.on || m.fall) return g.say('busy');", "to": "", "check": "the umbrella opens in the street"},
+  {"file": "src/bag.js", "from": "if (!a.done && a.t >= at)", "to": "if (!a.done)", "check": "the umbrella opens in the street"},
+  {"file": "src/bag.js", "from": "if (h?.all && !h.left) this.hand = null;", "to": "if (h?.all && !h.left && !this.g.me.fall) this.hand = null;", "check": "the umbrella opens in the street"},
+  {"file": "src/bag.js", "from": " || it && !this.list.includes(it)", "to": "", "check": "the umbrella opens in the street"}
 ]

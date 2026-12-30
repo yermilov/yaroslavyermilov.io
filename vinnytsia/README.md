@@ -26,6 +26,7 @@ node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # th
 TOUCH=1 DPR=2 node tools/shot.mjs $G OUT tools/play.mjs 390x700 "lang=en&touch"
 URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/play.mjs 1280x800   # inside the site
 node tools/shot.mjs $G OUT tools/above.mjs 1280x800                        # the view from above and the coloured houses with real events, then their buttons at every window size; also TOUCH=1 390x640 touch, SWEEP=0
+node tools/shot.mjs $G OUT tools/bag.mjs 1280x800                          # the bag with real keys: umbrella, bread to the last crumb, a book; also TOUCH=1 390x700 touch
 node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # into every shop with real keys: buy, sit, leave, the shut door at night; also TOUCH=1, ONLY=cafe
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 PHOTOS=DIR node tools/photo.mjs cathedral OUT                               # the game from where photographs of a finished place were taken, beside them (PLACES.md)
@@ -57,6 +58,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/wagons.js` | what the trains look like and how they light the way |
 | `src/site.js`, `station.js` | the kit all landmarks are built from; the station: house, porch, stairs, platforms, roofs |
 | `src/toys.js`, `toybox.js` | swings (where they stand: `swingsOf` in `world.js`) and skipping stones: the rules; their picture. The rings on the water are in `post.js` |
+| `src/bag.js` | what the player carries and what can be done with it: the rules; their panel is in `panel.js`, the hand in `people.js` |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
 | `src/cathedral.js`, `yard.js` | the cathedral with its wings, chapel, pavilion and terrace; the walls, steps, paving and young trees round it, which the rules know too |
 | `PLACES.md`, `tools/photos.json` | the places held against photographs, what still differs, what comes next; the cameras of those photographs |
@@ -72,7 +74,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/view.js`, `chart.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
 `world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
-`trains`, `platform` and `yard` never import three.js, so the checks run them without a
+`trains`, `platform`, `bag` and `yard` never import three.js, so the checks run them without a
 browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
 
 ## The hands on the page
@@ -333,6 +335,18 @@ places to stand and sit come from the kind of room. `check.mjs` then tries it: t
 house, one can walk to every seat and shelf and out again, guests come, buy and leave, nobody is locked in at night,
 no car drives in. Goods and the words people use for them are in `src/goods.js`. A house with a room must not change its
 walls one by one (`walls` in its line), because the hole for the door is cut in the common description.
+
+## The bag
+
+The player starts with an umbrella, and what is bought goes into the hand and stays in the bag (I, or the round button above the
+map) until it is used up. One hand holds one thing; Q or the red button uses it: the umbrella opens and folds, bread and cakes are eaten
+by the bite, coffee is drunk by the sip, a book is read page by page, onions are smelt and tins shaken. Two of a kind are one row. Nothing is
+counted and nobody gets hungry. An umbrella does not open under a roof and folds at the door of a shop; at the wheel, on a bicycle and in a
+boat things go back into the bag, on a swing and in a fall the hands are busy. The bag lasts until the page is reloaded: the frame of the site has no origin and so no storage.
+
+New goods need a line in `GOODS`, one in `USES` (the verb, how many bites, what is seen in the hand instead of the paper bag: `PIECES` in
+`people.js`) and one in `TASTE`, or pages in `READ`, all in `src/goods.js`; `check.mjs "everything one buys"` uses up every one of them.
+The rules are `src/bag.js`; an umbrella has no effect on them but that it fills the hand.
 
 ## Opening hours and how full a place is
 

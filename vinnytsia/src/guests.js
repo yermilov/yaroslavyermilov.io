@@ -90,7 +90,7 @@ export class Guests {
   sell(p, v) { p.in.order = v[4] === 'cup' ? 7.5 : 4; p.in.mine = { v, t: this.g.t + 90 }; this.g.say('order', { p, R: p.in.R, x: p.x, z: p.z, mine: true }); }
   /** The one behind the counter: turns to whoever comes, goes to the machine or the shelf, wipes the counter. */
   serve(p) {
-    const { g } = this, I = p.in, R = I.R, last = R.staff.length - 1, q = I.mine, m = g.me; if (q && (g.t > q.t || !(I.order > 1) && I.spot === 0 && p.v === 0 && g.hall === R && hyp(m.x - p.x, m.z - p.z) < 3.4)) { I.mine = null; if (g.t <= q.t) { m.hold = q.v[4]; m.since = g.t; m.item = q.v; g.say('served', { x: p.x, z: p.z, v: q.v }); g.shout(p, q.v[4] === 'cup' ? 'ready' : 'sold'); } }
+    const { g } = this, I = p.in, R = I.R, last = R.staff.length - 1, q = I.mine, m = g.me; if (q && (g.t > q.t || !(I.order > 1) && I.spot === 0 && p.v === 0 && g.hall === R && hyp(m.x - p.x, m.z - p.z) < 3.4)) { I.mine = null; if (g.t <= q.t) { g.bag.add(R.kind, q.v); g.say('served', { x: p.x, z: p.z, v: q.v }); g.shout(p, q.v[4] === 'cup' ? 'ready' : 'sold'); } }
     if (I.order > 0) { I.order -= DT; I.spot = I.order > 6 || I.order < 1.6 ? 0 : last; } else if ((I.wait -= DT) < 0) { I.wait = 6 + g.rand() * 14; I.spot = g.rand() < .65 ? 0 : g.rand() * (last + 1) | 0; }
     const [u, v, a] = R.staff[I.spot], [x, z] = spot(R, u, v), dx = x - p.x, dz = z - p.z, d = hyp(dx, dz); if (d > .06) { p.v += (.85 - p.v) * .1; const s = Math.min(d, p.v * DT); p.x += dx / d * s; p.z += dz / d * s; p.step += s; p.a += wrap(Math.atan2(dx, dz) - p.a) * .14; return; } p.v = 0;
     const me = g.hall === R && hyp(g.me.x - p.x, g.me.z - p.z) < 3.6 ? g.me : R.line; p.a += wrap((I.spot === 0 && me ? Math.atan2(me.x - p.x, me.z - p.z) : turned(R, a)) - p.a) * .08; }

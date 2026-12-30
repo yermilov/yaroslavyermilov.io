@@ -13,6 +13,7 @@ import { ROOMS } from './rooms.js';
 import { boxes, carriages, coming, onTheWay, tracksAt } from './trains.js';
 import { Platform } from './platform.js';
 import { Toys } from './toys.js';
+import { Bag } from './bag.js';
 export { bot, route, side } from './nav.js';
 export const DT = 1 / 60;
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
@@ -34,7 +35,7 @@ export function boxed(b, x, z, r) {
 const same = c => ({ type: c.type, paint: c.paint, dents: c.dents, look: c.look, tag: c.tag ?? c.id ?? c.x });
 export class Game {
   constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1, folk = false, at = null } = {}) {
-    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this); this.toys = new Toys(this);
+    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this); this.toys = new Toys(this); this.bag = new Bag(this);
     const q = this.onRoad(-313, -282), s = at ? { ...at, y: floor(at.x, at.z, ht(at.x, at.z) + 2) } : q; // `at`: where the page lets one begin, { x, z, a }. Without it one begins beside one's car; with it the car waits on the street nearby
     this.me = { x: s.x, z: s.z, y: s.y, a: s.a, v: 0, vy: 0, step: 0, air: false };
     this.trains = []; this.beside_ = null; this.wagons = []; this.horned = new Map(); this.traffic = []; this.loose = []; this.trams = []; this.rolling = []; this.people = []; this.racked = new Set(); this.awake = new Set(); let p; for (let d = 0; d < 80; d += 2) { p = side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, q.e.w / 4 + (q.e.one ? q.e.w / 4 : 0) + 1); if (this.empty(p.x, p.z)) break; } this.loose.push(this.newCar({ type: 1, paint: 4, mine: true, x: p.x, z: p.z, a: q.a }));
@@ -84,11 +85,10 @@ export class Game {
   step(i) {
     if (i.stop) { const c = this.ride, car = c?.kind === 'car' || c?.kind === 'bike', v = c?.v || 0; i = { ...i, go: car ? (v > .5 ? -1 : v < -.5 ? 1 : 0) : c ? 0 : i.go, brake: !!c && !car }; } // the one button that only stops
     this.look = i.look ?? this.at.a; this.hands = i; /* the camera reads them: it turns with the walker */ this.t += DT; const c = this.ride, m = this.me; if (this.t > (this.nextCount || 0)) { this.nextCount = this.t + 5; this.count(); this.tidy(); }
-    if (i.use) this.use(); if (i.back) this.rescue('asked');
+    if (i.use) this.use(); if (i.thing) this.bag.use(); if (i.back) this.rescue('asked');
     if (this.talk) { const p = this.talk.p; if (this.ride || p.dead || p.fall || hyp(p.x - m.x, p.z - m.z) > 4.5) this.endTalk('left'); else { i = { ...i, go: 0, turn: 0, run: false, brake: false }; if (!m.sit) m.a += wrap(Math.atan2(p.x - m.x, p.z - m.z) - m.a) * .12; } }
-    if (m.hold && (this.ride || this.t - m.since > 420)) m.hold = null;
     if (m.sit) { if (this.ride || !this.hall || !this.talk && Math.hypot(i.go, i.turn) > .3) this.inner.up(); } else if (!this.ride) { if (!m.on && !this.ghost) this.walk(i); } else if (this.ride === c) c.kind === 'car' ? this.drive(c, i) : c.kind === 'boat' ? this.sail(c, i) : c.kind === 'bike' ? this.pedal(c, i) : 0;
-    this.rollTrains(); this.rollTrams(i); this.moveCars(); this.moveLoose(); this.folk?.tick(); this.inner.tick(); this.toys.tick(i); this.platform.tick(); this.movePeople();
+    this.rollTrains(); this.rollTrams(i); this.moveCars(); this.moveLoose(); this.folk?.tick(); this.inner.tick(); this.toys.tick(i); this.bag.tick(); this.platform.tick(); this.movePeople();
     if (this.ride) { m.x = this.ride.x; m.z = this.ride.z; m.y = this.ride.y; m.a = this.ride.a; }
   }
 
