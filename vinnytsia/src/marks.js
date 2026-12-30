@@ -4,6 +4,7 @@ import { B, floor, ht, railAt, roadAt } from './world.js';
 import { SIGHTS } from './talk.js';
 import { Shape, U, canvas, glowing, plain, texture } from './kit.js';
 import { Site, beam, facing, flag, lit, mid, stoneM } from './site.js';
+import { cathedral } from './cathedral.js';
 import { station } from './station.js';
 
 const { max, min } = Math;
@@ -26,22 +27,6 @@ function tower(m) {
   const M = new T.MeshStandardMaterial({ map: face, emissiveMap: face, emissive: '#fff', emissiveIntensity: .25, roughness: .5 }); for (let i = 0; i < 8; i += 2) { const a = i * Math.PI / 4, q = new T.Mesh(new T.CircleGeometry(1.45, 32), M), r = (R + .55) * cos + .1; q.position.set(Math.sin(a) * r, 20.4, Math.cos(a) * r); q.rotation.y = a; g.add(q); const o = new T.Mesh(new T.RingGeometry(1.4, 1.75, 32), plain()); o.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(66).fill([.42, .2, .13]).flat(), 3)); o.position.set(Math.sin(a) * (r + .02), 20.4, Math.cos(a) * (r + .02)); o.rotation.y = a; g.add(o); }
   let last = 0; g.userData.set = h => { const d = Math.floor(h * 60 + 1e-6); if (d !== last) draw(last = d); }; // the hands show the hour of the game
   g.add(flag(0, 35.2, 0, -.9)); return g;
-}
-function cathedral(m) {
-  const { x, z, a, w: W, l: L } = facing(m, 3), S = new Site(), w = S.w, h = 14, cream = '#efdca2', white = '#f4f0e6', roof = '#5f6b66', F = L / 2, hw = W / 2;
-  w.box(W, h + 3, L - 3, 0, h / 2 - 1.5, -1.5, cream); for (let i = 0; i <= 5; i++) for (const s of [-1, 1]) w.box(.4, h, 1, s * (hw + .12), h / 2, F - 4.6 - i * 4.9, white); w.box(W + .9, .6, L - 2, 0, h + .1, -1.5, white).box(W + .5, .5, L - 2.4, 0, 1, -1.5, '#cfc8ba');
-  const y = h + .3, rh = 5, e = hw + .7, b = -L / 2 - .3, f = F - 3; w.quad([-e, y, f], [-e, y, b], [0, y + rh, b + 4], [0, y + rh, f], roof).quad([e, y, b], [e, y, f], [0, y + rh, f], [0, y + rh, b + 4], roof).tri([e, y, b], [0, y + rh, b + 4], [-e, y, b], roof);
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) S.win(s * (hw + .1), 6.4, F - 7 - i * 4.9, 1.3, 3.4, { turn: s * Math.PI / 2, arch: true, frame: white, f: .3 });
-  // side gable and the cupola behind
-  for (const s of [-1, 1]) { w.box(1, 17, 9, s * (hw + .3), 8.5, -5, cream); w.lathe([[0, 0], [4.4, .01]], 24, 0, 0, 0, cream); const G = new Shape(); for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI, u = (i + 1) / 12 * Math.PI; G.quad([Math.cos(t) * 4.5, Math.sin(t) * 2.8, .5], [Math.cos(u) * 4.5, Math.sin(u) * 2.8, .5], [Math.cos(u) * 4.5, Math.sin(u) * 2.8, -.5], [Math.cos(t) * 4.5, Math.sin(t) * 2.8, -.5], white).tri([0, 0, .5], [Math.cos(t) * 4.5, Math.sin(t) * 2.8, .5], [Math.cos(u) * 4.5, Math.sin(u) * 2.8, .5], cream); } w.add(G, s * (hw + .3), 17, -5, s * Math.PI / 2); }
-  w.lathe([[2.4, 17], [2.4, 21], [2.7, 21.2]], 8, 0, 0, -5, cream, { smooth: false }); S.o.lathe([[2.8, 21.2], [3, 22.2], [2.5, 23.6], [1.2, 24.6], [.7, 25.2], [.7, 26.4], [1, 26.9], [.5, 27.7], [0, 28.1]], 16, 0, 0, -5, '#d9a63e'); S.cross(0, 28.1, -5);
-  // the front with two towers
-  w.box(W + 1.2, 18.6, 3.4, 0, 7.3, F - 1.2, white); w.box(W + 2, .7, 4.2, 0, 9.4, F - 1.2, '#fbf8f0').box(W + 2.1, .8, 4.4, 0, 16.7, F - 1.2, '#fbf8f0').box(W + 1.7, 1.2, 3.9, 0, .4, F - 1.2, '#c9c4ba'); const P = '#c7cedd';
-  for (const X of [-8.3, -5.4, -2.6, 2.6, 5.4, 8.3]) { w.box(.95, 7.6, .4, X, 5.2, F + .6, P).box(.95, 6.4, .4, X, 13, F + .6, P).box(1.25, .4, .6, X, 9, F + .6, white).box(1.25, .4, .6, X, 16.2, F + .6, white); }
-  S.win(0, .3, F + .55, 2, 3.6, { arch: true, glass: '#4a3426', frame: '#fbf8f0', f: .4 }).win(0, 10.8, F + .55, 1.5, 3.2, { arch: true, f: .35 }); for (const s of [-1, 1]) S.win(s * 6.8, 4.4, F + .55, 1.1, 2.4, { arch: true, f: .25 }).win(s * 6.8, 11.2, F + .55, 1.1, 2.4, { arch: true, f: .25 });
-  { const G = new Shape(), p = [[-4.4, 0], [-4, 1.6], [-2.8, 2], [-2.2, 3.6], [0, 4.6], [2.2, 3.6], [2.8, 2], [4, 1.6], [4.4, 0]]; for (let i = 0; i + 1 < p.length; i++) G.tri([0, 0, .4], [p[i + 1][0], p[i + 1][1], .4], [p[i][0], p[i][1], .4], white).quad([p[i][0], p[i][1], .6], [p[i + 1][0], p[i + 1][1], .6], [p[i + 1][0], p[i + 1][1], -.6], [p[i][0], p[i][1], -.6], '#fbf8f0'); w.add(G, 0, 17, F); S.win(0, 18, F + .45, .9, 1.2, { arch: true }); }
-  for (const s of [-1, 1]) { const X = s * 6.7, Z = F - 1.5; w.box(4.4, 6.4, 4.4, X, 20, Z, white).box(5, .5, 5, X, 23.4, Z, '#fbf8f0').box(3.6, 4.8, 3.6, X, 26, Z, white).box(4.3, .45, 4.3, X, 28.6, Z, '#fbf8f0'); for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2, q = [X + Math.sin(t) * 2.24, Z + Math.cos(t) * 2.24], r = [X + Math.sin(t) * 1.84, Z + Math.cos(t) * 1.84]; S.win(q[0], 18.2, q[1], 1.2, 2.8, { turn: t, arch: true, f: .22 }).win(r[0], 24.6, r[1], 1, 2.2, { turn: t, arch: true, f: .2 }); for (const o of [-1.9, 1.9]) w.box(.5, 6, .3, q[0] + Math.cos(t) * o, 20, q[1] - Math.sin(t) * o, P, { turn: t }); } S.o.lathe([[2.2, 28.8], [2.3, 29.4], [1.7, 30.4], [.9, 31], [.8, 32], [1.25, 32.5], [1.05, 33.2], [.4, 34], [.25, 34.8], [0, 35]], 14, X, 0, Z, '#e0ad42'); S.cross(X, 35, Z, 1.1); }
-  for (let i = 0; i < 4; i++) w.box(6.5 - i * .5, .18, 2.2 - i * .45, 0, .1 + i * .18 - .3, F + 1.6, '#b9b2a6'); return S.put(x, m.g + .3, z, a);
 }
 function capuchin(m) {
   const { x, z, a, w: W, l: L } = facing(m, 0), S = new Site(), w = S.w, F = L / 2, white = '#efece6', P = '#8f98a5', rust = '#9c6a4e', N = 14.4, C = 3.2, hw = N / 2, h = 11.5;

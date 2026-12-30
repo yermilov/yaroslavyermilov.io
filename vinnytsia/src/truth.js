@@ -11,7 +11,7 @@ export const LOOKS = {
 };
 let marks = null, sums = null; export const setTruth = v => { marks = v; sums = null; }; export const hasTruth = () => !!marks;
 /** How high the models of the landmarks reach, spires and all: `h` of the map is only the plain block in their place. above.mjs measures the models. */
-const TOPS = { station: 21.7, savoy: 26.4, tower: 36, capuchin: 22.9, cathedral: 37.2, nicholas: 21.1 };
+const TOPS = { station: 21.7, savoy: 26.4, tower: 36, capuchin: 22.9, cathedral: 40.5, nicholas: 21.1 };
 /** The landmarks were built one by one from photographs, so they are known too: the name of the one this house is, or ''. */
 export const landmark = b => b.mark ??= Object.keys(B.marks).find(k => { const m = B.marks[k]; let x = 0, z = 0; for (let i = 0; i < b.a.length; i += 2) { x += b.a[i] / b.a.length * 2; z += b.a[i + 1] / b.a.length * 2; } return m.r && within2(m.r, x, z); }) || '';
 /** Which line of LOOKS the house n of a square of B.far belongs to. */

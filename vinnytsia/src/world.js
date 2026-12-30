@@ -3,6 +3,7 @@
 import { footprint, station } from './sights.js';
 import { SIZE } from './body.js';
 import { JUNCTIONS } from './junctions.js';
+import { SHUT, YARD, YOUNG } from './yard.js';
 import { ROOMS, atDoor, closeRooms, doorIn, local, openRooms, roomAt, spot, within } from './rooms.js';
 /** A tile is a deflated JSON in base64: the page's frame may load scripts but not read files. */
 export async function unpack(b64) { const b = atob(b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); return JSON.parse(await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
@@ -225,8 +226,10 @@ export function addSquare(key, v) {
   openRooms(s); for (const p of s.prop) if (p[0] === 'bus') for (const R of ROOMS) { const [u, v] = local(R, p[1], p[2]), o = u - R.door.u; if (v < 0 && v > -9 && Math.abs(o) < 3.8) [p[1], p[2]] = spot(R, R.door.u + (o < 0 ? -3.8 : 3.8), v); } archways(s); s.b.forEach((b, i) => { const a = b[0], n = a.length; for (let k = 0; k < n; k += 2) { const x = a[k], z = a[k + 1], X = a[(k + 2) % n] - x, Z = a[(k + 3) % n] - z, l = Math.hypot(X, Z) || 1; let u = 0; for (const [p, q] of [...holes(s, i, k / 2), [l, l]]) { if (p > u) wall(s, x + X * u / l, z + Z * u / l, x + X * p / l, z + Z * p / l, 1); u = Math.max(u, q); } } });
   for (const m of s.marks) { const a = m.r, n = a.length; if (Math.floor(a[0] / T) === i && Math.floor(a[1] / T) === j) for (let k = 0; k < n; k += 2) wall(s, a[k], a[k + 1], a[(k + 2) % n], a[(k + 3) % n], 1); }
   for (const [[x, z], [X, Z]] of station(B)?.walls || []) if (Math.floor(x / T) === i && Math.floor(z / T) === j) wall(s, x, z, X, Z, 0);
+  for (const p of [...YARD.map(l => l.p), ...SHUT]) for (let k = 0; k + 3 < p.length; k += 2) if (Math.floor(p[k] / T) === i && Math.floor(p[k + 1] / T) === j) wall(s, p[k], p[k + 1], p[k + 2], p[k + 3], 0);
   for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0);
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
+  for (let k = 0; k < YOUNG.length; k += 3) if (Math.floor(YOUNG[k] / T) === i && Math.floor(YOUNG[k + 1] / T) === j) s.t = [...s.t, ...YOUNG.slice(k, k + 3)];
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], trunk(s.t[k], s.t[k + 1], s.t[k + 2]), 'tree');
   for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
   streetThings(s); swingsOf(s); lindens(s);
@@ -372,6 +375,12 @@ export function touch(x, z, r, y = 0, foot = false, was = null) {
 /** Push somebody on foot out of walls, fences, trunks and lamps. Returns [x, z, nx, nz] or null when nothing was touched. */
 export function push(x, z, r, y = 0, was = null) {
   let hit = null; for (let turn = 0; turn < 3; turn++) { const l = touch(x, z, r, y, true, was); if (!l.length) break; let m = l[0]; for (const c of l) if (c.deep > m.deep) m = c; x += m.nx * m.deep; z += m.nz * m.deep; hit = [x, z, m.nx, m.nz]; } return hit;
+}
+/** Does a fence, a railing or the wall of a terrace stand between these two points? Nobody is put down on its other side. The walls of houses are the business of `inside`. */
+export function parted(x0, z0, x1, z1) {
+  const cut = (a, b, c, d, x, z) => (c - a) * (z - b) - (d - b) * (x - a), n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0)));
+  for (let i = 0; i <= n; i++) for (const w of near(walls, x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) if (!w[7] && cut(w[0], w[1], w[2], w[3], x0, z0) * cut(w[0], w[1], w[2], w[3], x1, z1) < 0 && cut(x0, z0, x1, z1, w[0], w[1]) * cut(x0, z0, x1, z1, w[2], w[3]) <= 0) return true;
+  return false;
 }
 /** The nearest street: gap is how far we are outside its asphalt, negative on it. */
 export function roadAt(x, z, among = null) {

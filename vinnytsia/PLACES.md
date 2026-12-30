@@ -1,0 +1,32 @@
+# Places held against their photographs
+
+One run takes one place: the game's camera is put where a photograph was taken, the two pictures are laid side by side,
+and the worst differences are mended. Every fifth run takes something the whole city shares instead. Read this list first
+and add a line at the end of a run. How a run goes is written in the skill `media:browser-game`, `references/photo-loop.md`;
+the cameras of finished places are in `tools/photos.json`, and `tools/photo.mjs` draws them again.
+
+The photographs belong to their authors: they are only looked at and never lie in this repository. The numbers are those of
+Wikimedia Commons (`https://commons.wikimedia.org/?curid=NUMBER`).
+
+| run | date | place | photographs | what was mended | what still differs |
+|---|---|---|---|---|---|
+| 0 | 30.12.2026 | Soborna 34 to 71, sixteen fronts | in `src/soborna.js`, by house | fronts, clipped lindens, cobbles between the rails, stepped lamp posts | the railing along the kerb east of it |
+| 1 | 30.12.2026 | `cathedral`: the Transfiguration Cathedral with its two wings, chapel, round-roofed pavilion and terrace | 176899403, 94424720, 28780582, 35594395, 72222569 | walls were lavender and are cream and white; towers and domes were too thin; side gables, wings, chapel, pavilion, steps, canopy, terrace wall and its lace railing were missing or plain boxes | capitals and cornices are simpler than the real ones; the mosaic is our own simple drawing; no old tree before the chapel, no museum gate, flags and flower beds; the slope of the ground there comes from a 30 m grid and is up to 2 m off |
+
+Leave as they are: `savoy` and everything of the kinds that `GUARDED` in `bake.py` leaves out, however good the photographs.
+
+## For the runs about the whole city (5, 10, 15, ...)
+
+Seen while the cathedral was compared, worst first:
+
+1. The sky on a clear day is much greyer and paler than in every photograph, and so is the air at 100 m and more under clouds.
+2. At dusk the sky turns green-grey where the photograph is blue above and pink below.
+3. Lamp posts of the centre are cast iron with a tall foot; ours are plain pipes outside Soborna 34 to 71.
+4. The black railing between the pavement and the street is missing along most of Soborna.
+5. Asphalt is lighter and cleaner than the real one: no patches, no seams, no manholes.
+6. Trees are fuller and rounder than young street trees really are.
+
+## Good places for the next runs
+
+The Capuchin church (43 photographs), Soborna 75 to 95, the square with the water tower, the theatre. Station, Vyshenka and
+the Old Town have fewer pictures (189, 48 and 19 within 900 m on 27.12.2026), and Vesniane has none: there somebody has to walk with a phone first.

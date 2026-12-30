@@ -1,6 +1,6 @@
 // The rules: walking, driving, trams, boats, traffic, people and their errands. No picture and no clock of its own:
 // game.step(input) moves everything by 1/60 s. input = { go, turn, run, brake, use, back, look } (look: where the camera faces).
-import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside, keep, lamp, lane, passes, project, push, rnd, roadAt, squareAt, squares, state, touch, tramAt, walk, way, wrap } from './world.js';
+import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside, keep, lamp, lane, passes, project, parted, push, rnd, roadAt, squareAt, squares, state, touch, tramAt, walk, way, wrap } from './world.js';
 import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
 import { crossed, cycleway, door, find, footway, side } from './nav.js';
 import { around, person, stand, stopNear, trip } from './life.js';
@@ -160,11 +160,13 @@ export class Game {
   unpark(c) { c.gone = true; this.say('taken', { car: c }); const n = this.newCar({ ...same(c), x: c.x, z: c.z, a: c.a, y: c.y, vx: c.vx, vz: c.vz, w: c.w }); this.loose.push(n); return n; }
   beside(c) {
     const y = c.y ?? 0, w = c.kind === 'tram' ? 1.9 : (liner(c) ? LINER[c.kind].W : c.W) + .55;
-    for (const t of [0, 1.5, -1.5, 4, -4]) for (const o of [-w, w, -w - 1, w + 1, w + 2.4, -w - 2.4]) { const p = side({ x: c.x + sin(c.a) * t, z: c.z + cos(c.a) * t, a: c.a }, o); if (!inside(p.x, p.z) && this.dry(p.x, p.z, y + .5) && Math.abs(floor(p.x, p.z, y + .6) - y) < 1.6 && !push(p.x, p.z, .3, y)) return { ...p, y: floor(p.x, p.z, y + .6), a: c.a }; }
+    const bulk = liner(c) ? c.body || [] : [c], free = p => !inside(p.x, p.z) && !parted(c.x, c.z, p.x, p.z) && this.dry(p.x, p.z, y + .5) && Math.abs(floor(p.x, p.z, y + .6) - y) < 1.6 && !push(p.x, p.z, .3, y) && { x: p.x, z: p.z, y: floor(p.x, p.z, y + .6), a: c.a };
+    for (const t of [0, 1.5, -1.5, 4, -4]) for (const o of [-w, w, -w - 1, w + 1, w + 2.4, -w - 2.4]) { const p = free(side({ x: c.x + sin(c.a) * t, z: c.z + cos(c.a) * t, a: c.a }, o)); if (p) return p; }
+    for (let r = w + 1; r < 14; r += .8) for (let k = 0; k < 16; k++) { const p = free({ x: c.x + sin(c.a + k * .3927) * r, z: c.z + cos(c.a + k * .3927) * r }); if (p && !bulk.some(b => boxed(b, p.x, p.z, .4))) return p; } // close to a fence there is room before the car or behind it
     const q = this.onRoad(c.x, c.z), p = side(q, 3); return { x: p.x, z: p.z, y: floor(p.x, p.z, q.y + 1), a: q.a };
   }
   /** A free place to stand on the street before the house round x, z, looking at it; its square has to be loaded. */
-  stood(x, z) { const w = roadAt(x, z, e => !e.bridge), q = w.e ? { ...along(w.e, w.s), e: w.e } : this.onRoad(x, z); if (!q) return null; const a = Math.atan2(x - q.x, z - q.z), o = q.e ? q.e.w / 2 + 1.4 : 2; for (let r = 0; r < 24; r += 1.2) for (let k = 0; k < (r ? 12 : 1); k++) { const X = q.x + sin(a) * o + sin(k * .5236) * r, Z = q.z + cos(a) * o + cos(k * .5236) * r, y = floor(X, Z, 1e3); if (!inside(X, Z) && this.dry(X, Z, y) && !this.solid(X, Z, .45, y, this.me)) return { x: X, z: Z, y, a: Math.atan2(x - X, z - Z) }; } return null; }
+  stood(x, z) { const w = roadAt(x, z, e => !e.bridge), q = w.e ? { ...along(w.e, w.s), e: w.e } : this.onRoad(x, z); if (!q) return null; const a = Math.atan2(x - q.x, z - q.z), o = q.e ? q.e.w / 2 + 1.4 : 2; for (let r = 0; r < 24; r += 1.2) for (let k = 0; k < (r ? 12 : 1); k++) { const X = q.x + sin(a) * o + sin(k * .5236) * r, Z = q.z + cos(a) * o + cos(k * .5236) * r, y = floor(X, Z, 1e3); if (!inside(X, Z) && !parted(q.x, q.z, X, Z) && this.dry(X, Z, y) && !this.solid(X, Z, .45, y, this.me)) return { x: X, z: Z, y, a: Math.atan2(x - X, z - Z) }; } return null; }
   land(c) { for (let r = 2; r < 10; r += 1) for (let k = 0; k < 16; k++) { const x = c.x + sin(k * .3927) * r, z = c.z + cos(k * .3927) * r; if (ht(x, z) > .35 && !inside(x, z)) return { x, z, y: ht(x, z), a: k * .3927 }; } return null; }
   /** The one way out of every stuck place: back to the nearest street, or to the mooring. */
   rescue(why) {
