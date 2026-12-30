@@ -6,6 +6,7 @@ import { PLACES } from './places.js';
 import { holiday, named } from './time.js';
 import { ADVICE, GOODS, good } from './goods.js';
 import { KINDS as SHOP } from './rooms.js';
+import { greet } from './folk.js';
 const hyp = Math.hypot, pick = (a, r) => a[Math.min(a.length - 1, r * a.length | 0)], cap = s => s[0].toUpperCase() + s.slice(1), q = s => `«${s.replace(/["“”«»]([^"“”«»]*)["“”«»]/g, '„$1“')}»`;
 const two = n => String(n).padStart(2, '0'), plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 11 || n % 100 > 14) ? b : c;
 let sights = null; export const SIGHTS = () => sights ||= PLACES.map(([key, lat, lon, r, uk, en, fuk, fen]) => ({ key, x: (lon - B.origin[1]) * 111320 * Math.cos(B.origin[0] * Math.PI / 180), z: -(lat - B.origin[0]) * 111320, r, name: [uk, en], fact: [fuk, fen] }));
@@ -13,6 +14,10 @@ let sights = null; export const SIGHTS = () => sights ||= PLACES.map(([key, lat,
 /** What one can ask: key -> [label uk, label en, words that mean it]. */
 export const TOPICS = {
   where: ['Куди прямуєш?', 'Where are you heading?', /куди|прямує|звідки|поспіша|where.*(go|head)|going|heading|hurry/],
+  trip: ['Як дорога?', 'How was the way?', /як (дорога|доїха|дісталис|дійш|добра)|дорог[аоу] як|how was (the|your) (way|trip|ride|journey)|your (trip|ride|journey)/],
+  day: ['Що в тебе сьогодні?', 'What is your day like?', /що (в тебе |у тебе )?(сьогодні|нині)|плани? на|розклад|your day|plans? (for )?today|schedule/],
+  yesterday: ['А що було вчора?', 'And yesterday?', /вчора|учора|yesterday/],
+  about: ['Розкажи про себе', 'Tell me about yourself', /про себе|about yourself|about you\b/],
   mood: ['Як справи?', 'How are you?', /як (справи|ти|ви|життя|жит)|настр|how (are|r) (you|u)|how's|what's up/],
   who: ['Як тебе звати?', 'What’s your name?', /звати|ім.?я|хто ти|хто ви|познайом|your name|who are you/],
   job: ['Чим займаєшся?', 'What do you do?', /прац|робот|займа|професі|вчишся|навча|what do you do|your job|work|study/],
@@ -69,7 +74,7 @@ export class Talk {
   who() { const p = this.p, k = this.g.known.get(p.id)?.name; return k ? p.name : p.staff ? JOBS[p.job] ? [cap(JOBS[p.job][p.woman ? 1 : 0]), cap(JOBS[p.job][2])] : ['За касою', 'At the till'] : p.age < 18 ? (p.woman ? ['Школярка', 'Schoolgirl'] : ['Школяр', 'Schoolboy']) : p.age > 60 ? (p.woman ? ['Пані', 'Lady'] : ['Пан', 'Gentleman']) : p.woman ? ['Перехожа', 'Passer-by'] : ['Перехожий', 'Passer-by']; }
   hello() {
     const { p, g } = this, h = g.clock.h, day = h < 5 || h >= 22 ? ['Доброї ночі', 'Good evening'] : h < 11 ? ['Доброго ранку', 'Good morning'] : h < 17.5 ? ['Добрий день', 'Hello'] : ['Добрий вечір', 'Good evening'];
-    if (p.crash) return ['Бачиш, що сталося? Добре хоч, усі цілі.', 'See what happened? At least nobody’s hurt.']; const feast = holiday(g.clock);
+    if (p.crash) return ['Бачиш, що сталося? Добре хоч, усі цілі.', 'See what happened? At least nobody’s hurt.']; const feast = holiday(g.clock), sore = p.res && greet(p.res); if (sore) return sore; // one of the thirty remembers who pushed her
     if (p.staff) { const own = { cafe: ['Що приготувати?', 'What can I make for you?'], bakery: ['Що загорнути?', 'What shall I wrap up?'], food: ['Що подати?', 'What would you like?'], books: ['Щось шукаєш чи просто подивитися?', 'Looking for something or just browsing?'] }[p.staff.kind]; return (this.again ? ['О, знову ти! ', 'Oh, it’s you again! '] : [`${day[0]}! `, `${day[1]}! `]).map((s, i) => s + own[i]); } if (this.again) return pick([['О, це знову ти! Радий бачити.', 'Oh, it’s you again! Good to see you.'], ['Ми ж уже говорили! Що цього разу?', 'We’ve met! What is it this time?']], this.roll()).map((s, i) => i || !p.woman ? s : s.replace('Радий', 'Рада'));
     if (feast && g.clock.month === 11 && g.clock.of < 27 && this.roll() < .6) return p.age > 40 ? ['Христос народився! Чим допомогти?', 'Merry Christmas! How can I help?'] : ['З Різдвом! Щось підказати?', 'Merry Christmas! Need anything?'];
     if (p.mood === 'grumpy') return pick([[`${day[0]}. Тільки швидко.`, `${day[1]}. Make it quick.`], ['Що таке?', 'What is it?']], this.roll()); if (p.mood === 'shy') return [`Е-е… ${day[0].toLowerCase()}.`, `Um… ${day[1].toLowerCase()}.`]; if (p.age < 18) return ['Привіт!', 'Hi!'];
@@ -77,7 +82,7 @@ export class Talk {
   }
   /** Four or five things worth asking now. */
   options() {
-    const { p, g } = this, l = []; const add = k => { if (!this.said[k] && !l.includes(k)) l.push(k); }; if (p.staff) { const all = GOODS[p.staff.kind], n = this.first ??= Math.min(all.length - 1, this.roll() * all.length | 0); for (let i = 0; l.length < 3 && i < all.length; i++) add(`buy ${all[(n + i * 4) % all.length][0]}`); add('advice'); return [...l.slice(0, 3), this.said.advice ? this.said.until ? this.said.who ? 'story' : 'who' : 'until' : 'advice', 'bye']; } add('where'); if (holiday(g.clock)) add('holiday'); if (g.sky.rain || g.sky.snow || g.sky.temp < -5 || g.sky.temp > 28) add('weather'); if (this.said.who || !g.known.get(p.id)?.name) add('who');
+    const { p, g } = this, l = []; const add = k => { if (!this.said[k] && !l.includes(k)) l.push(k); }; if (p.staff) { const all = GOODS[p.staff.kind], n = this.first ??= Math.min(all.length - 1, this.roll() * all.length | 0); for (let i = 0; l.length < 3 && i < all.length; i++) add(`buy ${all[(n + i * 4) % all.length][0]}`); add('advice'); if (p.res) return [...l.slice(0, 2), this.said.trip ? this.said.about ? 'day' : 'about' : 'trip', this.said.advice ? this.said.who ? 'until' : 'who' : 'advice', 'bye']; return [...l.slice(0, 3), this.said.advice ? this.said.until ? this.said.who ? 'story' : 'who' : 'until' : 'advice', 'bye']; } add('where'); if (p.res) { add('trip'); if (!g.known.get(p.id)?.name) add('who'); add('day'); add('about'); add('mood'); add('job'); add('yesterday'); } if (holiday(g.clock)) add('holiday'); if (g.sky.rain || g.sky.snow || g.sky.temp < -5 || g.sky.temp > 28) add('weather'); if (this.said.who || !g.known.get(p.id)?.name) add('who');
     if (p.wait || p.stop) add('stop'); add('mood'); add('story'); add('eat'); add('job'); add('see'); add('stop'); add('home'); add('joke'); add('shop'); return [...l.slice(0, 4), 'bye'];
   }
   /** Finds the question in free text: { topic } or { to } for «how do I get to ...». */
@@ -98,7 +103,7 @@ export class Talk {
   nearest(kinds) { const { p } = this, l = around('poi', p.x, p.z, 1500, v => kinds.includes(v.kind)); let best = null; for (const v of l) { const d = hyp(v.x - p.x, v.z - p.z); if (!best || d < best.d) best = { d, v }; } return best?.v || null; }
 
   /** The answer to a question: { text: [uk, en], to?, end? }. */
-  ask(text) { const own = this.p.staff && text.startsWith('buy ') && good(this.p.staff.kind, text.slice(4)), u = own ? { topic: 'buy', item: own } : TOPICS[text] ? { topic: text } : this.understand(text); this.n++; let r; if (u.item) return u.topic === 'price' ? { text: this.price(u.item) } : this.buy(u.item); if (u.to) r = { text: this.toward(u.to), to: u.to }; else { const k = u.topic; r = k && this[k + '_'] ? this[k + '_']() : { text: this.lost() }; if (Array.isArray(r)) r = { text: r }; if (k) this.said[k] = (this.said[k] || 0) + 1; }
+  ask(text) { const own = this.p.staff && text.startsWith('buy ') && good(this.p.staff.kind, text.slice(4)), u = own ? { topic: 'buy', item: own } : TOPICS[text] ? { topic: text } : this.understand(text); this.n++; let r; if (u.item) return u.topic === 'price' ? { text: this.price(u.item) } : this.buy(u.item); if (u.to) r = { text: this.toward(u.to), to: u.to }; else { const k = u.topic; r = k && this.p.res?.tell(k, this) || (k && this[k + '_'] ? this[k + '_']() : { text: this.lost() }); /* one of the thirty answers from her own day (folk.js), and like anybody else about the rest */ if (Array.isArray(r)) r = { text: r }; if (k) this.said[k] = (this.said[k] || 0) + 1; }
     if (!r.end && this.n >= this.left) { const s = this.p.staff ? ['Перепрошую, мушу працювати.', 'Sorry, I have to get on with work.'] : this.p.crash ? ['Гаразд, поїду вже.', 'Right, I’ll be off.'] : this.p.why === 'work' || this.p.why === 'school' ? ['Вибач, запізнююся. Бувай!', 'Sorry, I’m running late. Bye!'] : ['Мушу йти. Гарного дня!', 'I must go. Have a good one!']; r.text = r.text.map((t, i) => `${t} ${s[i]}`); r.end = true; } return r; }
   /** Behind the counter: the price, a sale, advice, hours. */
   price(v) { const kg = / кіло|^Кіло/.test(v[2][0]); return [`${v[1][0]}: ${v[3]} ${plural(v[3], 'гривня', 'гривні', 'гривень')}${kg ? ' за кіло' : ''}. Беремо?`, `${v[1][1]}: ${v[3]} hryvnias${kg ? ' a kilo' : ''}. Shall I?`]; }
@@ -106,6 +111,11 @@ export class Talk {
   advice_() { const { p } = this; if (!p.staff) return ['Порадити? Прогулянку. Вона завжди вчасно.', 'My advice? A walk. It’s always a good time for one.']; const l = ADVICE[p.staff.kind]; return l[((this.said.advice || 0) + (p.id % 3)) % l.length][1]; }
   until_() { const { p } = this, R = p.staff || p.in?.R; if (!R) return ['Не знаю, я тут не працюю.', 'No idea, I don’t work here.']; const k = SHOP[R.kind], h = v => `${two(v | 0)}:${two(v % 1 * 60)}`; return [`Щодня з ${h(k.open)} до ${h(k.shut)}.`, `Every day from ${h(k.open)} to ${h(k.shut)}.`]; }
   lost() { if (this.p.staff) return ['Такого не маємо. Глянь на полиці чи спитай, що порадити.', 'We don’t have that. Have a look around or ask me what’s good.']; return pick([['Не зовсім розумію. Спитай про дорогу, місто чи погоду.', 'I don’t quite get it. Ask me about the way, the city or the weather.'], ['Гм, навіть не знаю, що сказати. А що саме шукаєш?', 'Hm, I don’t know what to say. What are you looking for?'], [`Отут я не ${this.sex('мастак', 'мастачка')}. Може, підказати дорогу?`, 'Not my strong suit. Shall I show you the way somewhere?']], this.roll()); }
+  /** Asked of a passer-by who is nobody in particular: what is known of them, and no more. */
+  trip_() { const { p } = this, ride = VEH[p.from?.by || 'tram'], by = { tram: 'Трамваєм', trolley: 'Тролейбусом', bus: 'Автобусом' }[p.from?.by] || 'Трамваєм'; return p.from?.tram ? [`${by}, маршрут ${p.from.tram}. Доїхали без пригод.`, `By ${ride[2]}, the number ${p.from.tram}. Nothing happened.`] : p.from?.train ? ['Потягом. Трохи трусило, але приїхали вчасно.', 'By train. A bit bumpy, but on time.'] : p.drive ? ['Ще тільки їду: авто стоїть тут поруч.', 'I am only setting out: my car is parked nearby.'] : ['Пішки, тут недалеко.', 'On foot, it is not far.']; }
+  day_() { return this.where_(); }
+  yesterday_() { return ['Учора? День як день.', 'Yesterday? A day like any other.']; }
+  about_() { return this.job_(); }
   dest() { const { p } = this, d = p.final || p.to; return { d, name: d?.poi?.name, home: d?.home }; }
   where_() {
     const { p } = this, { name, home } = this.dest(), ride = VEH[B.transit[(p.wait || p.stop)?.n]?.kind || p.from?.by || 'tram'], by = p.wait ? [` Чекаю на ${ride[0]}.`, ` I’m waiting for the ${ride[2]}.`] : p.stop ? [` Йду на ${ride[0]}.`, ` I’m walking to the ${ride[2]}.`] : p.drive ? [' Авто тут поруч стоїть.', ' My car is parked nearby.'] : p.from?.train ? [' Щойно з потяга.', ' I’ve just got off the train.'] : p.from?.tram ? [` Щойно з ${ride[1]}, маршрут ${p.from.tram}.`, ` I’ve just got off the number ${p.from.tram} ${ride[2]}.`] : ['', ''], j = r => r.map((s, i) => s + by[i]), from = p.from?.poi?.name;
