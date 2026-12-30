@@ -1,0 +1,14 @@
+# Build context of apps/web/Dockerfile and apps/api/Dockerfile, both built from the repo root.
+# Railway builds from a clean git checkout, so this guards LOCAL `docker build -f apps/<app>/Dockerfile .`
+# runs: no host node_modules (macOS binaries would shadow the Linux install), no secrets, no stale builds.
+.git
+**/node_modules
+**/dist
+**/.astro
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/.DS_Store
+.claude
+.entire

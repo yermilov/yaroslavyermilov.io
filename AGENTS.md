@@ -19,8 +19,9 @@ Node version: `.nvmrc` (the `.ts` scripts below are run by plain `node`, so an o
 - Full build (Astro + Pagefind into `apps/web/dist/client`): `pnpm build`; serve it the way Railway
   does: `cd apps/web && node ./dist/server/entry.mjs`
 - `pnpm lint` does not run: eslint is not installed. There is no lint gate.
-- Deploy: a push to `main` auto-deploys the web and api services on Railway
-  (`apps/*/railway.json` + `nixpacks.toml`). Never deploy by hand.
+- Deploy: a push to `main` auto-deploys the web and api services on Railway, each from its
+  `apps/*/Dockerfile` and only when a file under its own `apps/<app>/` changes (README § Deploy).
+  Never deploy by hand.
 
 `pnpm design:check` is Impeccable's detector: no LLM, no key, free. Its baseline is zero findings.
 It catches generic AI-UI tells; do not take a pass as proof that `DESIGN.md`'s tokens were followed.
