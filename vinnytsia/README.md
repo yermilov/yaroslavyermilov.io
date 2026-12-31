@@ -19,6 +19,7 @@ tools/check.sh                             # the rules, with bots, in up to eigh
 node tools/check.mjs "tram"                # only the checks with this in their name
 node tools/broken.mjs --named              # breaks the rules of tools/broken.json one by one in a copy: every check named there must turn red
 HOURLY=1 node tools/cross.mjs 24           # a day of bots at the described crossings: red lights run, wrong lanes, blows, who waits how long. `node tools/cross.mjs 1 kali` for one of them, FROM=15 for the hour to start at, ALL=1 for every case, REAL=1 with only the trams and buses of the real timetable, as on the page
+node tools/lanes.mjs                       # asks OpenStreetMap whether the streets of the described crossings still have the lanes the records name (`map` in src/junctions.js); needs the network
 node tools/walk.mjs                        # a robot walks all 600 km of footpaths, the bridges and the doors of the shops: every place that holds one up, in half a minute. AT=-271,510 for what is near a point, SAVE=1 after a repair
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
@@ -47,7 +48,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 |---|---|
 | `zone.json`, `bake.py`, `textures.py` | which part of the city; open data → `tiles/`; photographs → `tex.js` |
 | `src/world.js`, `nav.js` | heights, walls, streets, squares in memory; ways for wheels and for feet |
-| `src/junctions.js` | the crossings with traffic lights that are described by hand: lanes, stop lines, phases |
+| `src/junctions.js` | the crossings with traffic lights that are described by hand: lanes, stop lines, phases, and what the map says of the lanes |
 | `src/body.js` | anything that can be hit: weight, blows, friction, dents |
 | `src/sim.js` | the rules at a fixed 1/60 s: walking, driving, cycling, trams, trolleybuses, buses, boat, traffic, people |
 | `src/time.js`, `life.js`, `talk.js`, `places.js` | clock, sun, moon, weather; who lives where and why they are out; what they answer; eleven sights |
@@ -169,10 +170,13 @@ Three crossings are described to the end, one record each in `src/junctions.js`:
 Soborna × Kniaziv Koriatovychiv some 44 m further east, and Kalichanska Square where Soborna ends. A record is plain data:
 the streets that lead away (`arms`, by heading), the lanes of every street one may come in by and where each lane may
 go (`lanes`), how far the stop line stands back (`stop`), and the phases in turn (`phases`, each a time and the ways
-that have green). `world.js` reads it into `B.cross` and works out the rest by itself: which ways cross or join
+that have green). Where OpenStreetMap tells the turns of a street's lanes (`turn:lanes`), the record carries that too,
+with the number of the way (`map`). `world.js` reads it into `B.cross` and works out the rest by itself: which ways cross or join
 (`hostile`), who gives way to whom inside one phase (a left turn to those who come towards it, any turn to the people
 it crosses), when each street may be walked over, and the path of every turn. A record that leaves a way without green,
-a lane without an exit or a street without a time to walk over is refused: `check.mjs "every described crossing"`.
+a lane without an exit or a street without a time to walk over is refused, and so is one whose lanes are not those of
+the map: as many as the street has there, and, where `map` is given, the same turns from the same lanes, left to right:
+`check.mjs "every described crossing"`.
 
 Where two ways meet is worked out the same way for a lane of cars and for the line of a tram, a trolleybus or a bus.
 Each gets a track through the crossing, the points it drives over from its stop line on (`J.tracks` for lanes,
@@ -213,6 +217,41 @@ stop there; one that is past its line is looked for like anything else that come
 would drive deeper into the side of a bus stops at once, harder than a real car can, and trams and buses that wait for each other in a ring (a bus that
 turned over the rails, nose to nose with a tram) are untied by letting the one with the least number drive through.
 
+Where the rails of two tram lines run into one track or cross, one tram is in the place at a time. `joins` in
+`world.js` finds those places from the lines themselves: it walks each line and looks for a stretch where another line
+comes nearer than two trams side by side need (2.7 m) and then either ends on the very same rails (a join) or passes
+right under them and goes apart again (a crossing). There are seventeen, nine joins and eight crossings, five of them
+at the western terminus; the stretch of each line that belongs to a place begins where the two bodies would first touch.
+A tram takes the place from as far off as its brakes need (`allowed` in `sim.js`), and any other stops a metre and a
+half before its own stretch until the first has left with its whole length. A tram does not take a place that it stops
+before anyway (a red light or a give-way at its line, somebody who stands on the rails, the halt it is braking for).
+And a place is not for waiting in: a tram does not take one while another tram stands or drives within a tram's length
+beyond it, nor while it cannot have a place further on from which its last car would still be in this one; and places
+that follow so closely it takes together, or takes none. So no tram waits inside a place for a tram that waits for
+it; the three crossings round the triangle of rails at Kalichanska Square would otherwise allow that, and at the
+western terminus three trams that each held one place of two did. The tram the player drives is braked before a place
+another tram has or that it could not leave, as it is behind a tram on its own rails, whatever the player does (a red
+light it may still run); it has a place itself only while it moves, and a dwell the player drives away from is over. Only trams are
+looked for beyond a place: behind a bus or a car that stands there a tram still waits with a car in the place. And
+the rule knows where rails come together, not where they part: a tram that stands just past the points where two
+lines part again, with its last car still beside the other branch, is not seen by a tram that takes that branch (so
+it was before the rule; one such place is at the western terminus, thirteen metres past a join).
+
+Two stricter forms were tried on 31.12.2026 and taken out, since the lights of Kalichanska Square count on a tram that
+waits at its line. A tram that waited before a crossing because its light, just beyond it, was red stood 31 m short
+of its line, the tram that turns left across it went first, and the bus beside it gave way to trams for three greens
+(188 s in one of 20 noon replays). And a tram that kept the place while it stood at red six metres before it, where
+the left turn from the east crosses the rails from the west, was waited for by the tram that had green, to which it
+gave way itself: both stood for good, and the square with them. So west of the square a tram still waits for its
+green with its last car on the crossing of the curve, as every tram did before there was a rule.
+
+South of the square no light is asked at all: the trams that take the curve between the west and the south pass no
+described stop line, and the curve of those that go out to the south crosses the track that comes in from the south
+nine metres before it runs into the outbound one. That crossing, and not the join, is where trams met with nothing to
+keep them apart. The rails are drawn as short straight pieces, and in two places a line turns so sharply that the pace
+a driver wants came out as nothing, so a tram that stopped there for the one ahead never started again; it creeps on
+at 1.5 m/s now.
+
 `node tools/cross.mjs 24` drives a whole day of bots past the three crossings and counts every light run, every turn
 from a wrong lane or without a blinker, everybody touched and everybody who waited longer than three cycles; with
 `HOURLY=1` it prints them hour by hour. `check.mjs` holds eight minutes of that for each crossing, and the stretches
@@ -220,13 +259,21 @@ in which the day once found something. A rule of its own is not left to those ei
 moves every car: it has a scene of two that are put there by hand (a bus at its line and the tram it gives way to, a
 bus and a tram at rails with no light, a car and a tram there, a car that wants the lane another is in, a car out of
 a side street and the bus it joins, fast and slow, a bus and a car that stands askew, a car shut out of its lane on the
-approach itself, a walker a metre from the side of a trolleybus). One count is told in every sum and
+approach itself, a walker a metre from the side of a trolleybus, two trams before every place where their rails run
+together or cross, alone, with a third that stands beyond it or beyond the next, on the way to a halt, with the player
+on the rails or at the controls, braking, with the power on or driving off from a halt, and three in a ring at the terminus). One count is told in every sum and
 kept apart from the collisions: cars that touch after both have left the crossing (its two ways out run together
 again: that corner is the next crossing's). A tram or bus in the place of another is a collision like any other,
 except in the first minute, when the game has only just put them on their lines.
 
-**The phases are invented.** Where the lights stand, how many lanes a street has and which turns are forbidden comes
-from OpenStreetMap. How long a light is green and in what order is not in any open source, so the times here were
+**The phases are invented.** Where the lights stand, how many lanes a street has, which lane turns where and which
+turns are forbidden comes from OpenStreetMap. Five of the eleven approaches of the records have `turn:lanes` in the map, and when the
+records were first compared with them, on 29.12.2026, two of the five were wrong: from the east into Kalichanska Square
+and from the north-west into Mahistratska the map has `left|left;through` where the records had one lane for each turn.
+The bake does not carry those tags, so each record names the way and what it says, the check holds the record to that,
+and `node tools/lanes.mjs` asks the live map whether it still says so (last on 30.12.2026: all five agree). At
+Koriatovychiv the map draws the right turn from the south as a slip road of its own, which the record has inside the
+crossing; the third value of `map` says so. How long a light is green and in what order is not in any open source, so the times here were
 chosen to let the bots through, not measured in the street. The three crossings were compared with satellite pictures
 on 29.12.2026, as far as those show anything: zebras, painted islands and the tram curve at Kalichanska Square lie
 where the map has them; lane arrows and stop lines cannot be read at that size, and nobody has compared the records
@@ -240,16 +287,18 @@ squeeze to the right of tram rails by themselves where a street has them in its 
 What is not there yet: the other 88 lights still know two directions and no lanes; a route does not yet know forbidden
 turns outside these three; the hours when Soborna is closed to cars are not modelled.
 
-And inside the three, what bots still find. On 29.12.2026, after the last change to the rules, each crossing was
-watched alone from midnight of the game: Kalichanska Square through hour 8 (925 cars over its stop lines), the other
+And inside the three, what bots still find. On 29.12.2026, before trams had a rule for the places where their rails
+meet and before two approaches were given the lanes of the map, each crossing was watched alone from midnight of the
+game: Kalichanska Square through hour 8 (925 cars over its stop lines), the other
 two through hour 9 (1,616 and 2,748 cars). Nobody ran a red light and nobody turned from a wrong lane. Mahistratska:
 one contact, at 8:12, between a car that stood in the mouth of the slip road and one that turned past it; longest wait
 73 s. Koriatovychiv: three contacts, two of them where its two ways out fork again and a car that has not finished its
 turn drives into the one ahead in the other branch (a car looks where it steers, and for that second not where its
 nose points), the third in the mouth of that same slip road, 40 m on; longest wait 65 s. Kalichanska Square is the
 one that is far from done. Five times in the night two trams touched south of the square, where the rails of the trams
-from the east and those of the curve run together with no light and no rule says which tram goes first (and once in
-the first seconds, when the game lays out its lines). At 3:40 two buses touched in the square, one turning left and
+from the east and those of the curve run together with no light and no rule said which tram goes first (and once in
+the first seconds, when the game lays out its lines); the rule above came of that, and the place turned out to be a
+crossing of rails nine metres before they run together. At 3:40 two buses touched in the square, one turning left and
 one going straight on. One car that stood before a tram was taken away by the rescue rule. At 6:47 a car from the
 west and a trolleybus touched, at 7:47 a trolleybus hit a walker, and in the morning rush the first car of the western
 queue stood for six minutes, since its way crosses the ways of buses that stand in the square behind the eastern
@@ -269,16 +318,29 @@ Those three runs went on for a while before they were stopped, Kalichanska Squar
 hour 12, and what they showed after the hours counted above belongs here too: two buses touched in the square again at
 9:44, one going straight on and one turning left; two cars touched at the mouth of the slip road at 10:26 and two more
 at 11:19; and at 11:37 the watcher counted one car at Mahistratska that crossed the stop line outside the lanes of its way
-(NW>SE), the one such event in these runs. None of the three runs reached the afternoon or the evening.
+(NW>SE), the one such event in these runs. That car stood at the red line of the approach from the north-west, which has
+fifteen metres from its beginning to the stop line, half-way through its change into the right lane, and crossed the
+line over a metre off the middle of it. A car that turns round south of Kalichanska Square and has twenty metres to
+the stop line does the same: a change of lane that cannot be finished on a very short approach is not mended. None of the three runs reached the afternoon or
+the evening.
 
-Eight minutes at noon at Kalichanska, played with 28 seeds on 30.12.2026, had a contact, a wrong lane or a wait of over three cycles in 7 to 12 of
-them, before and after the repairs of the footpaths. The checks play one seed that passes, so they catch a rule that breaks and not the rate; when a
-change in the city turns one of them red, count several seeds before and after.
+Eight minutes at noon at Kalichanska were played with the same 28 seeds three times, and what is counted is a seed
+with a contact, a wrong lane, a car taken away by the rescue rule or a wait of over three cycles. On the game of
+30.12.2026, before the lanes and the rule for trams were changed: 7 of 28. With the two approaches set by the map and
+nothing else: 11, and in four of them the first car from the west stood through more than three cycles (214 to
+249 s), which it did in none before. With the rule for trams as well, as the game is on 31.12.2026: 12, three of them
+that wait from the west (236 to 313 s). So the queue from the west got worse at noon when the left turn from the east
+was given the two lanes it has in the street, and the rule for trams did not take it away; one seed more or fewer
+either way is within what a seed does. Five minutes from 16 o'clock with ten seeds: 3 with such an event on the game
+of 30.12.2026, 1 now.
+The checks play one seed that passes, so they catch a rule that breaks and not the rate; when a change in the city
+turns one of them red, count several seeds before and after.
 
 So the three crossings do not yet pass a day without a contact, and what is missing is named here and not hidden: a
-rule for two trams whose rails run together, a bus that turns left and waits for the bus that comes straight on, a
-phase for the walkers at the exits of the square, a driver who also sees what is straight before his bumper while he
-turns, and somebody on a bicycle who looks back.
+bus that turns left and waits for the bus that comes straight on, a phase for the walkers at the exits of the square,
+a green that the first car from the west can use while buses stand in the square behind the eastern exit, a driver
+who also sees what is straight before his bumper while he turns, a change of lane that fits a short approach, and
+somebody on a bicycle who looks back.
 
 ## A robot on foot
 
