@@ -21,6 +21,7 @@ node tools/broken.mjs --named              # breaks the rules of tools/broken.js
 HOURLY=1 node tools/cross.mjs 24           # a day of bots at the described crossings: red lights run, wrong lanes, blows, who waits how long. `node tools/cross.mjs 1 kali` for one of them, FROM=15 for the hour to start at, ALL=1 for every case, REAL=1 with only the trams and buses of the real timetable, as on the page
 node tools/lanes.mjs                       # asks OpenStreetMap whether the streets of the described crossings still have the lanes the records name (`map` in src/junctions.js); needs the network
 node tools/walk.mjs                        # a robot walks all 600 km of footpaths, the bridges and the doors of the shops: every place that holds one up, in half a minute. AT=-271,510 for what is near a point, SAVE=1 after a repair
+OPENROUTER_KEY_FILE=… node tools/voices.mjs # speaks the new lines of the people (paid; --dry tells the price); then `node tools/listen.mjs` hears them with whisper.cpp
 node tools/pack.mjs                        # src/ -> apps/web/public/lab/vinnytsia/{game.js,index.html}
 G=../apps/web/public/lab/vinnytsia
 node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # the real page, real keys
@@ -29,6 +30,7 @@ URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/pla
 node tools/shot.mjs $G OUT tools/above.mjs 1280x800                        # the view from above and the coloured houses with real events, then their buttons at every window size; also TOUCH=1 390x640 touch, SWEEP=0
 node tools/shot.mjs $G OUT tools/phone.mjs 1440x810                        # the phone: both apps, a taxi ordered, boarded, stopped, slept through; also TOUCH=1 390x640. PART=apps or PART=ride plays one half
 node tools/shot.mjs $G OUT tools/bag.mjs 1280x800                          # the bag with real keys: umbrella, bread to the last crumb, a book; also TOUCH=1 390x700 touch and 350x556, the frame of the site on a phone
+node tools/shot.mjs $G OUT tools/voice.mjs 1280x800                        # a talk and a shout as they are heard: words, babble, broken off, sound off; also lang=en
 node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # into every shop with real keys: buy, sit, leave, the shut door at night; also TOUCH=1, ONLY=cafe
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 PHOTOS=DIR node tools/photo.mjs cathedral OUT                               # the game from where photographs of a finished place were taken, beside them (PLACES.md)
@@ -74,6 +76,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `PLACES.md`, `tools/photos.json` | the places held against photographs, what still differs, what comes next; the cameras of those photographs |
 | `src/soborna.js`, `streets.js`, `front.js` | what the houses of Soborna and of other streets look like, one line for each; the builder that turns such a line into a front |
 | `src/signs.js` | the boards on the walls: the names of the places of the map at the spots the bake chose, our colours for them, what their windows show |
+| `src/speech.js`, `spoken.js` | which phrases a line consists of and whose voice says it; the list of what was spoken, made by `tools/voices.mjs` |
 | `src/residents.js`, `folk.js` | thirty invented people of Soborna who stay themselves: the list; their day, their way through tram, car and shop, what they remember and say |
 | `src/heroes.js` | the six people one may walk as, chosen in the menu: body, height, clothes, colours, two sentences |
 | `src/rooms.js`, `guests.js`, `goods.js`, `interior.js` | the four shops: which places of the map they are, walls, furniture and ways; who comes in, buys and sits; what is sold and how one asks for it; their picture and light |
@@ -86,7 +89,7 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 | `src/view.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
 
 `world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
-`trains`, `platform`, `bag` and `yard` never import three.js, so the checks run them without a
+`trains`, `platform`, `bag`, `speech` and `yard` never import three.js, so the checks run them without a
 browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
 
 ## The hands on the page
@@ -504,6 +507,20 @@ The panel is squares with pictures, all drawn in `src/icons.js`; words are only 
 New goods need a line in `GOODS`, a picture in `ART` of `src/icons.js`, one in `USES` (the verb, how many bites, what is seen in the hand instead of the paper bag: `PIECES` in
 `people.js`) and one in `TASTE`, or pages in `READ`, all in `src/goods.js`; `check.mjs "everything one buys"` uses up every one of them.
 The rules are `src/bag.js`; an umbrella has no effect on them but that it fills the hand.
+
+## The voices
+
+In the Ukrainian game people speak in words. Every line that never changes was spoken once by ElevenLabs v4 (`tools/voices.mjs`, through OpenRouter, 31.12.2026) and is
+a file in `voice/`, read only when somebody says it. There are four voices: a woman, a man, an old woman, an old man. A child has the woman's voice, only higher,
+and everybody has a pitch of their own (`pitchOf` in `src/speech.js`), so two people of one voice do not sound the same. One more voice is a name in `VOICES`, one in `NAME`
+and about $0.55.
+
+A line is put together of phrases (`phrases`): «Добрий день!» and «Чим допомогти?» are two files. When a part of it is filled in
+by the game (the hour, a price, a distance, a street, a shop), nobody spoke that part, and the whole line is the babble the game always had. So is all of the English game.
+
+`tools/lines.mjs` takes the lines out of the source itself, so a new line is found by itself: `check.mjs "has a voice"` turns red until `voices.mjs` has spoken it. Lines made by a
+template are named there by hand, and `check.mjs "people talk in words"` finds the ones that were forgotten. What whisper hears wrong `listen.mjs` prints; an accent or a wrong stress only a person hears.
+Speak such a line anew with `--again "part of it"`.
 
 ## The phone and the taxi
 

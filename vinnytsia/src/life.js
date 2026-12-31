@@ -6,7 +6,7 @@ import { choose, isOpen, openLately, openSoon } from './hours.js';
 const hyp = Math.hypot, pick = (a, r) => a[Math.min(a.length - 1, r * a.length | 0)];
 
 // --- residents
-const NAMES = [ // [male, female] by age: up to 29, 30 to 59, 60 and more
+export const NAMES = [ // [male, female] by age: up to 29, 30 to 59, 60 and more
   [[['Максим', 'Maksym'], ['Артем', 'Artem'], ['Данило', 'Danylo'], ['Назар', 'Nazar'], ['Матвій', 'Matvii'], ['Тимофій', 'Tymofii'], ['Владислав', 'Vladyslav'], ['Богдан', 'Bohdan']], [['Софія', 'Sofiia'], ['Анастасія', 'Anastasiia'], ['Злата', 'Zlata'], ['Вероніка', 'Veronika'], ['Дарина', 'Daryna'], ['Соломія', 'Solomiia'], ['Єва', 'Yeva'], ['Поліна', 'Polina']]],
   [[['Андрій', 'Andrii'], ['Олександр', 'Oleksandr'], ['Сергій', 'Serhii'], ['Віталій', 'Vitalii'], ['Роман', 'Roman'], ['Юрій', 'Yurii'], ['Тарас', 'Taras'], ['Ігор', 'Ihor'], ['Дмитро', 'Dmytro']], [['Олена', 'Olena'], ['Наталя', 'Natalia'], ['Ірина', 'Iryna'], ['Тетяна', 'Tetiana'], ['Оксана', 'Oksana'], ['Юлія', 'Yuliia'], ['Світлана', 'Svitlana'], ['Марина', 'Maryna'], ['Катерина', 'Kateryna']]],
   [[['Микола', 'Mykola'], ['Василь', 'Vasyl'], ['Іван', 'Ivan'], ['Петро', 'Petro'], ['Володимир', 'Volodymyr'], ['Анатолій', 'Anatolii'], ['Степан', 'Stepan']], [['Галина', 'Halyna'], ['Людмила', 'Liudmyla'], ['Надія', 'Nadiia'], ['Марія', 'Mariia'], ['Ганна', 'Hanna'], ['Ніна', 'Nina'], ['Валентина', 'Valentyna'], ['Любов', 'Liubov']]],

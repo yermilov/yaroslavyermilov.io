@@ -365,5 +365,8 @@
   {"file": "src/sim.js", "from": "wide: 2.2 }, SEEN = 110;", "to": "wide: 2.2 }, SEEN = 30;", "check": "two trams that come to a place where their rails run together or cross"},
   {"file": "src/sim.js", "from": "if (t.driven && (other || !hard && !(shut >= k.s1 - t.s + TRAM.len + 1 && clear()))) shut", "to": "if (t.driven && other) shut", "check": "two trams that come to a place where their rails run together or cross"},
   {"file": "src/sim.js", "from": "if (t.hold > 0 && t.v > .5) t.hold = 0;", "to": "if (false) t.hold = 0;", "check": "two trams that come to a place where their rails run together or cross"},
-  {"file": "src/sim.js", "from": "let want = Math.max(road ? 3 : 1.5, pace - bend", "to": "let want = Math.max(road ? 3 : 0, pace - bend", "check": "a tram that stopped in the sharpest corner of its rails gets going again"}
+  {"file": "src/sim.js", "from": "let want = Math.max(road ? 3 : 1.5, pace - bend", "to": "let want = Math.max(road ? 3 : 0, pace - bend", "check": "a tram that stopped in the sharpest corner of its rails gets going again"},
+  {"file": "src/speech.js", "from": "while (j > i && !(spoken", "to": "while (j > i + 1 && !(spoken", "check": "people talk in words, and babble only what has a number or a name in it"},
+  {"file": "src/talk.js", "from": "'Нема за що!'", "to": "'Нема за що, друже!'", "check": "every line that never changes has a voice"},
+  {"file": "src/talk.js", "from": "'Нема за що!'", "to": "`Нема за що, друже!`", "check": "people talk in words, and babble only what has a number or a name in it"}
 ]

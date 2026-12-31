@@ -15,16 +15,17 @@ const two = n => String(n).padStart(2, '0'), hhmm = h => `${two(h | 0)}:${two(Ma
 
 /** The talk: the other one's words, up to five things to ask, and a line for one's own question. */
 export class Chat {
-  constructor({ mark, voice }) {
-    Object.assign(this, { mark, voice, talk: null, over: 0 }); this.box = $('#talk'); const send = () => { const i = $('#ask'), s = i.value.trim(); if (s) { i.value = ''; this.ask(s, s); } }; $('#send').addEventListener('click', send); $('#ask').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }); // not a form: the frame of the site is a sandbox, and forms do nothing there
+  constructor({ mark, voice, hush }) {
+    Object.assign(this, { mark, voice, hush, talk: null, over: 0 }); this.box = $('#talk'); const send = () => { const i = $('#ask'), s = i.value.trim(); if (s) { i.value = ''; this.ask(s, s); } }; $('#send').addEventListener('click', send); $('#ask').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } }); // not a form: the frame of the site is a sandbox, and forms do nothing there
     $('#ask').placeholder = t('query'); $('#ask').setAttribute('aria-label', t('query')); $('#send').setAttribute('aria-label', t('send')); $('#bye').addEventListener('click', () => this.game?.endTalk('bye')); $('#bye').setAttribute('aria-label', t('close'));
   }
-  open(game, p, again) { this.game = game; this.over = 0; this.talk = new Talk(game, p, again); this.box.hidden = false; document.body.classList.add('talking'); $('#ask').value = ''; this.put('', this.talk.hello()); }
+  open(game, p, again) { this.game = game; this.over = 0; this.last = false; this.talk = new Talk(game, p, again); this.box.hidden = false; document.body.classList.add('talking'); $('#ask').value = ''; this.put('', this.talk.hello()); }
   put(q, line) { const k = this.talk; put($('#talk b'), say(k.who())); put($('#you'), q); put($('#line'), say(line)); this.keys = this.over ? [] : k.options(); $('#opts').replaceChildren(...this.keys.map((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`; b.lastChild.textContent = say(k.label(o)); b.addEventListener('click', () => this.ask(o, say(k.label(o)))); return b; })); $('#own').hidden = !!this.over; this.voice(k.p, say(line)); }
-  ask(what, shown) { if (!this.talk || this.over) return; const r = this.talk.ask(what); if (r.to) this.mark({ x: r.to.x, z: r.to.z, name: r.to.name }); if (r.end) this.over = 1.2 + say(r.text).length * .045; this.put(shown, r.text); if (r.end) $('#ask').blur(); }
+  ask(what, shown) { if (!this.talk || this.over) return; const r = this.talk.ask(what); if (r.to) this.mark({ x: r.to.x, z: r.to.z, name: r.to.name }); this.last = !!r.end; if (r.end) this.over = 1.2 + say(r.text).length * .045; this.put(shown, r.text); if (r.end) $('#ask').blur(); }
   pick(i) { if (this.keys?.[i]) this.ask(this.keys[i], say(this.talk.label(this.keys[i]))); }
   tick(dt) { if (this.over && (this.over -= dt) <= 0) { this.over = 0; this.game.endTalk('bye'); } }
-  close() { this.talk = null; this.over = 0; this.box.hidden = true; document.body.classList.remove('talking'); if (this.box.contains(document.activeElement)) document.activeElement.blur(); }
+  /** The last words are said to the end, anything else breaks off with the talk. */
+  close() { if (this.talk && !this.last) this.hush(this.talk.p); this.talk = null; this.over = 0; this.box.hidden = true; document.body.classList.remove('talking'); if (this.box.contains(document.activeElement)) document.activeElement.blur(); }
 }
 
 /** The hour and the weather: as in the real Vinnytsia now, or as one likes. `set({ hour, sky })`: null means «as now». */
