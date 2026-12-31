@@ -287,42 +287,81 @@ squeeze to the right of tram rails by themselves where a street has them in its 
 What is not there yet: the other 88 lights still know two directions and no lanes; a route does not yet know forbidden
 turns outside these three; the hours when Soborna is closed to cars are not modelled.
 
-And inside the three, what bots still find. On 29.12.2026, before trams had a rule for the places where their rails
-meet and before two approaches were given the lanes of the map, each crossing was watched alone from midnight of the
-game: Kalichanska Square through hour 8 (925 cars over its stop lines), the other
-two through hour 9 (1,616 and 2,748 cars). Nobody ran a red light and nobody turned from a wrong lane. Mahistratska:
-one contact, at 8:12, between a car that stood in the mouth of the slip road and one that turned past it; longest wait
-73 s. Koriatovychiv: three contacts, two of them where its two ways out fork again and a car that has not finished its
-turn drives into the one ahead in the other branch (a car looks where it steers, and for that second not where its
-nose points), the third in the mouth of that same slip road, 40 m on; longest wait 65 s. Kalichanska Square is the
-one that is far from done. Five times in the night two trams touched south of the square, where the rails of the trams
-from the east and those of the curve run together with no light and no rule said which tram goes first (and once in
-the first seconds, when the game lays out its lines); the rule above came of that, and the place turned out to be a
-crossing of rails nine metres before they run together. At 3:40 two buses touched in the square, one turning left and
-one going straight on. One car that stood before a tram was taken away by the rescue rule. At 6:47 a car from the
-west and a trolleybus touched, at 7:47 a trolleybus hit a walker, and in the morning rush the first car of the western
-queue stood for six minutes, since its way crosses the ways of buses that stand in the square behind the eastern
-exit, where walkers cross with no phase of their own. Ten-minute stretches at 8, 16, 17 and 18 o'clock show the same
-queue, and so do eight minutes from 15 o'clock: the check that keeps eight minutes of bots at each crossing starts at
-noon at this one for that reason. Five minutes from 15 o'clock also show a cyclist who stands at the kerb south of the
-square and pulls out in front of a trolleybus that comes from behind in his own lane: nobody on a bicycle looks over
-the shoulder yet. The check that replays a walker and a tram on a curve starts at 16 o'clock for that reason, so that
-hour of the afternoon is watched by no check. On the street south of the square, where rails cross with no light, a
-car that pulls away within ten metres of them while a tram 30 m off has only just started still stops with a corner
-in the tram's way (2 of 1,244 hand-placed meetings), and a slow car that creeps out of the side street there from nine
-metres before its end still touches the bus on the street in 9 of 114 hand-placed meetings: in six the bus is 6 m
-off and no rule could help, in three the car is too late to see it, and after two of those both stand where they met and
-neither gets past (why they then stand is not known yet).
+And inside the three, what bots still find. On 31.12.2026, with the rules as they are now, each crossing was watched
+alone for a day of the game from midnight (`HOURLY=1 ALL=1 node tools/cross.mjs 24 mahi`, and so on).
 
-Those three runs went on for a while before they were stopped, Kalichanska Square into hour 10 and the other two into
-hour 12, and what they showed after the hours counted above belongs here too: two buses touched in the square again at
-9:44, one going straight on and one turning left; two cars touched at the mouth of the slip road at 10:26 and two more
-at 11:19; and at 11:37 the watcher counted one car at Mahistratska that crossed the stop line outside the lanes of its way
-(NW>SE), the one such event in these runs. That car stood at the red line of the approach from the north-west, which has
-fifteen metres from its beginning to the stop line, half-way through its change into the right lane, and crossed the
-line over a metre off the middle of it. A car that turns round south of Kalichanska Square and has twenty metres to
-the stop line does the same: a change of lane that cannot be finished on a very short approach is not mended. None of the three runs reached the afternoon or
-the evening.
+Mahistratska, all 24 hours: 5,321 cars over its stop lines, 4,045 trams and buses, 461 walkers. Nobody ran a red
+light. One car crossed the stop line outside the lanes of its way, at 16:47 (NW>E, on the approach from the
+north-west). The run of 29.12.2026 had one such on the same approach at 11:37 (NW>SE), and that one was looked at:
+the approach has fifteen metres from its beginning to the stop line, the car stood at the red line half-way through
+its change into the right lane and crossed the line over a metre off the middle of it. A car that turns round south
+of Kalichanska Square and has twenty metres to the stop line does the same: a change of lane that cannot be finished
+on a very short approach is not mended. Seven contacts, each of a car within nine metres of the mouth of the slip
+road (306,-241), at 7:57, 8:48, 14:26, 14:49, 15:10, 16:06 and 19:11. Longest wait of a car 97 s, of a tram or bus
+109 s.
+
+Koriatovychiv, all 24 hours: 8,067 cars, 4,030 trams and buses, 1,410 walkers. No car ran a red light or turned from
+a wrong lane; three walkers stepped out on red at one kerb (358,-210) between 16 and 18 o'clock. Fifteen contacts:
+six where its two ways out fork again and a car that has not finished its turn drives into the one ahead in the other
+branch (a car looks where it steers, and for that second not where its nose points), eight in the mouth of the slip
+road 40 m on, and one of a car with a tram at 18:19 (335,-225). Longest wait 132 s, of a tram or bus 96 s.
+
+Kalichanska Square could not be watched for a day in one piece, and why is the main thing that day found. The cars
+over its stop lines, hour by hour from 6 o'clock: 195, 352, 265, 79, 2, 19, 0. The cars of the game (it keeps up to 44
+or so around the player, fewer at a quiet hour) end up on the service road south-east of the square, one lane wide and
+open both ways (around -1120,-205; it comes out on the carriageway that leaves the square eastward, at -1116,-236).
+Cars with no errand drive into it from both ends and stand nose to nose. In a run that starts at 8 o'clock, 8 of the
+12 cars near the square stood there at 10, the first of them for forty minutes, and the square let 417, 196 and 88
+cars through in its three hours, while its trams, buses and trolleybuses went on passing. The game of 30.12.2026 does
+the same from the same start (355, 124 and 34 cars; at 10 o'clock 10 of 12 cars stood there, the first for a hundred
+minutes), so this is older than the two lanes of the map and the rule for trams, and it is not mended. Whether the row
+of standing cars also shuts the exit of the square is not established. What was seen: in the hour from 17 o'clock a
+car and a bus touched at the mouth of that road (-1123,-236 at 17:26), and at 18 o'clock a trolleybus had stood
+fifteen metres before the mouth for twelve minutes and the first car of the turn from the south to the east as long.
+
+In the day from midnight the square then stopped altogether, and why was only half found. At 11:32 a car that turns
+left from the east was let over its stop line and stood still inside the crossing. It counts as standing in a queue
+before a red light, so its waiting time stays at nought and no rule that needs a wait acts on it; what it stood behind
+was not found. The trolleybus behind it got no leave to cross again (88 minutes when the run was stopped in its hour
+14). An exact repeat of the run showed at 11:50 a tram from the east and a bus from the west refused at their stop
+lines as well, with lights that let them go, and on the carriageway that leaves the square eastward a row of standing
+buses and trolleybuses that began more than 130 m east of the square, where the repeat did not look; the easternmost
+one it saw had stood for seven and a half minutes. The queue rule is as old as these crossings in the game; it is not
+mended. A run also gets slow as the cars stand: an hour of the game took over an hour of the machine.
+
+So the rest of that day was watched in pieces that each start fresh: two hours from 11 o'clock (352 and 243 cars), two
+from 13 (331 and 187), one hour each from 15, 16, 17 and 18 (326, 442, 360 and 344), two from 19 (279 and 7), three
+from 21 (144, 16 and 1). What all of it showed at Kalichanska Square. No two trams touched or stood in each other's
+place: in the night of the run of 29.12.2026 they did so five times where the rails south of the square cross and run
+together, and the rule above came of that. A tram and a trolleybus did once (-1202,-201 at 10:40), and two buses or a
+bus and a trolleybus three times in the square (4:26, 10:45, 18:11): only trams ask whether a place is free. Nobody
+ran a red light; one car turned without its blinker, and one crossed the stop line outside its lane (S>E at 18:28, the
+twenty-metre approach named above). Contacts of a car with a trolleybus, a bus or a tram: 7:04 (and a second vehicle
+in it half a minute later), 11:39 and 12:37 in the square, 17:26 at the mouth above, 18:27 on the street south of the
+square. Contacts of two cars at the mouth of the side street south of the square (-1190,-175): 13:20, 16:58, 17:44,
+19:12, and at the mouth of the service road: 13:40, 16:09. In the hour from 17 o'clock two more cars touched after
+both had left the crossing; the run was stopped before it said where. A tram or a trolleybus hit a walker nine times
+(9:06, 12:04, 13:25, 13:34, 15:52, 18:00, 19:21, 19:40, 21:50), three of them at one spot on the street south of the
+square (-1175,-199). The day from midnight had one more contact between 10 and 11 o'clock that its hourly line did not
+name (it prints the first three). Four cars that had waited on the street south of the square were taken away by the
+rescue rule (7:51, 16:12, two at 18:12). From 8:08 in the run that starts at 8 o'clock a bus from the west stood at
+its stop line for eighteen minutes, and the first car beside it as long; the game of 30.12.2026 has the same bus
+standing seventeen minutes. What refused it at each green was not traced. The first car from the west stood again for
+five and a half minutes from 16:04 and for eleven from 18:15, then with a bus beside it. In the pieces from 11, 13, 19
+and 21 o'clock the longest wait of a car was 177 s and of a tram or bus 143 s.
+
+Some of what the runs of 29.12.2026 showed was not looked for again and still stands. Ten-minute stretches at 8, 16,
+17 and 18 o'clock showed the queue from the west, and so did eight minutes from 15 o'clock: the check that keeps
+eight minutes of bots at each crossing starts at noon at this one for that reason. Five minutes from 15 o'clock also
+showed a cyclist who stands at the kerb south of the square and pulls out in front of a trolleybus that comes from
+behind in his own lane: nobody on a bicycle looks over the shoulder yet. The check that replays a walker and a tram
+on a curve starts at 16 o'clock for that reason, so that hour of the afternoon is watched by no check. On the street
+south of the square, where rails cross with no light, a car that pulls away within ten metres of them while a tram
+30 m off has only just started still stops with a corner in the tram's way (2 of 1,244 hand-placed meetings), and a
+slow car that creeps out of the side street there from nine metres before its end still touches the bus on the
+street in 9 of 114 hand-placed meetings: in six the bus is 6 m off and no rule could help, in three the car is too
+late to see it, and after two of those both stand where they met and neither gets past (why they then stand is not
+known yet).
 
 Eight minutes at noon at Kalichanska were played with the same 28 seeds three times, and what is counted is a seed
 with a contact, a wrong lane, a car taken away by the rescue rule or a wait of over three cycles. On the game of
@@ -336,11 +375,13 @@ of 30.12.2026, 1 now.
 The checks play one seed that passes, so they catch a rule that breaks and not the rate; when a change in the city
 turns one of them red, count several seeds before and after.
 
-So the three crossings do not yet pass a day without a contact, and what is missing is named here and not hidden: a
-bus that turns left and waits for the bus that comes straight on, a phase for the walkers at the exits of the square,
-a green that the first car from the west can use while buses stand in the square behind the eastern exit, a driver
-who also sees what is straight before his bumper while he turns, a change of lane that fits a short approach, and
-somebody on a bicycle who looks back.
+So the three crossings do not yet pass a day without a contact, and what is missing is named here and not hidden: cars
+that do not drive into a one-lane road another car is coming out of (in the run from 8 o'clock eight of the twelve
+cars near Kalichanska Square stood in one two hours later), a car that stands inside a crossing and is not taken for
+one in a queue, a bus that turns left and waits for the bus that comes straight on, a phase for the walkers at the
+exits of the square, a green that the first car from the west can use while buses stand in the square behind the
+eastern exit, a driver who also sees what is straight before his bumper while he turns, a change of lane that fits a
+short approach, and somebody on a bicycle who looks back.
 
 ## A robot on foot
 
