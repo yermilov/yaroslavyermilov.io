@@ -373,5 +373,10 @@
   {"file": "src/world.js", "from": "s < l.len - 30 &&", "to": "s < l.len - 400 &&", "check": "bus 6 goes on to the central bus station"},
   {"file": "src/sim.js", "from": "t.line = B.transit[t.line].back; t.s = 22;", "to": "t.line = B.transit[t.line].back; t.s = 122;", "check": "bus 6 goes on to the central bus station"},
   {"file": "src/runs.js", "from": "[423,1257,30,7,[1,1,1,1,0,1,1,1,1,1,1,0,1,1]]", "to": "[360,1260,24,6,[1,1,1,1,1,0,1,1,1,1,1,0,1,1,0,1]]", "check": "bus 6 goes on to the central bus station"},
-  {"file": "src/toys.js", "from": "{ p.done = true; g.say('tap',", "to": "{ p.vx = p.vz = 0; g.say('tap',", "check": "a flat stone skips over the river"}
+  {"file": "src/toys.js", "from": "{ p.done = true; g.say('tap',", "to": "{ p.vx = p.vz = 0; g.say('tap',", "check": "a flat stone skips over the river"},
+  {"file": "src/world.js", "from": " || setsOut(x, z)", "to": "", "check": "a line has room where it sets out"},
+  {"file": "src/world.js", "from": " || setsOut(x, z)", "to": "", "check": "bus 6 goes on to the central bus station"},
+  {"file": "src/sim.js", "from": "kept = setsOut(p.x, p.z) || left <= .25 && setsOut(c.x, c.z);", "to": "kept = false;", "check": "a driver who wants to a door by the place"},
+  {"file": "src/sim.js", "from": " || left <= .25 && setsOut(c.x, c.z);", "to": ";", "check": "a driver who wants to a door by the place"},
+  {"file": "src/sim.js", "from": "if (left > 3 || kept) {", "to": "if (left > 3) {", "check": "a driver who wants to a door by the place"}
 ]

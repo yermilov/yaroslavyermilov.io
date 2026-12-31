@@ -155,9 +155,10 @@ counted anew, because the minutes there are those of the whole line and the firs
 on"` holds the one entry there is.
 
 A tram, a trolleybus or a bus becomes a body only where there is room for one (`crowds`), so two lines that leave one terminus in the same
-minute follow each other. With these trams each of the three crossings was watched for an hour from 8:00 and from 17:00 on 30.12.2026
-(`REAL=1`): no tram or bus stood longer than 113 s, two cars were touched, a walker was hit by a tram and another crossed on red, and south of
-Kalichanska Square two trams touched, where that is known to happen (below).
+minute follow each other. For the same reason no car parks where a bus or a trolleybus sets out (`setsOut`): a car there would keep the
+whole line at home. With these trams each of the three crossings was watched for an hour from 8:00 and from 17:00 on 30.12.2026
+(`REAL=1`): no tram or bus stood longer than 113 s, two cars were touched, a walker was hit by a tram and another crossed on red, and
+south of Kalichanska Square two trams touched, where that is known to happen (below).
 
 `new Game({ timed: true })` switches this on, and the page does. Without it every line is filled evenly at any hour, which is what most checks
 and the numbers of the crossings below were made with. `check.mjs "real timetable"` compares the hours with the counts of the site.

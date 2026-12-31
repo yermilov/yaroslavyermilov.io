@@ -193,7 +193,10 @@ export function walk(g, e, t, need = 0) {
   for (let u = 0; u < need; u += 1.5) if (keys.some(k => state(g, k, t + u) !== 'red')) return false; return keys.every(k => state(g, k, t + need) === 'red');
 }
 /** Every line one can ride: trams first, then buses and trolleybuses, each one way. `back` is the number of the line that brings it home. */
-export function joinLines() { B.rail = joinRails(B.routes); for (const l of B.rail) { l.kind = 'tram'; l.nose = 7; } const road = joinRoads(B.city || []), n = B.rail.length; for (const l of road) l.back += n; B.transit = [...B.rail, ...road]; for (const l of B.transit) for (const s of l.stops) { const q = along(l, s.s); s.x = q.x; s.z = q.z; } }
+let outset = [];
+/** Is it where a bus or a trolleybus sets out? Nobody parks there: with a car in its place the line would find no room and never come (Service.tick). */
+export const setsOut = (x, z) => outset.some(p => Math.hypot(p.x - x, p.z - z) < p.r);
+export function joinLines() { B.rail = joinRails(B.routes); for (const l of B.rail) { l.kind = 'tram'; l.nose = 7; } const road = joinRoads(B.city || []), n = B.rail.length; for (const l of road) l.back += n; B.transit = [...B.rail, ...road]; outset = road.map(l => { const half = l.kind === 'bus' ? 3.6 : 5.95; return { ...along(l, 22 - half), r: half + 2 + 2.6 + .9 }; }); /* its nose at 22 m, two metres free before and behind it (Game.room), half of the longest car, and a driver stops a little short */ for (const l of B.transit) for (const s of l.stops) { const q = along(l, s.s); s.x = q.x; s.z = q.z; } }
 /** Where the rails of two tram lines meet: they run together into one track, or one crosses the other. B.joins = [{ x, z, on: how many lines, cross }], and on each of those lines `joins`: [{ M: the place, s0, s1 }] in the order it comes to them, from the metre of the line where two trams would touch already to the first metre of the common track, or to the metre where the rails that cross are clear again. Most of them have no light, and a light does not tell two trams apart that both have green: whoever takes the place first drives through it whole (sim.js `allowed`). Found from the lines alone, each against the pieces of the others that lie near it. */
 function joins() {
   const FOUL = 2 * WIDE.tram + .5, g = new Map(), R = B.rail, places = []; R.forEach((l, j) => { l.joins = []; for (let i = 3; i < l.p.length; i += 3) spread(g, l.p[i - 3], l.p[i - 2], l.p[i], l.p[i + 1], 3, [j, i]); });
@@ -328,7 +331,7 @@ function streetThings(s) {
     if (['residential', 'service', 'living_street', 'unclassified'].includes(e.cls) && !e.dirt) for (let d = 14, k = 0; d < e.len - 14; d += 7.5, k++) {
       const h = e.id * 31 + k; if (rnd(h) > (e.cls === 'service' ? .12 : .3)) continue;
       const q = along(e, d), side = rnd(h + .5) < .5 ? 1 : -1, o = e.w / 2 + 1.05, x = q.x - Math.cos(q.a) * o * side, z = q.z + Math.sin(q.a) * o * side;
-      if (!mine(x, z) || roadAt(x, z).gap < .8 || railAt(x, z) < 3.8 || tramAt(x, z) < 2.9) continue;
+      if (!mine(x, z) || setsOut(x, z) || roadAt(x, z).gap < .8 || railAt(x, z) < 3.8 || tramAt(x, z) < 2.9) continue;
       let free = true; for (const t of [-3, -1.5, 0, 1.5, 3]) for (const u of [-1.2, 0, 1.2]) { const X = x + Math.sin(q.a) * t + Math.cos(q.a) * u, Z = z + Math.cos(q.a) * t - Math.sin(q.a) * u; if (inside(X, Z) || ht(X, Z) < .3 || touch(X, Z, .5).length) free = false; }
       const type = rnd(h + .7) * 4 | 0; if (free && !trodden(s, x, z, q.a, type) && !s.parked.some(p => Math.hypot(p.x - x, p.z - z) < 5)) s.parked.push({ x, z, a: q.a + (rnd(h + .2) < .5 ? 0 : Math.PI), type, paint: rnd(h + .9) * 12 | 0, gone: false });
     }

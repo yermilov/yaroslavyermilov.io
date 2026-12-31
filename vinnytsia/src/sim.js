@@ -1,6 +1,6 @@
 // The rules: walking, driving, trams, boats, traffic, people and their errands. No picture and no clock of its own:
 // game.step(input) moves everything by 1/60 s. input = { go, turn, run, brake, use, back, look } (look: where the camera faces).
-import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside, keep, lamp, lane, passes, project, parted, push, rnd, roadAt, squareAt, squares, state, touch, tramAt, walk, way, wrap, yule } from './world.js';
+import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside, keep, lamp, lane, passes, project, parted, push, rnd, roadAt, setsOut, squareAt, squares, state, touch, tramAt, walk, way, wrap, yule } from './world.js';
 import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
 import { crossed, cycleway, door, find, footway, side } from './nav.js';
 import { around, person, stand, stopNear, trip } from './life.js';
@@ -499,7 +499,7 @@ export class Game {
   /** Leave the car at the kerb by the door the driver came for. True when the car is no longer traffic. */
   park(c, m) {
     const stop = c.dir > 0 ? c.end : c.e.len - c.end, left = stop - c.s; if (left > 26) return false; c.blink = 1; const full = c.e.w / 2 + 1.05 - c.off; c.pull = clamp((26 - left) / 16, 0, 1) * full;
-    const p = this.lane({ ...c, pull: full }, Math.min(c.e.len - 3, stop)); if (left > 3) { let free = !touch(p.x, p.z, 1.1, c.y).length && tramAt(p.x, p.z) > 2.9; if (free) for (const b of this.bodies(p.x, p.z, 5.6)) if (b !== c && hyp(b.x - p.x, b.z - p.z) < 5.4) { free = false; break; } if (!free && left < 14) { c.end += c.dir * 6; if (c.end < 6 || c.end > c.e.len - 6) { c.goal = null; c.pull = 0; c.way = null; c.blink = 0; } return false; } }
+    const p = this.lane({ ...c, pull: full }, Math.min(c.e.len - 3, stop)), kept = setsOut(p.x, p.z) || left <= .25 && setsOut(c.x, c.z); /* not where a line sets out: neither the place he makes for nor the one he comes to stand in, up to two metres beside it */ if (left > 3 || kept) { let free = !kept && !touch(p.x, p.z, 1.1, c.y).length && tramAt(p.x, p.z) > 2.9; if (free) for (const b of this.bodies(p.x, p.z, 5.6)) if (b !== c && hyp(b.x - p.x, b.z - p.z) < 5.4) { free = false; break; } if (!free && left < 14) { c.end += c.dir * 6; if (c.end < 6 || c.end > c.e.len - 6) { c.goal = null; c.pull = 0; c.way = null; c.blink = 0; } return false; } }
     const want = Math.sqrt(Math.max(0, 2.4 * left)); if (left > .25) { c.v = Math.min(c.v, want + .15); return false; }
     const k = this.settle(c); if (c.cab) return true;
     if (c.who) { const S = c.who; c.who = null; S.parked(k, side({ x: c.x, z: c.z, a: c.a }, -c.W - .5)); this.say('door', { x: c.x, z: c.z }); return true; } // one of the thirty drove it: the same one gets out
