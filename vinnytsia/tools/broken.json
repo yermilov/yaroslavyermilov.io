@@ -368,5 +368,10 @@
   {"file": "src/sim.js", "from": "let want = Math.max(road ? 3 : 1.5, pace - bend", "to": "let want = Math.max(road ? 3 : 0, pace - bend", "check": "a tram that stopped in the sharpest corner of its rails gets going again"},
   {"file": "src/speech.js", "from": "while (j > i && !(spoken", "to": "while (j > i + 1 && !(spoken", "check": "people talk in words, and babble only what has a number or a name in it"},
   {"file": "src/talk.js", "from": "'Нема за що!'", "to": "'Нема за що, друже!'", "check": "every line that never changes has a voice"},
-  {"file": "src/talk.js", "from": "'Нема за що!'", "to": "`Нема за що, друже!`", "check": "people talk in words, and babble only what has a number or a name in it"}
+  {"file": "src/talk.js", "from": "'Нема за що!'", "to": "`Нема за що, друже!`", "check": "people talk in words, and babble only what has a number or a name in it"},
+  {"file": "src/runs.js", "from": "[423,1257,30,7,[2,2,2,1,0,", "to": "[360,1260,24,6,[2,2,2,2,1,0,", "check": "bus 6 goes on to the central bus station"},
+  {"file": "src/world.js", "from": "s < l.len - 30 &&", "to": "s < l.len - 400 &&", "check": "bus 6 goes on to the central bus station"},
+  {"file": "src/sim.js", "from": "t.line = B.transit[t.line].back; t.s = 22;", "to": "t.line = B.transit[t.line].back; t.s = 122;", "check": "bus 6 goes on to the central bus station"},
+  {"file": "src/runs.js", "from": "[423,1257,30,7,[1,1,1,1,0,1,1,1,1,1,1,0,1,1]]", "to": "[360,1260,24,6,[1,1,1,1,1,0,1,1,1,1,1,0,1,1,0,1]]", "check": "bus 6 goes on to the central bus station"},
+  {"file": "src/toys.js", "from": "{ p.done = true; g.say('tap',", "to": "{ p.vx = p.vz = 0; g.say('tap',", "check": "a flat stone skips over the river"}
 ]

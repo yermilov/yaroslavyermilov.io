@@ -132,10 +132,10 @@ The railway is main lines, sidings and the station's tracks. Branches into plant
 ## Which tram is out now
 
 Every tram, trolleybus and bus on the page is one run of the timetable: it appears at the start of its line at its minute, drives to the
-end and leaves the street. So 55 trams, 66 buses and 37 trolleybuses are out at eight on a working day, some twenty of each kind at
+end and leaves the street. So 55 trams, 67 buses and 37 trolleybuses are out at eight on a working day, some twenty of each kind at
 ten in the evening and none at three at night; a day off has its own numbers, and trolleybuses 1 and 13 do not run then.
 
-The numbers in `src/runs.js` were read from <https://depo.vn.ua> on 29.12.2026 (marshrutky: its table as of 10.12.2026). The site allows
+The numbers in `src/runs.js` were read from <https://depo.vn.ua> on 29.12.2026 (marshrutky: its table as of 10.12.2026; bus 6, for its new end, on 31.12.2026). The site allows
 its data to be used with a direct link, which stands under the game. Its table of minutes is not in this repository: we keep for each line,
 way and kind of day the first and the last run, how many leave in every hour and the minutes on the way, and `timetable.js` spreads the runs
 evenly inside the hour. Marshrutky publish no time on the way, so 14.5 km/h is assumed for them. Vehicles that come from the depot and
@@ -146,6 +146,13 @@ Near the player a driver drives as the street lets him; far away the vehicle is 
 than 600 m makes it up at 12 m/s at most (`roll` in `service.js`). At the end of the line one the player can see turns round when a run of the
 way back leaves within a minute and a half; the others are taken off. The one the player sits in always turns and goes on, by night too.
 Passers-by walk to a stop only when something calls there within ten minutes, and whoever is asked at night names the first one.
+
+The streets and stops of a line come from its relation in OpenStreetMap, and the map can be late: the city moves a line, and the relation
+keeps the old streets for months. `MOVED` in `bake.py` says how such a line runs now: its new end, the stops and ways to add, and where it
+turns round. A bake says so once the map has followed: then the stops and streets of the entry can go, but its `turn` stays, because a
+line is led only from stop to stop and the way round lies beyond the last one. When a line gets longer its numbers in `runs.js` are
+counted anew, because the minutes there are those of the whole line and the first run is that of its first stop. `check.mjs "bus 6 goes
+on"` holds the one entry there is.
 
 A tram, a trolleybus or a bus becomes a body only where there is room for one (`crowds`), so two lines that leave one terminus in the same
 minute follow each other. With these trams each of the three crossings was watched for an hour from 8:00 and from 17:00 on 30.12.2026

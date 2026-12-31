@@ -416,6 +416,30 @@ walkers = unary_union([LineString(geom(e)) for e in E if e['type'] == 'way' and 
 step('tracks and lines')
 # --- buses and trolleybuses: from stop to stop along the streets of the relation; other streets only where it has a gap --------------------------------
 halts = {}; bus_lines = []
+# Lines the carrier has moved while OpenStreetMap still has them on the old streets (NEWS.md). Bus 6 goes on from Peremohy Square to the central bus station since 1 December 2026: along the ways and to the stops
+# of bus 31А, and back over the service road south of Kyivska, as on the scheme of depo.vn.ua. `turn`: the ways it drives beyond its last stop, from that stop outwards;
+# a line is led only from stop to stop, so `turn` stays here also when the map has followed and the rest of the entry can go.
+KOTSIUBYNSKOHO = [616559247, 338791563, 272080548, 350877516, 155985484, 821390318, 44682120, 1531882132, 1571951550, 67109440, 152462837, 152462838, 30174961, 840888821]
+MOVED = {
+    11546859: dict(end='to', name='Центральний автовокзал', off=(2269249355, 2269249350), stops=[(1631141924, 1631141681), (1631141908, 1631141702), (1636285113, 1636285021)], ways=KOTSIUBYNSKOHO,
+                   turn=[1530795028, 852157916, 852157915, 1530795029, 37807250]),
+    11546860: dict(end='from', name='Центральний автовокзал', off=(), stops=[(1636285147, 1636285009), (1631141904, 1631141694)], ways=KOTSIUBYNSKOHO, turn=[1530795028, 37807250])}
+def moved(r):
+    """The relation as the carrier drives it now."""
+    v = MOVED.get(r['id'])
+    if not v: return r
+    if T(r).get(v['end']) == v['name'] and v['stops']: print('the map has moved line', T(r)['ref'], 'too: look whether the stops and ways of', r['id'], 'can go out of MOVED; its turn stays')
+    if lost := {i for k in v['stops'] for i in k} - set(spots) or {i for i in v['ways'] + v['turn'] if i not in of_way}: sys.exit(f"line {T(r)['ref']} is moved over {lost}, which the map no longer has")
+    new = [dict(type='node', ref=i, role=role) for k in v['stops'] for i, role in zip(k, ('stop', 'platform'))]; gone = {*v['off'], *(k['ref'] for k in new)}; old = [k for k in r['members'] if k['ref'] not in gone]
+    return {**r, 'tags': {**T(r), v['end']: v['name']}, 'members': (old + new if v['end'] == 'to' else new + old) + [dict(type='way', ref=i, role='') for i in v['ways']], 'turn': v}
+def beyond(at, ways_, back=False):
+    """The streets of these ways one after another, away from the junction `at`, one street of each, driven outwards or `back` to it, never against a one-way street: [(street, direction), ...]"""
+    out = []
+    for w in ways_:
+        k = next(((i, d) for i in of_way[w] for d in (1, -1) if edges[i][0 if d > 0 else 1] == at and not (edges[i][4] and (d < 0) != back)), None)
+        if not k: sys.exit(f"a line of MOVED cannot turn over way {w}: it does not begin where the last one ends, or is one-way against it")
+        out.append(k); at = edges[k[0]][1 if k[1] > 0 else 0]
+    return out[::-1] if back else out
 def city_route(r, spots):
     """[[edge, direction], ...] and the stops on it: [[step, metres along that street, name], ...]"""
     own = {i for k in r['members'] if k['type'] == 'way' for i in of_way.get(k['ref'], [])}; ids = sorted(own); tree = shapely.STRtree([lines[i] for i in ids]) if own else None
@@ -466,9 +490,12 @@ def city_route(r, spots):
         cost, trail = new, nt
     end = min(cost, key=cost.get); way = []; at_stop = []
     for (p, g), (c, nm) in zip(trail[end], best): way += p; at_stop.append([len(way) - 1, round(c[g][2], 1), nm])
+    if v := r.get('turn'):
+        if v['end'] == 'to': way += beyond(edges[way[-1][0]][1 if way[-1][1] > 0 else 0], v['turn'])
+        else: far_ = [(i, -d) for i, d in beyond(edges[way[0][0]][0 if way[0][1] > 0 else 1], v['turn'], True)]; way = far_ + way; at_stop = [[k + len(far_), s, nm] for k, s, nm in at_stop]
     ok = [all(X0 + 14 < x < X1 - 14 and Z0 + 14 < z < Z1 - 14 for x, z in lines[i].coords) for i, _ in way]; cuts = [-1] + [k for k, v in enumerate(ok) if not v] + [len(ok)]
     a, b = max(((u + 1, v) for u, v in zip(cuts, cuts[1:])), key=lambda k: k[1] - k[0]); return way[a:b], [[k - a, s, nm] for k, s, nm in at_stop if a <= k < b]
-got = cached('buses', city_lines); spots = {e['id']: e for e in got if e['type'] == 'node'}
+got = cached('buses', city_lines); spots = {e['id']: e for e in got if e['type'] == 'node'}; got = [moved(r) if r['type'] == 'relation' else r for r in got]
 leave = collections.defaultdict(list)
 for i, k in enumerate(edges):
     leave[k[0]].append((i, 1))
