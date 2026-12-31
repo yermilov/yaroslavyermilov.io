@@ -40,6 +40,8 @@ LIMIT=500 TO=DIR node tools/shot.mjs $G OUT tools/pictures.mjs 960x600 'step&at=
 LIMIT=560 node tools/shot.mjs $G OUT tools/folk.mjs 1280x720                # the baker's morning: door, stop, tram, counter, «Як дорога?»; also TOUCH=1 LANG_=en
 node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame, street, cathedral, river, bridge, station and the four rooms; run it alone. ONLY=cafe, DAY='12,{like:"clear"}'
 node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # three rounds of the city; memory must stay level
+LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-12-30T10:00Z   # the first time of a moment against the second: nightfall, sunrise, a street, a room; also at=…T20:00Z, begun by night. Run it alone
+COLD=1 LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-12-30T10:00Z   # the same as on a first visit, when no cache knows our shaders; COLD=1 works with every script
 ```
 
 `?at=2026-07-01T18:00Z` after the page address moves the calendar, to see another season.
@@ -91,6 +93,22 @@ node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # thr
 `world`, `nav`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
 `trains`, `platform`, `bag`, `speech` and `yard` never import three.js, so the checks run them without a
 browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
+
+## Shader programs before they are needed
+
+For three.js a scene with a sun (or a moon) and one without are two different scenes: every material gets another program when
+`sky.set` puts the light out. On a computer that knew them the first nightfall stood still for 0.3 s, on a first visit for 6.6 s
+(M3 Pro, 1280x720, 31.12.2026). Keeping the light on with no strength is no way out: a frame of the night then costs a third more.
+So `main.js` makes the programs of both lights before they are needed:
+
+- `make` asks for all programs of a thing at once, in the picture they will be used for (`pipe.hdr`: the target is part of a program).
+- While the page loads it does so for what is in sight and for the light there is. The menu comes no later than before.
+- `dusk` works under the menu: thing after thing in both lights, then one hidden draw with each program of the other light, because the
+  first draw costs time too. It takes 3 s, on a first visit 12 to 15 s. `SAN.ready` tells when it is done.
+- `fresh` does the same for squares, distant blocks and rooms that are built while one plays; they come into the scene when their
+  programs are there. When the browser takes the picture away and gives it back (`webglcontextrestored`), `dusk` runs again. A new kind of thing that is added to the scene in the middle of the game should go through it too.
+
+`tools/moments.mjs` fails when a change of light alone makes programs or holds the picture up. An iPhone was not measured.
 
 ## The hands on the page
 

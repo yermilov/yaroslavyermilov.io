@@ -75,14 +75,14 @@ export const furniture = (phone, aniso) => asked ||= (async () => {
 
 const M4 = new T.Matrix4(), Q4 = new T.Quaternion(), E3 = new T.Euler(), P3 = new T.Vector3(), S3 = new T.Vector3();
 export class Interior {
-  constructor(sc, phone, aniso) { Object.assign(this, { sc, phone, aniso, R: null, g: null, job: null, ready: null, near: 0, sunAt: 0 }); U.tRm.value = flat(); }
+  constructor(sc, phone, aniso, fresh) { Object.assign(this, { sc, phone, aniso, fresh, R: null, g: null, job: null, ready: null, near: 0, sunAt: 0 }); U.tRm.value = flat(); }
   /** The room to show now; the drawn window comes back when we have gone away. */
   show(R) { if (this.R === R) return; this.drop(); this.R = R; if (R) this.ready = furniture(this.phone, this.aniso).then(() => { if (this.R === R && !this.g) this.job = this.build(R); }).catch(e => { console.info('rooms: ' + e.message); asked = null; if (this.R === R) this.R = null; this.wait = performance.now() + 8000; }); }
   drop() { this.fake(true); if (this.g) { this.sc.remove(this.g); this.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); }); } this.g = this.job = this.R = this.door = null; this.clear(); U.rmA.value.w = 0; }
   /** What was needed only while building. */
   clear() { this.W = this.G = this.P = this.put = this.holes = null; }
   fake(on) { for (const o of this.R?.fake || []) o.visible = on; }
-  work(ms) { if (!this.job) return 0; const t = performance.now(); do { if (this.job.next().done) { this.job = null; return 0; } } while (performance.now() - t < ms); return 1; }
+  work(ms) { if (!this.job) return 0; const t = performance.now(); do { const r = this.job.next(); if (r.done) { this.job = null; return 0; } if (r.value === true) break; } while (performance.now() - t < ms); return 1; }
 
   * build(R) {
     const W = new Work(), G = new Work(), L = new Work(), LG = new Work(), P = [], put = {}, g = new T.Group(), dy = R.y - R.g, S = R.id * .13; this.put = put; Object.assign(this, { W, G, P });
@@ -90,7 +90,7 @@ export class Interior {
     const add = (geo, m, shadow) => { const o = new T.Mesh(geo, m); o.castShadow = shadow; o.receiveShadow = true; o.frustumCulled = false; g.add(o); return o; }; add(W.geometry(), solid(), true); yield; if (P.length) add(papers(P), paper(), false); const gl = add(G.geometry(), glass(), false); gl.renderOrder = 4; yield;
     for (const k in put) { const l = put[k], m = new T.InstancedMesh(parts[k], solid(), l.length), big = !['tome', 'cup', 'saucer', 'milk', 'beans', 'tomatoes', 'tin', 'cleaner'].includes(k); l.forEach((e, i) => { m.setMatrixAt(i, e[0]); m.setColorAt(i, e[1] || ONE); }); m.castShadow = big; m.receiveShadow = true; m.frustumCulled = false; g.add(m); yield; }
     const d = this.door = new T.Group(); for (const [w, m] of [[L, solid()], [LG, glass()]]) { const o = new T.Mesh(w.geometry(), m); o.castShadow = m !== glass(); o.receiveShadow = true; o.renderOrder = m === glass() ? 4 : 0; d.add(o); } d.position.set(R.hinge, 0, R.T - .10); g.add(d);
-    g.position.set(R.x, R.y, R.z); g.rotation.y = Math.atan2(R.n[0], R.n[1]); yield* this.shade(R); this.light(R); this.g = g; this.sc.add(g); this.fake(false); this.clear(); this.sunAt = 0;
+    g.position.set(R.x, R.y, R.z); g.rotation.y = Math.atan2(R.n[0], R.n[1]); yield* this.shade(R); this.light(R); yield* this.fresh(g); this.g = g; this.sc.add(g); this.fake(false); this.clear(); this.sunAt = 0;
   }
   /** One more copy of a part: place, turn, size, colour, how it leans. */
   add(n, u, y, v, a = 0, k = 1, tint = null, lean = 0, roll = 0) { E3.set(lean, a, roll, 'YXZ'); Q4.setFromEuler(E3); P3.set(u, y, -v); Array.isArray(k) ? S3.set(...k) : S3.setScalar(k); (this.put[n] ||= []).push([M4.compose(P3, Q4, S3).clone(), tint]); }

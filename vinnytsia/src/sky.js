@@ -49,6 +49,8 @@ gl_FragColor=vec4(c,1.);}` })); dome.frustumCulled = false; dome.renderOrder = -
     dome, sun, tex, e: 1, light: 0,
     /** How far shadows are drawn: farther when one looks from high above. */
     reach(d) { sun.shadow.camera.far = Math.max(phone ? 130 : 210, d * 2); },
+    /** Does `f` in the light that is not in the sky now: a sun or a moon where there is none, none where there is one. */
+    other(f) { const v = sun.visible; sun.visible = !v; try { return f(); } finally { sun.visible = v; } },
     /** Sets sun, moon, clouds and everything that follows from them. Cheap when nothing changed enough to be seen. */
     set(ms, w, force) {
       const key = `${ms / 6e4 | 0} ${w.cloud} ${w.fog} ${w.snow} ${w.rain} ${w.cover} ${w.wet}`; if (key === told && !force) return false; told = key;
