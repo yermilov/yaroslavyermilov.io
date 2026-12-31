@@ -8,10 +8,19 @@
   grid-template-columns: minmax(0, 1fr);
   background: #24232b;
 }
+.offline-llama__stage {
+  min-width: 0;
+  height: var(--game-h);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.offline-llama__stage:not([data-playing]) > .offline-llama__game {
+  pointer-events: none;
+}
 .offline-llama__game {
   display: block;
   width: 100%;
-  height: var(--game-h);
+  height: 100%;
   border: 0;
   background: #24232b;
 }
@@ -27,7 +36,7 @@
     height: calc(100vh - 9rem);
     min-height: 26.5rem;
   }
-  .offline-llama__game,
+  .offline-llama__stage,
   .offline-llama__pi {
     height: 100%;
   }

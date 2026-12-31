@@ -99,4 +99,6 @@ multi-line comment it lands on the wrong line and silently does nothing):
 ## More
 
 - Adding a post, lab, announcement or talk page; books; drafts; OG cards → `docs/content.md`.
+- Building, fixing or reviewing a lab or an in-post interactive diagram → load the skill
+  `design-workflows:interactive-explainer` first, for a one-line fix too.
 - Sending an analytics (Plausible) event → `docs/content.md` § Analytics.

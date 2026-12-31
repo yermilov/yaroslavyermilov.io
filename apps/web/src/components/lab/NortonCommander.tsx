@@ -223,6 +223,13 @@ export default function NortonCommander({
   const onKey = useCallback(
     (e: KeyboardEvent) => {
       if (!manifest) return;
+      // The rest of the page keeps its keys: the site's links and search are outside the root, and
+      // a focused button here answers Tab, Enter and Space itself. Shift+Tab always goes back to
+      // the page, since plain Tab switches the panels. Under a dialog or the viewer the panels and
+      // the key bar are inert, so plain Tab is free to reach the overlay's own buttons.
+      const at = e.target instanceof HTMLElement ? e.target.closest('a, button, input') : null;
+      if (at && (!rootRef.current?.contains(at) || ['Tab', 'Enter', ' '].includes(e.key))) return;
+      if (e.key === 'Tab' && (e.shiftKey || (overlay && overlay.kind !== 'run'))) return;
       // A running game owns the keyboard. Keys that land on the PARENT (focus
       // outside the canvas, or input layers that don't route into a sandboxed
       // frame) are RELAYED into the bundle via retro:key; Esc closes here
@@ -493,10 +500,15 @@ export default function NortonCommander({
           .nc-panels.nc-active-0 > section:nth-of-type(2),
           .nc-panels.nc-active-1 > section:nth-of-type(1) { display: flex !important; }
         }
+        /* Every button here. A phone has no Esc, so each overlay also closes by one of these. */
+        .nc-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 24px; }
+        .nc-btn:focus-visible { outline: 2px solid ${C.hi}; outline-offset: -2px; }
+        .nc-btn-dlg:focus-visible { outline-color: ${C.dlgFg}; }
+        @media (pointer: coarse) { .nc-btn { min-height: 44px; } }
       `}</style>
 
       {/* the two panels */}
-      <div className={`nc-panels nc-active-${panel}`}>
+      <div className={`nc-panels nc-active-${panel}`} inert={overlay !== null}>
         {panelBox(
             'C:\\GAMES',
             panel === 0,
@@ -550,16 +562,16 @@ export default function NortonCommander({
       </div>
 
       {/* function-key bar */}
-      <div style={{ display: 'flex', gap: '1ch', background: C.screenBg, padding: '0 1ch', whiteSpace: 'nowrap', overflowX: 'auto' }}>
+      <div inert={overlay !== null} style={{ display: 'flex', alignItems: 'center', gap: '1ch', background: C.screenBg, padding: '0 1ch', whiteSpace: 'nowrap', overflowX: 'auto' }}>
         {fkeys.map(([n, label, fn]) => (
           <button
             key={n}
-            onClick={fn}
-            style={{
-              all: 'unset',
-              cursor: 'pointer',
-              display: 'flex',
+            onClick={(e) => {
+              fn();
+              // After a mouse click the keyboard goes back to the panels.
+              if (e.detail) e.currentTarget.blur();
             }}
+            className="nc-btn"
           >
             <span style={{ color: C.keyFg }}>{n}</span>
             <span style={{ background: C.barBg, color: C.barFg, padding: '0 1ch', minWidth: '6ch' }}>{label}</span>
@@ -575,7 +587,9 @@ export default function NortonCommander({
             <span>
               {overlay.dir}\{overlay.file}
             </span>
-            <span>{t('Esc — назад', 'Esc — back')}</span>
+            <button className="nc-btn nc-btn-dlg" onClick={() => setOverlay(null)}>
+              {t('Esc — назад', 'Esc — back')}
+            </button>
           </header>
           <div ref={viewRef} style={{ flex: 1, overflow: 'auto', padding: '1ch' }}>
             {/* explicit colors: the site's prose CSS styles bare <pre> (paper bg) */}
@@ -592,9 +606,12 @@ export default function NortonCommander({
               "Quidditch.EXEобери дві команди…" (reported 13.08.2026 with a
               screenshot). space-between alone only separates them while there
               is slack left. */}
-          <header style={{ background: C.barBg, color: C.barFg, padding: '0 1ch', display: 'flex', justifyContent: 'space-between', gap: '2ch' }}>
-            <span style={{ flex: '0 0 auto' }}>{overlay.title}.EXE</span>
-            <span style={{ textAlign: 'right' }}>{overlay.controls ?? ''} · {t('Esc — назад до NC', 'Esc — back to NC')}</span>
+          <header style={{ background: C.barBg, color: C.barFg, padding: '0 1ch', display: 'flex', flexWrap: 'wrap', gap: '0 2ch' }}>
+            <span>{overlay.title}.EXE</span>
+            <span style={{ flex: '1 1 20ch', textAlign: 'right' }}>{overlay.controls ?? ''}</span>
+            <button className="nc-btn nc-btn-dlg" style={{ marginLeft: 'auto' }} onClick={() => setOverlay(null)}>
+              {t('Esc — назад до NC', 'Esc — back to NC')}
+            </button>
           </header>
           {/* Tier-3 boundary: the game runs in its own browsing context; closing
               the overlay destroys the iframe and with it every rtl.js global. */}
@@ -626,10 +643,10 @@ export default function NortonCommander({
               <>
                 <p style={{ margin: 0, textAlign: 'center' }}>Do you want to quit Norton Commander?</p>
                 <p style={{ margin: '1ch 0 0', textAlign: 'center', display: 'flex', gap: '2ch', justifyContent: 'center' }}>
-                  <button style={{ all: 'unset', cursor: 'pointer', background: C.cursorBg, padding: '0 2ch' }} onClick={() => window.location.assign(`/${locale}/lab/`)}>
+                  <button className="nc-btn nc-btn-dlg" style={{ background: C.cursorBg, padding: '0 2ch' }} onClick={() => window.location.assign(`/${locale}/lab/`)}>
                     Yes
                   </button>
-                  <button style={{ all: 'unset', cursor: 'pointer', padding: '0 2ch' }} onClick={() => setOverlay(null)}>
+                  <button className="nc-btn nc-btn-dlg" style={{ padding: '0 2ch' }} onClick={() => setOverlay(null)}>
                     No
                   </button>
                 </p>
@@ -661,7 +678,7 @@ export default function NortonCommander({
                     </li>
                   ))}
                 </ul>
-                <p style={{ margin: '1ch 0 0' }}>↑↓ / Tab / Enter · F3 View · F9 Fullscreen · F10 Quit</p>
+                <p style={{ margin: '1ch 0 0' }}>↑↓ / Tab / Enter · Shift+Tab {t('— до сторінки', '— to the page')} · F3 View · F9 Fullscreen · F10 Quit</p>
                 <p style={{ margin: '1ch 0 0', color: '#545454' }}>Шрифт: IBM VGA 8x16 © VileR (int10h.org), CC BY-SA 4.0</p>
               </>
             )}

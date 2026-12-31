@@ -665,7 +665,7 @@ export default function WeatherWidget({ locale = 'en' }: { locale?: Locale }) {
               <button
                 type="button"
                 onClick={locate}
-                className="mt-3 font-mono text-sm text-green underline-offset-2 hover:underline"
+                className="mt-1 py-2 font-mono text-sm text-green underline-offset-2 hover:underline"
               >
                 {t.useLocation}
               </button>

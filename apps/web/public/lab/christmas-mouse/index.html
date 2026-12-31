@@ -733,7 +733,8 @@ function view(dt) {
 
 // --- time
 let slow = 0, fast = 0;
-function fit() { const d = devicePixelRatio, cap = Math.min(1, 2080 / (innerWidth * d), Math.sqrt((R.lite ? 1.9e6 : 3.4e6) / (innerWidth * innerHeight * d * d))); R.resize(innerWidth * devicePixelRatio * cap * R.scale, innerHeight * devicePixelRatio * cap * R.scale); }
+let ratio = 0;
+function fit() { const d = ratio = devicePixelRatio, cap = Math.min(1, 2080 / (innerWidth * d), Math.sqrt((R.lite ? 1.9e6 : 3.4e6) / (innerWidth * innerHeight * d * d))); R.resize(innerWidth * devicePixelRatio * cap * R.scale, innerHeight * devicePixelRatio * cap * R.scale); }
 function advance(dt) {
   clock += dt; const run = on && !paused;
   if (run && edge && free() && g.mode === "play") nudge(edge * dt * 2.2, 0, 1);
@@ -743,6 +744,7 @@ function advance(dt) {
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (frozen || paused || document.hidden) return; const dt = clamp(raw, 0.001, 0.05);
   if (raw < 0.2) { slow = raw > 1 / 42 ? slow + 1 : Math.max(0, slow - 0.5); fast = raw < 1 / 56 ? fast + 1 : 0; if (slow > 24 && R.scale > 0.42) { R.scale *= 0.85; slow = 0; fit(); } else if (fast > 900 && R.scale < 1) { R.scale = Math.min(1, R.scale * 1.1); fast = 0; fit(); } }
+  if (devicePixelRatio !== ratio) fit(); // zoom, or another monitor
   advance(dt); R.frame(view(dt));
 }
 function lock() { if (coarse) return; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* see free() */ } }

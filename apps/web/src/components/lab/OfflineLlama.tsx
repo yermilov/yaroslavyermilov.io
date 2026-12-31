@@ -12,6 +12,12 @@
  *   page → game  { source: 'offline-llama-host', type: 'press' }   Space / ArrowUp pressed here
  *   page → game  { source: 'offline-llama-host', type: 'stats', … } what the model was doing at
  *                the replayed moment: the game's HUD shows the session's numbers, not its own
+ *
+ * The game's file is shown as it came from the model (its title screen says so), so what a reader
+ * needs beyond it is done here. Outside a run the frame lets the pointer through: a swipe scrolls
+ * the page, and a tap or a click is sent in as a press. With reduced motion the game is not told
+ * of a new prompt, because it answers with a flash of the whole screen.
+ *
  * Between reports the replay runs on this page's clock, but never more than a moment ahead: a
  * hidden tab stops the game's frames, and the replay has to stop with it.
  */
@@ -102,6 +108,7 @@ export default function OfflineLlama({ locale }: Props) {
   const place = useRef({ base: 0, now: 0 });
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [idle, setIdle] = useState(true);
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -147,6 +154,7 @@ export default function OfflineLlama({ locale }: Props) {
         restarted,
         stale: false,
       };
+      setPlaying(data.state === 'playing');
       if (data.state === 'playing') setIdle(false);
     };
     window.addEventListener('message', onMessage);
@@ -161,6 +169,8 @@ export default function OfflineLlama({ locale }: Props) {
     let savedPlace = place.current.now;
     let statsAt_ = 0;
     const activity = LABELS[locale].activity;
+    // The last colours the game was given: with reduced motion they stay as they are.
+    let told = { prompt: 0, compactions: 0 };
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const now = run.current;
@@ -209,6 +219,9 @@ export default function OfflineLlama({ locale }: Props) {
       if (clock - statsAt_ > STATS_EVERY_MS) {
         statsAt_ = clock;
         const stats = statsAt(SESSION, place.current.now);
+        // The game takes its colours from prompt + compactions, and flashes when they change.
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          told = { prompt: stats.prompt, compactions: stats.compactions };
         gameRef.current?.contentWindow?.postMessage(
           {
             source: 'offline-llama-host',
@@ -218,8 +231,7 @@ export default function OfflineLlama({ locale }: Props) {
             tokps: stats.tokps,
             ctx: stats.ctx,
             ctxMax: stats.ctxMax,
-            prompt: stats.prompt,
-            compactions: stats.compactions,
+            ...told,
             label: activity[stats.activity],
             progress: stats.progress,
           },
@@ -248,6 +260,12 @@ export default function OfflineLlama({ locale }: Props) {
     };
   }, [locale]);
 
+  const press = () =>
+    gameRef.current?.contentWindow?.postMessage(
+      { source: 'offline-llama-host', type: 'press' },
+      '*',
+    );
+
   useEffect(() => {
     // The game owns Space and ArrowUp on this page. Without this they reach the game only while
     // its frame has focus, and scroll the page the rest of the time.
@@ -259,10 +277,7 @@ export default function OfflineLlama({ locale }: Props) {
         return;
       e.preventDefault();
       if (e.repeat) return;
-      gameRef.current?.contentWindow?.postMessage(
-        { source: 'offline-llama-host', type: 'press' },
-        '*',
-      );
+      press();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -276,13 +291,19 @@ export default function OfflineLlama({ locale }: Props) {
 
   return (
     <div className="offline-llama">
-      <iframe
-        ref={gameRef}
-        className="offline-llama__game"
-        src={`/lab/offline-llama/index.html?lang=${locale}`}
-        title={labels.game}
-        sandbox="allow-scripts"
-      />
+      <div
+        className="offline-llama__stage"
+        data-playing={playing || undefined}
+        onClick={playing ? undefined : press}
+      >
+        <iframe
+          ref={gameRef}
+          className="offline-llama__game"
+          src={`/lab/offline-llama/index.html?lang=${locale}`}
+          title={labels.game}
+          sandbox="allow-scripts"
+        />
+      </div>
       <div ref={boxRef} className="offline-llama__pi" role="img" aria-label={labels.pi}>
         {size && (
           <Player
