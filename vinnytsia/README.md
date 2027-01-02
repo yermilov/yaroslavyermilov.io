@@ -19,6 +19,7 @@ tools/check.sh                             # the rules, with bots, in up to eigh
 node tools/check.mjs "tram"                # only the checks with this in their name
 node tools/broken.mjs --named              # breaks the rules of tools/broken.json one by one in a copy: every check named there must turn red
 HOURLY=1 node tools/cross.mjs 24           # a day of bots at the described crossings: red lights run, wrong lanes, blows, who waits how long. `node tools/cross.mjs 1 kali` for one of them, FROM=15 for the hour to start at, ALL=1 for every case, REAL=1 with only the trams and buses of the real timetable, as on the page
+node tools/peek.mjs PID                     # looks into such a run while it plays: who stands, why, and before whom. A file with an expression after PID asks anything else
 HOURLY=1 node tools/town.mjs 24            # the same for the rest of the city: a day at eight places at once. ONE=0 for one of them, FROM=8 for the hour to start at, ALL=1 for every case. Two hours at a busy place take half an hour of the machine
 node tools/traffic.mjs                     # what the map says of turns, lanes and signs -> tiles/traffic.js; after every run of bake.py; needs the network
 node tools/lanes.mjs                       # asks OpenStreetMap whether the streets of the described crossings still have the lanes the records name (`map` in src/junctions.js); needs the network
