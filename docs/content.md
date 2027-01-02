@@ -66,8 +66,9 @@ The body renders inside the inverted-theme `LabLayout`.
 - A game (Tier 3) is one self-contained HTML file in `public/lab/<slug>/index.html`, framed by
   `@components/lab/GameFrame.astro`; `Sanchata.astro` is a plain example. The sandboxed frame has no
   origin, so modules, `fetch` and data files beside the game fail there; classic `<script src>` files
-  do load. A game too big for one file ships its data that way (`Vinnytsia.astro`, source and build
-  in `/vinnytsia/`). A link in the game cannot open a new tab, and a plain one replaces the
+  do load. A game too big for one file ships its data that way. `Vinnytsia.astro` frames such a game from
+  its own repo, [yermilov/vinnytsia](https://github.com/yermilov/vinnytsia), published by GitHub Pages:
+  nothing of it is built here. A link in the game cannot open a new tab, and a plain one replaces the
   game, so put credits under the frame. In Chrome the frame can also be 0 px wide when the game's
   script starts, with no `resize` after: a canvas sized once stays black, so compare its size every
   frame, and check the game inside the built page.

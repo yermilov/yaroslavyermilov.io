@@ -2,12 +2,13 @@
 /**
  * Vinnytsia, an open city on real map data: a Tier-3 game, framed by GameFrame.
  *
- * public/lab/vinnytsia/ is build output (game.js, index.html, tex.js, cars.js, people.js, rooms.js, tiles/, voice/): do not edit it by hand. The
- * source, the data recipe and the way to widen the city are in /vinnytsia/ at the root of this repo.
- * The tiles are classic scripts, because the sandboxed frame has no origin and cannot fetch files.
+ * The game is not in this repo: its source, its data and the built page are in github.com/yermilov/vinnytsia, and GitHub Pages
+ * serves it. A push there changes the game at once, without a deploy of the site. Old /lab/vinnytsia/* addresses redirect there
+ * (src/middleware.ts).
  * The credits below are required by the data licences; links do not open from inside the frame.
  */
 import GameFrame from '@components/lab/GameFrame.astro';
+import { VINNYTSIA_HOST } from '@config/vinnytsia';
 
 interface Props {
   locale: 'en' | 'ua';
@@ -19,7 +20,7 @@ const title = ua ? 'Гра «Вінниця: відкрите місто»' : 'G
 ---
 
 <div class="vinnytsia">
-  <GameFrame src={`/lab/vinnytsia/index.html?lang=${locale}`} title={title} background="#cdbda6" fullscreen />
+  <GameFrame src={`${VINNYTSIA_HOST}/?lang=${locale}`} title={title} background="#cdbda6" fullscreen />
   <p class="credits">
     {ua ? 'Дані карти' : 'Map data'} © <a href="https://www.openstreetmap.org/copyright">{ua ? 'учасники OpenStreetMap' : 'OpenStreetMap contributors'}</a>,
     <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.
@@ -47,7 +48,7 @@ const title = ua ? 'Гра «Вінниця: відкрите місто»' : 'G
         ? 'Дані спрощено й перероблено для гри, тож це не точна карта міста. Назви й години закладів узято з карти, і ніхто не перевіряв, чи вони досі працюють; інтер’єри, товар, ціни й усі люди в грі вигадані.'
         : 'The data was simplified and adapted for the game, so this is not an exact map of the city. Names and hours of places come from the map, and nobody checked that they still trade; the interiors, goods, prices and all the people in the game are invented.'
     }
-    <a href="https://github.com/yermilov/yaroslavyermilov.io/tree/main/vinnytsia">{ua ? 'Код гри' : 'Source'}</a>.
+    <a href="https://github.com/yermilov/vinnytsia">{ua ? 'Код гри' : 'Source'}</a>.
   </p>
 </div>
 
