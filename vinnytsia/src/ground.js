@@ -1,6 +1,7 @@
 // The ground: near us a mesh every 4 m with real surfaces chosen by a drawn plan of streets, pavements and lawns; far away one coarse sheet of the whole city.
 import * as T from 'three';
-import { B, along, deck, ht, laid, rnd, trueStreet, within2 } from './world.js';
+import { B, along, deck, ht, knot, laid, rnd, trueStreet, within2 } from './world.js';
+import { brink } from './law.js';
 import { PAVED, TURN } from './yard.js';
 import { RIPPLE, canvas, share, texture } from './kit.js';
 import { TEX } from './tex.js';
@@ -64,9 +65,10 @@ let paintM; const white = () => paintM ||= (() => { const m = new T.MeshStandard
 function lines(s) {
   const p = [], T0 = B.tile, mine = (x, z) => x >= s.x0 && x < s.x0 + T0 && z >= s.z0 && z < s.z0 + T0, piece = (x, z, a, l, w) => { if (!mine(x, z)) return; const n = Math.ceil(l / 1.4), S = Math.sin(a), C = Math.cos(a), at = (f, o) => { const X = x + S * f - C * o, Z = z + C * f + S * o; return [X, ht(X, Z) + .012, Z]; }; for (let i = 0; i < n; i++) { const f0 = l * (i / n - .5), f1 = l * ((i + 1) / n - .5), A = at(f0, -w / 2), Q = at(f0, w / 2), D = at(f1, w / 2), E = at(f1, -w / 2); p.push(...A, ...Q, ...D, ...A, ...D, ...E); } };
   for (const e of streets(s, 0)) if (e.rank < 5 && e.len > 22) {
-    const cut = n => B.out[n].length > 2 ? 9 : 0, a = cut(e.a), b = cut(e.b); if (e.len - a - b < 8) continue; const line = (o, dash, w = .13) => { const step = dash ? dash[0] + dash[1] : 4; for (let d = a; d + (dash ? dash[0] : 4) <= e.len - b; d += step) { const l = dash ? dash[0] : 4.05, c = along(e, d + l / 2); piece(c.x - Math.cos(c.a) * o, c.z + Math.sin(c.a) * o, c.a, l, w); } };
+    const cut = n => knot(n) ? 9 : 0, a = cut(e.a), b = cut(e.b); if (e.len - a - b < 8) continue; const line = (o, dash, w = .13) => { const step = dash ? dash[0] + dash[1] : 4; for (let d = a; d + (dash ? dash[0] : 4) <= e.len - b; d += step) { const l = dash ? dash[0] : 4.05, c = along(e, d + l / 2); piece(c.x - Math.cos(c.a) * o, c.z + Math.sin(c.a) * o, c.a, l, w); } };
     if (e.one) { const n = Math.max(1, Math.round(e.w / 3.4)); for (let i = 1; i < n; i++) line((i / n - .5) * e.w, [3, 5]); } else if (e.w > 12.4) { line(-.16); line(.16); line(e.w / 4, [3, 5]); line(-e.w / 4, [3, 5]); } else line(0, [3, 5]);
-    if (!e.one && b && B.signal.has(e.b) && !B.signal.get(e.b).rec) { const c = along(e, e.len - b - .4); piece(c.x - Math.cos(c.a) * e.w / 4, c.z + Math.sin(c.a) * e.w / 4, c.a + Math.PI / 2, e.w / 2 - .5, .38); } if (!e.one && a && B.signal.has(e.a) && !B.signal.get(e.a).rec) { const c = along(e, a + .4); piece(c.x + Math.cos(c.a) * e.w / 4, c.z - Math.sin(c.a) * e.w / 4, c.a + Math.PI / 2, e.w / 2 - .5, .38); }
+    // the line where the driver stops, over the lanes that come up to the light: the whole street where it is one-way
+    if (B.signal.get(e.a) !== B.signal.get(e.b)) for (const d of e.one ? [1] : [1, -1]) { const n = d > 0 ? e.b : e.a, g = B.signal.get(n); if (!g || g.rec) continue; const l = brink(e.id * 2 + (d > 0 ? 1 : 0)) - .2, c = along(e, d > 0 ? e.len - l : l), o = e.one ? 0 : d * e.w / 4; piece(c.x - Math.cos(c.a) * o, c.z + Math.sin(c.a) * o, c.a + Math.PI / 2, e.one ? e.w - .5 : e.w / 2 - .5, .38); }
   }
   // a described crossing has its stop lines where its record puts them, over the lanes that lead in
   for (const J of B.cross) for (const p of J.in.values()) { const e = p.e, c = along(e, p.d > 0 ? e.len - p.stop : p.stop), w = e.one ? e.w - .5 : e.w / 2 - .5, o = e.one ? 0 : p.d * e.w / 4; piece(c.x - Math.cos(c.a) * o, c.z + Math.sin(c.a) * o, c.a + Math.PI / 2, w, .38); }

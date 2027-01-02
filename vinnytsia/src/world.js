@@ -62,9 +62,11 @@ export function setFar(v) {
     v[key] = { blocks, trees: t.map((c, k) => k % 3 === 0 ? c + i * T : k % 3 === 1 ? c + j * T : c) };
   }
 }
+/** Do the ways of drivers meet at node n, so that somebody has to let somebody pass? Where more than two streets lead out of it, and where two or more lead in and there are three at least: two one-way streets that cross have two ways out and no more, and a slip road that joins has one. */
+export const knot = n => { if (B.out[n].length > 2) return true; let all = 0, ins = 0; for (const [e, d] of B.all[n]) if (e.cls !== 'service') { all++; if (!e.one || d < 0) ins++; } return all > 2 && ins > 1; };
 /** Junctions with traffic lights: which nodes stand under them, and which streets share one green. */
 function crossings() {
-  B.signal = new Map(); const nodes = []; for (let n = 0; n < B.nodes; n++) if (B.out[n].length > 2) nodes.push(n);
+  B.signal = new Map(); const nodes = []; for (let n = 0; n < B.nodes; n++) if (B.out[n].length > 1 && knot(n)) nodes.push(n);
   const groups = []; for (const [x, z] of B.lights) { let g = groups.find(g => Math.hypot(g.x - x, g.z - z) < 38); if (!g) groups.push(g = { x, z, n: 0, id: groups.length }); g.x = (g.x * g.n + x) / (g.n + 1); g.z = (g.z * g.n + z) / (g.n + 1); g.n++; }
   for (const g of groups) { g.nodes = nodes.filter(n => Math.hypot(B.at[n][0] - g.x, B.at[n][1] - g.z) < 30); if (!g.nodes.length) continue; let main = null; for (const n of g.nodes) for (const [e, d] of B.all[n]) if (e.cls !== 'service' && (!main || e.w > main.w)) main = { w: e.w, a: heading(e, d) }; g.a = main.a; g.shift = rnd(g.id) * 60; for (const n of g.nodes) B.signal.set(n, g); }
   B.cross = JUNCTIONS.map(junction); B.app = new Map(); for (const J of B.cross) { for (const n of J.nodes) B.signal.set(n, J); for (const a of J.in.values()) B.app.set(a.key, a); }
@@ -223,11 +225,11 @@ function joinRoads(list) {
       const s0 = i ? cut[i - 1][1] : 0, s1 = w.e.len - cut[i][0], n = Math.max(1, Math.ceil((s1 - s0) / 3.5)); for (let k = 0; k <= n; k++) { const q = w.at(s0 + (s1 - s0) * k / n); add(q.x, q.z, q.y); if (!k) span.push([last(), s0]); } span[i].push(last(), s1); const f = way[i + 1]; if (!f) return;
       const A = w.at(s1), Z = f.at(cut[i][1]), d = Math.hypot(Z.x - A.x, Z.z - A.z), t = Math.abs(wrap(Z.a - A.a)), k = t > 2.6 ? Math.max(6, d) : d * .42, m = Math.max(1, Math.ceil((d + (t > 2.6 ? 12 : 0)) / 1.8)), from = last();
       for (let q = 1; q < m; q++) { const u = q / m, v = 1 - u, b = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u]; add(b[0] * A.x + b[1] * (A.x + Math.sin(A.a) * k) + b[2] * (Z.x - Math.sin(Z.a) * k) + b[3] * Z.x, b[0] * A.z + b[1] * (A.z + Math.cos(A.a) * k) + b[2] * (Z.z - Math.cos(Z.a) * k) + b[3] * Z.z, A.y + (Z.y - A.y) * u); }
-      nodes.push({ n: w.d > 0 ? w.e.b : w.e.a, before: w.d > 0 ? w.e.a : w.e.b, k: from + m / 2 | 0, w: w.e.w, a: A.a, hold: B.out[w.d > 0 ? w.e.b : w.e.a].length > 2 });
+      nodes.push({ n: w.d > 0 ? w.e.b : w.e.a, before: w.d > 0 ? w.e.a : w.e.b, k: from + m / 2 | 0, w: w.e.w, a: A.a, hold: knot(w.d > 0 ? w.e.b : w.e.a) });
     });
     for (let q = 0; q < 60; q++) { let sharp = 0; for (let i = 3; i + 3 < p.length; i += 3) { const ax = p[i] - p[i - 3], az = p[i + 1] - p[i - 2], bx = p[i + 3] - p[i], bz = p[i + 4] - p[i + 1], la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); if (Math.abs(ax * bz - az * bx) < .15 * la * lb * Math.min(la, lb) && ax * bx + az * bz > 0) continue; sharp++; p[i] += (bx - ax) / 4; p[i + 1] += (bz - az) / 4; } if (!sharp) break; } // no bus turns tighter than about 7 m
     const run = [0]; for (let i = 3; i < p.length; i += 3) run.push(run.at(-1) + Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2])); for (const n of nodes) n.s = run[Math.min(n.k, run.length - 1)];
-    const l = { ref, kind: wire ? 'trolley' : 'bus', nose: 2.5, p, run, len: run.at(-1), nodes, back: id ^ 1, from: [from, fromEn], to: [to, toEn], stops: [] };
+    const l = { ref, kind: wire ? 'trolley' : 'bus', nose: 2.5, p, run, len: null, nodes, back: id ^ 1, from: [from, fromEn], to: [to, toEn], stops: [] }; l.len = run.at(-1); /* not inside the braces: there V8's compilers now and then gave some lines the length of another one (README, «A line with another's length») */
     for (const [k, d, name] of halts) { const [ka, s0, kb, s1] = span[k], a = run[ka], b = run[kb], s = a + clamp((d - s0) / (s1 - s0 || 1), 0, 1) * (b - a), e = way[k].e; if (s > 40 && s < l.len - 30 && s > (l.stops.at(-1)?.s ?? 0) + 70) l.stops.push({ s, d: 0, name: B.halts[name], pull: clamp(e.w / 2 - way[k].o - 1.42, 0, 3) }); }
     return l;
   });

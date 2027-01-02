@@ -4,6 +4,7 @@
 // One person is always exactly one of: `in` a place, on a `walk`, at a stop (`wait`), in a `tram`, in a `car`. The seams where a passer-by used to be lost are told here by sim.js and guests.js:
 // boarded and halt (tram), drove, parked and nocar (car), inside, onward and the counter (shops). Whoever dies as a body lives on as a time (gone).
 import { B, along, clamp, inside, rnd, roadAt, tramAt } from './world.js';
+import { reachable } from './law.js';
 import { door, find, footway, side } from './nav.js';
 import { atHour, clock, feast } from './time.js';
 import { isOpen } from './hours.js';
@@ -153,7 +154,7 @@ export class Folk {
         else if (t.live && t.s > l.stops[S.o.j].s + l.nose + 45) { S.note('missed'); if (S.o.j < l.stops.length - 1) S.o = { ...S.o, j: S.o.j + 1 }; else this.off(S, t, null); } /* the doors never opened at her stop: the next one */
       } else if (S.where === 'car') {
         const c = S.c; if (!c) { if (now >= S.t1) this.kerb(S); continue; } if (c.dead) { this.lostCar(c); continue; } if (c.goal || c.hit !== undefined) { S.aimless = 0; continue; }
-        if (++S.aimless % 150 === 0 && !g.aim(c, S.trip.to, this.street(S.trip.to)) && S.aimless >= 3000 && far(c, m) > 150) this.lostCar(c); /* the car stood the wrong way round, or lost its way at a crossing: from the next street she looks for it again, and far from all eyes the clock drives on */
+        if (++S.aimless % 150 === 0 && !g.aim(c, S.trip.to, this.street(S.trip.to)) && S.aimless >= 3000 && far(c, m) > 340) this.lostCar(c); /* the car stood the wrong way round, or lost its way at a crossing: from the next street she looks for it again, and far from all eyes the clock drives on */
       }
     }
   }
@@ -199,7 +200,7 @@ export class Folk {
 
   // --- her car: a thing of the street only while the player is near enough to see it, otherwise the place where it stands (`lot`)
   /** The quiet street a car is left in before a place: the nearest one within some two hundred metres that a car can reach and leave. What roadAt gives, or null. */
-  street(to) { if (!B.reach) find(to, to); /* which streets lead anywhere is found out with the first way asked for */ const ok = e => QUIET.includes(e.cls) && e.drive && e.len > 18 && !e.dirt; let r = roadAt(to.x, to.z, ok); for (let k = 1; !r.e && k < 10; k++) for (let i = 0; i < 8 && !r.e; i++) r = roadAt(to.x + sin(i * .785) * k * 24, to.z + cos(i * .785) * k * 24, ok); return r.e ? r : null; }
+  street(to) { if (!B.reach) find(to, to); /* which streets lead anywhere is found out with the first way asked for */ const ok = e => QUIET.includes(e.cls) && e.drive && e.len > 18 && !e.dirt && reachable(e); let r = roadAt(to.x, to.z, ok); for (let k = 1; !r.e && k < 10; k++) for (let i = 0; i < 8 && !r.e; i++) r = roadAt(to.x + sin(i * .785) * k * 24, to.z + cos(i * .785) * k * 24, ok); return r.e ? r : null; }
   /** Where her car stands there: at the kerb, off the rails, with room. { x, z, a } or null. */
   lotAt(to) {
     const g = this.g, r = this.street(to); if (!r) return null; const w = r.e.w / 2 - 1.1;
@@ -216,7 +217,7 @@ export class Folk {
   /** She drives where nobody sees it: from here on only the clock drives. */
   away(S) { const T = S.trip, from = S.leg?.to || S.place; this.drop(S); Object.assign(S, { where: 'car', c: null, leg: null, lot: null, t1: this.now + 1000 * (90 + far(from, T.to) * 1.5 / 9) }); T.by = 'car'; T.drove = this.now; }
   /** Her car is no longer on the streets of the game, though she is in it. */
-  lostCar(c, S = c.who) { if (!S || S.c !== c) return; c.who = null; c.lost = true; /* sim.js takes it off the street: her car is not left to drive about without her */ S.c = null; S.t1 = this.now + 1000 * (60 + far(c, S.trip.to) * 1.5 / 9); }
+  lostCar(c, S = c.who) { if (!S || S.c !== c) return; c.who = null; c.dead = true; this.g.yield_(c); /* off the street with it: her car is not left to drive about without her */ S.c = null; S.t1 = this.now + 1000 * (60 + far(c, S.trip.to) * 1.5 / 9); }
   /** The clock has driven her to the door. Where the player could see it, the car stands at the kerb and she walks the last steps. */
   kerb(S) { const T = S.trip, g = this.g, p = far(T.to, g.at) < NEAR && this.lotAt(T.to); if (p && far(p, g.at) > CLOSE) { const c = this.bring(S, p); S.lot = { x: p.x, z: p.z }; if (this.walk(S, { ...side(p, -c.W - .5), by: 'car' }, 'arrive', false)) return; } this.arrive(S); }
 

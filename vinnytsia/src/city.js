@@ -10,6 +10,7 @@ import { railwayOf, wires } from './railway.js';
 import { dispose } from './kit.js';
 import { sightsOf } from './monuments.js';
 import { hasTruth, setTruth } from './truth.js';
+import { setLaw } from './law.js';
 
 const root = 'tiles/', wait = new Map(); globalThis.CITY = new Proxy({}, { get: (_, what) => (...a) => { const k = what === 'square' ? a[0] : what; wait.get(k)?.(a.at(-1)); wait.delete(k); } });
 /** The frame of the page may load scripts but not read files, so every piece of data is a script that calls CITY. */
@@ -17,7 +18,7 @@ const grab = (file, key, limit = 60) => new Promise((ok, no) => {
   const s = document.createElement('script'), end = () => { clearTimeout(late); s.onload = s.onerror = null; s.remove(); }, lost = () => { if (wait.get(key) !== got) return; wait.delete(key); end(); no(Error(file)); }, got = v => { end(); ok(v); }, late = setTimeout(lost, limit * 1e3);
   wait.set(key, got); s.src = file; s.onload = s.onerror = lost; document.head.append(s); // the data arrives before «load» does; a script that loads and says nothing is broken
 });
-export const base = async () => { const [a, b] = await Promise.all([grab(root + 'base.js', 'base', 180).then(unpack), grab(root + 'far.js', 'far', 180).then(unpack)]); setBase(a); setFar(b); };
+export const base = async () => { const [a, b, c] = await Promise.all([grab(root + 'base.js', 'base', 180).then(unpack), grab(root + 'far.js', 'far', 180).then(unpack), grab(root + 'traffic.js', 'traffic', 180).then(unpack)]); setBase(a); setFar(b); setLaw(c); };
 /** Where the heights come from is asked for only when somebody wants to see it. */
 let truths = null; export const truth = async () => { if (!hasTruth()) await (truths ||= grab(root + 'truth.js', 'truth').then(unpack).then(setTruth).finally(() => { truths = null; })); };
 export const pictures = () => grab('tex.js', 'tex', 240);

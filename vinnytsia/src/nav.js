@@ -1,5 +1,6 @@
 // The way from one place to another by street: for the line on the map, for drivers and for people on foot.
 import { B, along, clamp, deck, finished, inside,ht, project, roadAt, squareAt, touch, wrap } from './world.js';
+import { blind, reachable, trail, turns } from './law.js';
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
 export const side = (q, o) => ({ x: q.x - cos(q.a) * o, z: q.z + sin(q.a) * o });       // o metres to the right of a heading
 export const usable = e => e.fit ??= [0, e.len / 2, e.len].every(s => { const q = along(e, s); return finished(q.x, q.z, 8); });
@@ -36,21 +37,29 @@ export function find(from, to, walk = false, limit = 9000) {
   }
   if (!done.has(END)) return null; const steps = []; for (let n = END; n !== null;) { const p = prev.get(n); steps.unshift(p); n = p[2]; } return { steps, s0, s1: g, len: dist.get(END) };
 }
-/** The way of a driver who is in street e, faces dir and has gone s metres of it, to the best of several places: { e, dir, s (metres along the street as it is drawn), cost }. He never turns round, and at a crossing he takes only the turns `turns(e, dir)` names, each a list of [street, direction]. Returns { steps, s1, long, goal } or null. */
+/** The way of a driver who is in street e, faces dir and has gone s metres of it, to the best of several places: { e, dir, s (metres along the street as it is drawn), cost }. He never turns round, and at a crossing he takes only the turns `turns(e, dir, before)` names (law.js). `head.past`: the streets he came by, since some turns are forbidden only to who came from there. `head.room`: how near before him a goal may be. `head.fits`: which turns (as `turns` names them) he can still take out of the first street. Returns { steps, s1, long, goal } or null. */
 export function course(head, goals, turns, limit = 30000) {
-  reach(); const ends = new Map(), key = (e, d) => e.id * 2 + (d > 0 ? 1 : 0), fit = new Heap(), best = new Map(), slow = e => ({ service: 6, living_street: 2, residential: 1.35, unclassified: 1.2 }[e.cls] || 1), X = goals.reduce((s, g) => s + g.x, 0) / goals.length, Z = goals.reduce((s, g) => s + g.z, 0) / goals.length, R = Math.max(0, ...goals.map(g => hyp(g.x - X, g.z - Z)));
+  reach(); const ends = new Map(), key = (e, d) => e.id * 2 + (d > 0 ? 1 : 0), then = (past, l) => [...past, ...l.map(q => key(...q))].slice(-3), fit = new Heap(), best = new Map(), slow = e => ({ service: 6, living_street: 2, residential: 1.35, unclassified: 1.2 }[e.cls] || 1), X = goals.reduce((s, g) => s + g.x, 0) / goals.length, Z = goals.reduce((s, g) => s + g.z, 0) / goals.length, R = Math.max(0, ...goals.map(g => hyp(g.x - X, g.z - Z)));
   for (const g of goals) { const k = key(g.e, g.dir); ends.set(k, [...ends.get(k) || [], g]); } const gone = (g, e) => g.dir > 0 ? g.s : e.len - g.s, est = (e, d) => { const p = B.at[d > 0 ? e.b : e.a]; return Math.max(0, hyp(p[0] - X, p[1] - Z) - R) * .98; };
-  /* a node is the END of a street, so that which street one came by is known there */ const add = (cost, e, dir, from, steps, long) => { const k = key(e, dir); if (cost < (best.get(k) ?? 1e9)) { best.set(k, cost); fit.add(cost + est(e, dir), { e, dir, from, steps, long, cost }); } }, end = (cost, long, from, step, g) => fit.add(cost + g.cost, { g, from, steps: [step], long });
-  const enter = (cost, long, e, dir, from, before, s = 0) => { for (const g of ends.get(key(e, dir)) || []) if (gone(g, e) > s + (from ? 0 : 30)) end(cost + (gone(g, e) - s) * slow(e), long + gone(g, e) - s, before.length ? { from, steps: before } : from, [e, dir], g); add(cost + (e.len - s) * slow(e), e, dir, from, [...before, [e, dir]], long + e.len - s); };
-  enter(0, 0, head.e, head.dir, null, [], head.s); for (let n = 0; fit.a.length && n < limit; n++) {
-    const [, v] = fit.pop(); if (v.g) { const steps = []; for (let q = v; q; q = q.from) steps.unshift(...q.steps); return { steps, s1: v.g.s, long: v.long, goal: v.g }; } if (v.cost > best.get(key(v.e, v.dir))) continue;
-    for (const t of turns(v.e, v.dir)) { let cost = v.cost, long = v.long; for (const [e] of t.slice(0, -1)) { cost += e.len; long += e.len; } const [e, dir] = t.at(-1); if (e.drive) enter(cost, long, e, dir, v, t.slice(0, -1)); }
+  /* a node is the END of a street, so that which street one came by is known there; where the streets before it count too, it is a node for each way there */ const add = (cost, e, dir, from, steps, long, past) => { const k = from || !head.fits ? trail(past, key(e, dir)) : -1 /* he may come by here again, in another lane, and then every turn is open */; if (cost < (best.get(k) ?? 1e9)) { best.set(k, cost); fit.add(cost + est(e, dir), { e, dir, from, steps, long, cost, past, k }); } }, end = (cost, long, from, step, g) => fit.add(cost + g.cost, { g, from, steps: [step], long });
+  const enter = (cost, long, e, dir, from, before, past, s = 0) => { for (const g of ends.get(key(e, dir)) || []) if (from ? gone(g, e) >= 0 : gone(g, e) > s + (head.room ?? 30)) end(cost + (gone(g, e) - s) * slow(e), long + gone(g, e) - s, before.length ? { from, steps: before } : from, [e, dir], g); add(cost + (e.len - s) * slow(e), e, dir, from, [...before, [e, dir]], long + e.len - s, past); };
+  enter(0, 0, head.e, head.dir, null, [], (head.past || []).slice(-3), head.s); for (let n = 0; fit.a.length && n < limit; n++) {
+    const [, v] = fit.pop(); if (v.g) { const steps = []; for (let q = v; q; q = q.from) steps.unshift(...q.steps); return { steps, s1: v.g.s, long: v.long, goal: v.g }; } if (v.cost > best.get(v.k)) continue;
+    for (const t of turns(v.e, v.dir, v.past)) { if (!v.from && head.fits && !head.fits(t)) continue; let cost = v.cost, long = v.long; for (const [e] of t.slice(0, -1)) { cost += e.len; long += e.len; } const [e, dir] = t.at(-1); if (e === v.e) cost += 900; /* turns back in a dead end: only when there is no other way */ if (e.drive) enter(cost, long, e, dir, v, t.slice(0, -1), then(v.past, [[v.e, v.dir], ...t.slice(0, -1)])); }
   } return null;
 }
 const span = ({ steps, s0, s1 }, i) => { const [e, dir] = steps[i]; return [e, dir, i ? (dir > 0 ? 0 : e.len) : s0, i === steps.length - 1 ? s1 : dir > 0 ? e.len : 0]; };
+/** The way of the player's car: by the turns that are allowed, from whichever end of his street is the better one to leave by. From the very street he is in to the very street he wants; where no way leads out of the one or into the other, from or to the nearest that has one. */
+export function drive(from, to) {
+  reach(); const dirs = e => e.one ? [1] : [1, -1], leaves = e => dirs(e).some(d => !blind().has(e.id * 2 + (d > 0 ? 1 : 0))), pick = (p, ok) => { const a = nearest(p.x, p.z, e => e.drive), b = a.e && ok(a.e) ? a : nearest(p.x, p.z, e => e.drive && ok(e)); return (a.e === b.e ? [a] : [a, b]).filter(q => q.e); }, A = pick(from, leaves), Z = pick(to, reachable);
+  for (const b of Z) for (const a of A) {
+    if (a.e === b.e && (b.s >= a.s || !a.e.one)) return { steps: [[a.e, b.s >= a.s ? 1 : -1]], s0: a.s, s1: b.s }; /* in the same street; behind him in a one-way street is all the way round */ const q = along(b.e, b.s), ends = dirs(b.e).map(dir => ({ e: b.e, dir, s: b.s, cost: 0, x: q.x, z: q.z }));
+    const l = dirs(a.e).map(dir => course({ e: a.e, dir, s: dir > 0 ? a.s : a.e.len - a.s }, ends, turns, reachable(b.e) ? 30000 : 1500 /* only from close by */)).filter(Boolean).sort((p, q) => p.long - q.long); if (l.length) return { steps: l[0].steps, s0: a.s, s1: l[0].s1 };
+  } return null;
+}
 /** The line on the map and for the bot: [[x, z], ...] on the right side of the street. `against` is set when no legal way exists. */
 export function route(from, to, walk = false) {
-  const r = find(from, to, walk); if (!r) return walk ? [] : Object.assign(route(from, to, true), { against: true }); const out = [];
+  const r = walk ? find(from, to, true) : drive(from, to); if (!r) return walk ? [] : Object.assign(route(from, to, true), { against: true }); const out = [];
   r.steps.forEach((_, i) => { const [e, dir, a, b] = span(r, i), n = Math.max(1, Math.ceil(Math.abs(b - a) / 5)); for (let k = 0; k <= n; k++) { const q = along(e, a + (b - a) * k / n); if (dir < 0) q.a += Math.PI; const p = side(q, e.one ? 0 : Math.min(2.6, e.w / 4)); out.push([p.x, p.z]); } }); return out;
 }
 /** May one stand at this point, r metres clear of everything? And go straight from one point to another? A fence is thinner than a step, so the way is looked at every 80 cm. */
