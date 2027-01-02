@@ -1,0 +1,2 @@
+// SPOTS='[{"p":[0,5,0],"t":[0,3,-1],"fov":40}]' node tools/shot.mjs OUT tools/spot.mjs 1280x720 step     looks at any place from anywhere, without the words
+export default async ({ run, shot, sleep, log }) => { for (let k = 0; k < 600 && await run('SWALLOW.mode') !== 'step'; k++) await sleep(100); await sleep(400); await run(`document.getElementById('hud').style.display='none'`); let i = 0; for (const c of JSON.parse(process.env.SPOTS)) { await run(`SWALLOW.at(${c.at || 20}, { seed: 2, smear: 0, cam: ${JSON.stringify(c)} })`); await sleep(150); await shot('s' + i++); } };

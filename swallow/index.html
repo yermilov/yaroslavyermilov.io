@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Прилетіла ластівочка</title>
+<meta name="claude:search" content="Гра про ластівку, що гніздиться під дахом сільської зупинки">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { color-scheme: dark; --ink: #f7f3ea; --dark: #10241b; --shade: rgb(15 24 19 / .72); --line: rgb(247 243 234 / .30); --pen: #f08a3c; --beak: #f3b52e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2a2e; color: var(--ink); font: 1rem/1.4 ui-serif, Georgia, 'Times New Roman', serif; -webkit-text-size-adjust: 100%; }
+  body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
+  [hidden] { display: none !important; }
+  #photo, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #photo { object-fit: cover; object-position: 50% 40%; }
+  canvas { opacity: 0; transition: opacity .5s ease; outline: 0; } .live:not(.held):not(.ended) canvas { touch-action: none; overscroll-behavior: none; } /* on the menu, in a pause and at the end a finger scrolls the page around the frame */
+  .live canvas { opacity: 1; } .bad canvas { display: none; }
+  .live.mouse:not(.held):not(.ended) canvas { cursor: none; }
+  button { font: inherit; color: var(--ink); cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+  .main { min-height: 48px; padding: .5rem 1.3rem; font-size: 1.15rem; background: var(--ink); color: var(--dark); border: 0; border-radius: 2px; }
+  .main:hover { background: var(--pen); } .less { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); } .less:hover { color: var(--dark); } .row { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .hand, .touch .keys { display: none; } .touch .hand { display: inline; }
+  h1, h2 { margin: 0; font-weight: 400; line-height: 1.08; text-wrap: balance; } p { margin: 0; text-wrap: pretty; }
+
+  #gate { position: absolute; inset: auto 0 0; max-height: 100%; padding: 6rem max(1.4rem, env(safe-area-inset-right)) 1.4rem max(1.4rem, env(safe-area-inset-left)); display: grid; justify-items: start; gap: .7rem; background: linear-gradient(transparent, rgb(15 20 16 / .62) 32%, rgb(15 20 16 / .90)); }
+  #gate h1 { font-size: clamp(2rem, 6.4vw, 3.6rem); } #gate p { max-width: 36rem; } #how { color: rgb(247 243 234 / .84); font-size: .95rem; }
+  .live #gate { display: none; } .busy #go, .busy #how, .busy #what, .bad #how, .bad #what { display: none; }
+  #note:empty { display: none; } #bar { display: none; width: min(20rem, 100%); height: 2px; background: var(--line); } #bar i { display: block; height: 100%; width: 0; background: var(--pen); transition: width .3s ease; } .busy #bar { display: block; }
+
+  #hud { display: none; position: absolute; inset: 0; pointer-events: none; } .live #hud { display: block; } .ended #hud, .bad #hud { display: none; }
+  #top { position: absolute; left: .7rem; top: .7rem; display: flex; align-items: center; gap: .9rem; padding: .4rem .8rem .4rem .6rem; background: var(--shade); border-radius: 3px; }
+  #sky { position: relative; width: 104px; height: 34px; overflow: hidden; border-bottom: 1.5px solid var(--ink); } #sky::before { content: ''; position: absolute; left: 10px; top: 10px; width: 84px; height: 40px; border-top: 1px dashed var(--line); border-radius: 60% 40% 0 0 / 40% 100% 0 0; }
+  #sun { position: absolute; left: 0; top: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--pen); } .late #sun { background: #ff6236; } .late { border-color: #ff6236 !important; }
+  #brood, #eB { display: flex; gap: .35rem; } #brood i, #eB i { position: relative; width: 24px; height: 24px; border-radius: 50% 50% 46% 46%; background: #3a3f3d; overflow: hidden; }
+  #brood i::before, #eB i::before { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--full, 0) * 100%); background: #8a5a2c; }
+  #brood i::after, #eB i::after { content: ''; position: absolute; left: 5px; top: 8px; width: 14px; height: 11px; border-radius: 50%; border: 3px solid var(--beak); background: #b4341c; }
+  #brood i.fed::after, #eB i.fed::after { height: 0; top: 13px; border-width: 0 0 3px; background: none; border-radius: 0; } #eB i.fed::before { height: 100%; } #brood i.fed, #eB i.fed { background: #8a5a2c; }
+  #tools { position: absolute; right: .7rem; top: .7rem; display: flex; gap: .4rem; pointer-events: auto; } #tools button { width: 44px; height: 44px; padding: 0; background: var(--shade); border: 0; border-radius: 3px; display: grid; place-items: center; } #tools button:hover { color: var(--pen); } #bSound[aria-pressed=true] path:last-child { display: none; }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #low { position: absolute; left: 50%; bottom: .8rem; transform: translateX(-50%); display: grid; gap: .4rem; padding: .5rem .8rem .55rem; background: var(--shade); border-radius: 3px; }
+  #beak { display: flex; align-items: center; gap: 4px; height: 14px; } #beak i { width: 7px; height: 7px; border-radius: 50%; background: rgb(247 243 234 / .24); transition: transform .15s; } #beak i.on { background: var(--beak); transform: scale(1.35); } #beak i:nth-child(8), #beak i:nth-child(12) { margin-right: 7px; }
+  #plus { position: absolute; left: calc(100% + .5rem); top: .15rem; font-size: 1.3rem; line-height: 1.5rem; color: var(--beak); text-shadow: 0 1px 5px rgb(0 0 0 / .9); }
+  #power { height: 3px; background: var(--line); } #power::before { content: ''; display: block; height: 100%; width: calc(var(--p, 1) * 100%); background: var(--ink); } .tired #power::before { background: #ff6236; }
+  #pop { position: absolute; left: 50%; top: 21%; transform: translate(-50%, 8px); text-align: center; opacity: 0; transition: opacity .2s, transform .3s; text-shadow: 0 1px 3px rgb(0 0 0 / .85), 0 0 18px rgb(0 0 0 / .6); width: max-content; max-width: 90%; } #pop.on { opacity: 1; transform: translate(-50%, 0); } #pop1 { font-size: 1.7rem; line-height: 1.15; } #pop2 { font-size: 1.02rem; }
+  #hint { position: absolute; left: 50%; bottom: 4.6rem; transform: translateX(-50%); width: max-content; max-width: min(33rem, 92%); padding: .45rem .85rem; background: var(--shade); border-radius: 3px; text-align: center; opacity: 0; transition: opacity .3s; text-wrap: balance; } #hint.on { opacity: 1; }
+  .mark { position: absolute; left: 0; top: 0; width: 0; height: 0; } .mark b { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; } .mark s { display: none; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; transform: rotate(var(--turn, 0deg)) translateY(-19px); } .mark s::before { content: ''; position: absolute; inset: 0; background: currentColor; clip-path: polygon(50% 0, 100% 90%, 50% 66%, 0 90%); } .mark.out s { display: block; }
+  #mNest { color: var(--beak); } #mNest b { border: 4px solid var(--beak); background: #b4341c; box-shadow: 0 0 0 2px rgb(15 24 19 / .75); } #mNest.call b { animation: call .5s ease-in-out infinite alternate; } @keyframes call { to { transform: scale(1.45); } }
+  #mFood { color: #ffe9b0; } #mFood b { left: -5px; top: -5px; width: 10px; height: 10px; background: #ffe9b0; box-shadow: 0 0 0 2px rgb(15 24 19 / .6), 0 0 12px #ffc34d; } #mFood:not(.out) { opacity: 0; }
+  #aim { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 50%; box-shadow: 0 0 0 1px rgb(15 24 19 / .5), inset 0 0 0 1px rgb(15 24 19 / .5); opacity: 0; }
+  #ring { display: none; position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: 1rem; width: 84px; height: 84px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--shade) 88%, transparent 89%), conic-gradient(var(--ink) calc(var(--p, 1) * 360deg), var(--line) 0); pointer-events: auto; touch-action: none; place-items: center; } .touch #ring { display: grid; } .touch #power { display: none; } .tired #ring { color: #ff6236; }
+  #knob { position: absolute; left: 0; top: 0; width: 0; height: 0; } #knob::before { content: ''; position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border: 2px solid var(--line); border-radius: 50%; } #knob i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: rgb(247 243 234 / .5); }
+
+  .card { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; padding: .8rem; } .card > div { display: grid; justify-items: start; gap: .75rem; width: min(27rem, 100%); padding: 1.3rem 1.5rem 1.5rem; background: rgb(15 24 19 / .86); border-radius: 3px; } .card h2 { font-size: 2rem; } #hold { background: rgb(15 20 16 / .35); } #hold p { font-size: .95rem; color: rgb(247 243 234 / .84); }
+  #end { place-items: safe end start; } #eB i { width: 34px; height: 34px; } #eB i::after { left: 9px; top: 12px; width: 16px; height: 13px; } #eB i.fed::after { top: 19px; } #eS { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; align-items: baseline; } #eN { font-size: 1.9rem; line-height: 1; }
+  @media (max-width: 560px) { #top { gap: .6rem; padding: .35rem .5rem; } #sky { transform: scale(.82); transform-origin: 0 60%; margin-right: -18px; } #brood i { width: 20px; height: 20px; } #brood i::after { left: 4px; top: 6px; width: 12px; height: 10px; } #brood i.fed::after { top: 11px; } .touch #low { left: .7rem; transform: none; } .touch #hint { bottom: 7rem; } #beak { gap: 3px; } #pop1 { font-size: 1.4rem; } }
+  @media (max-height: 430px) { #gate { padding-top: 1.6rem; gap: .45rem; } #gate h1 { font-size: 1.7rem; } #gate p { font-size: .92rem; max-width: 46rem; line-height: 1.3; } #how { font-size: .86rem !important; } #hint { bottom: 3.7rem; font-size: .92rem; } .touch #hint { left: 14.8rem; right: 6.4rem; bottom: .5rem; width: auto; max-width: none; transform: none; font-size: .86rem; line-height: 1.25; padding: .35rem .6rem; } #pop { top: 24%; } #pop1 { font-size: 1.35rem; } #pop2 { font-size: .92rem; } .card > div { gap: .45rem; padding: .8rem 1.1rem 1rem; } .card h2 { font-size: 1.45rem; } #low { bottom: .5rem; } #ring { width: 72px; height: 72px; bottom: .7rem; } .main { min-height: 44px; padding: .35rem 1.1rem; font-size: 1.05rem; } }
+  @media (max-height: 430px) { .touch #low { left: .7rem; transform: none; } }
+  @media (max-width: 380px) { #tools { flex-direction: column; } }
+  .held #hint, .held #pop, .held .mark { visibility: hidden; }
+  @media (max-height: 300px) { #pop, #pop.on { left: .7rem; top: auto; bottom: 3.5rem; transform: none; text-align: left; } }
+  @media (max-height: 235px) { #eP { display: none; } .card { padding: .3rem; } .card > div { gap: .3rem; padding: .5rem 1rem .6rem; } #eB i { width: 24px; height: 24px; } #eB i::after { left: 5px; top: 8px; width: 14px; height: 11px; } #eB i.fed::after { top: 13px; } #gate { padding-top: .6rem; } #gate h1 { font-size: 1.4rem; } }
+  @media (prefers-reduced-motion: reduce) { canvas, #bar i, #pop, #hint, #beak i { transition: none; } #mNest.call b { animation: none; } }
+</style>
+</head>
+<body>
+<picture><source media="(max-aspect-ratio: 1/1)" srcset="poster-tall.jpg"><img id="photo" src="poster-wide.jpg" alt=""></picture>
+<canvas tabindex="-1" role="application" data-label="Політ ластівки довкола зупинки|A swallow's flight around the bus stop"></canvas>
+<div id="hud">
+  <div id="top"><div id="sky" role="img"><i id="sun"></i></div><div id="brood" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+  <div class="mark" id="mFood" hidden><s></s><b></b></div><div class="mark" id="mNest" hidden><s></s><b></b></div>
+  <div id="pop" role="status"><div id="pop1"></div><div id="pop2"></div></div><div id="hint" role="status"></div>
+  <div id="low"><div id="beak" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="power"></div><div id="plus"></div></div>
+  <div id="knob" hidden><i></i></div><div id="aim"></div>
+  <button id="ring" type="button" data-label="Скласти крила|Fold the wings"><svg width="46" height="46" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1.5c1 1.6 1.3 3.6 1.2 6 3.8 1 6.3 5 6.8 11.5-2.3-3.4-4.3-5-6.6-5.2l2.3 8.7L12 17l-3.7 5.5 2.3-8.7C8.300 14 6.300 15.600 4 19c.5-6.500 3-10.500 6.800-11.500-.1-2.400.2-4.400 1.200-6z"/></svg></button>
+  <div id="tools"><button id="bSound" type="button" aria-pressed="false" data-label="Без звуку|Mute"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg></button><button id="bPause" type="button" data-label="Пауза|Pause"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+</div>
+<div id="gate">
+  <h1 data-en="The Little Swallow">Прилетіла ластівочка</h1>
+  <p id="what" data-en="Four chicks are waiting under the roof of a village bus stop, and the sun is about to set. Catch midges, carry a full beak home, and Shchedryk will play along.">Під дахом сільської зупинки чекають четверо пташенят, а сонце вже сідає. Лови мошку, неси додому повний дзьоб, і заграє «Щедрик».</p>
+  <p id="how"><span class="keys" data-en="Steer with the mouse or the arrows. Hold Space to fold your wings and speed up.">Веди мишкою або стрілками. Тримай пробіл, щоб скласти крила й розігнатися.</span><span class="hand" data-en="Drag a finger to steer. Hold the button to fold your wings and speed up.">Веди пальцем по екрану. Тримай кнопку, щоб скласти крила й розігнатися.</span></p>
+  <button id="go" class="main" type="button" data-en="Fly">Летіти</button><p id="note" role="status"></p><div id="bar"><i></i></div>
+</div>
+<div id="hold" class="card" hidden><div><h2 data-en="Resting on the wire">Перепочинок на дроті</h2><p class="keys" data-en="P pauses, R starts over, M turns the sound off.">P ставить на паузу, R починає спочатку, M вимикає звук.</p><div class="row"><button id="goon" class="main" type="button" data-en="Fly on">Летіти далі</button><button id="anew" class="main less" type="button" data-en="Start over">Спочатку</button></div></div></div>
+<div id="end" class="card" hidden><div><h2 id="eH"></h2><div id="eB" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="eP"></p><div id="eS"><span><span id="eN"></span> <span id="eU"></span></span><span id="eM"></span><span id="eR"></span></div><button id="again" class="main" type="button" data-en="Once more">Ще раз</button></div></div>
+<script src="scene.js"></script>
+</body>
+</html>

@@ -4543,7 +4543,7 @@ vec4 shadeStd(vec3 P,vec3 N,vec3 Ng,vec3 V,vec3 alb,float rough,float metal,floa
     float fold(float x){ float u=mod(x+2.85,1.35)/.675; return 2.5+.45*(u<1.?u:2.-u); }
     void main(){ ivec2 g=ivec2(gl_FragCoord.xy); vec3 ci=vec3(g.x%${ei[0]},g.x/${ei[0]},g.y%${ei[2]}); int dr=g.y/${ei[2]}; vec3 P=vec3(${n[0]},${n[1]},${n[2]})+(ci+.5)*${.1};
       vec3 N=dr==0?vec3(1,0,0):dr==1?vec3(-1,0,0):dr==2?vec3(0,1,0):dr==3?vec3(0,-1,0):dr==4?vec3(0,0,1):vec3(0,0,-1);
-      bool in_=P.y<-.0||(P.x>${Sn.x0}&&P.x<${Sn.x1}&&P.z>${Sn.z0}&&P.z<0.&&P.y<2.8&&length(P.yz-vec2(1.45,-1.1))>.45)||(P.z>${Xs.z0}&&P.z<${Xs.z1}&&abs(P.x)<2.5&&P.y<2.8)||(P.x>${Ie.x0}&&P.x<${Ie.x1}&&P.z>${Ie.zb}&&P.y<2.6&&P.z<mix(.04,-1.12,P.y/2.62))||(P.x>-2.85&&P.x<3.&&P.z>-2.5&&P.z<.6&&P.y>fold(P.x)&&P.y<fold(P.x)+.145);
+      bool in_=P.y<-.0||(P.x>${Sn.x0}&&P.x<${Sn.x1}&&P.z>${Sn.z0}&&P.z<0.&&P.y<2.8&&length(P.yz-vec2(1.45,-1.1))>.45)||(P.z>${Xs.z0}&&P.z<${Xs.z1}&&abs(P.x)<2.5&&P.y<fold(P.x)+.1)||(P.x>${Ie.x0}&&P.x<${Ie.x1}&&P.z>${Ie.zb}&&P.y<2.6&&P.z<mix(.04,-1.12,P.y/2.62))||(P.x>-2.85&&P.x<3.&&P.z>-2.5&&P.z<.6&&P.y>fold(P.x)&&P.y<fold(P.x)+.145);
       if(in_){ gl_FragColor=vec4(0.); return; }
       vec3 S=vec3(0.); for(int i=0;i<NS;i++){ vec2 r=fract(vec2(float(i)*.7548776662+.31,(float(i)+.5)/float(NS))); vec3 o=P,d=cosD(N,r),th=vec3(1.),L=vec3(0.);
         for(int b=0;b<3;b++){ vec3 n,a; float t=trace(o,d,n,a); if(t>1e8){ L+=th*sky(d); break; } o+=d*t+n*.004; th*=a; float nl=dot(n,uSun); if(nl>0.&&!occ(o,uSun)) L+=th*uSunCol*nl; if(b==2){ L+=th*vec3(.09,.085,.09); break; } vec3 q=h33(vec3(float(i),float(b),5.)); d=cosD(n,q.xy); }

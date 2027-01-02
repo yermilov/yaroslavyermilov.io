@@ -1,0 +1,19 @@
+---
+/**
+ * The Little Swallow: a Tier-3 game, framed by GameFrame.
+ *
+ * public/lab/swallow/index.html is build output, one self-contained file: do not edit it by hand.
+ * Its source is `swallow/` at the root of this repo (`node tools/pack.mjs` writes the file).
+ * `?lang=en` switches the game to English.
+ */
+import GameFrame from '@components/lab/GameFrame.astro';
+
+interface Props {
+  locale: 'en' | 'ua';
+}
+
+const { locale } = Astro.props;
+const title = locale === 'ua' ? 'Гра «Прилетіла ластівочка»' : 'Game: The Little Swallow';
+---
+
+<GameFrame src={`/lab/swallow/index.html?lang=${locale}`} title={title} background="#1a211b" />

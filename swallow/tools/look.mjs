@@ -1,0 +1,3 @@
+// AT="2 45" SEED=2 node tools/shot.mjs OUT tools/look.mjs 1280x720 step     pictures by the second, flown by the bot
+export default async ({ run, shot, log, sleep }) => { for (let k = 0; k < 600 && await run('SWALLOW.mode') !== 'step'; k++) { await sleep(100); if (await run('SWALLOW.mode') === 'bad') throw Error('did not start'); } log(await run('JSON.stringify(SWALLOW.stage?.took)')); await sleep(700);
+  for (const t of (process.env.AT || '3 12 27 40 55 70 85 98').split(' ')) { log(t, JSON.stringify(await run(`SWALLOW.at(${t}, { seed: ${process.env.SEED || 2}, skill: ${process.env.SKILL || 1} })`))); await sleep(120); await shot('t' + t.padStart(3, '0')); } };
