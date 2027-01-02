@@ -2,7 +2,7 @@
   "name": "swallow",
   "private": true,
   "type": "module",
-  "description": "The Little Swallow, a game made from /lab/bus-stop/. Not a workspace package: npm ci here, never pnpm.",
+  "description": "The Little Swallow, a game in the scene of SCENE.md. Not a workspace package: npm ci here, never pnpm.",
   "scripts": {
     "pack": "node tools/pack.mjs"
   },

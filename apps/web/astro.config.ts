@@ -55,6 +55,8 @@ const sectionRedirects = Object.fromEntries(
     [`/${l}/conference-kit`, `/${l}/writing-talking/kit/`],
     // check-network moved from the lab to the blog (2026-07-19) — keep the old lab URL alive.
     [`/${l}/lab/check-network`, `/${l}/blog/check-network/`],
+    // The walk-round bus stop scene left the lab (2027-01-02); the game made from it stays.
+    [`/${l}/lab/bus-stop`, `/${l}/lab/swallow/`],
   ]),
 );
 

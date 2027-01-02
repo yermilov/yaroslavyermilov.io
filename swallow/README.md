@@ -1,7 +1,7 @@
 # Прилетіла ластівочка / The Little Swallow
 
 Source of the game in the lab [/ua/lab/swallow/](https://yaroslavyermilov.io/ua/lab/swallow/). It is made from the
-bus stop after rain (`../bus-stop/`, the place in metres is `../bus-stop/SCENE.md`), with three.js and no models,
+bus stop after rain (the place in metres is `SCENE.md`), with three.js and no models,
 photographs or recorded sounds. A swallow has 100 seconds before the sun sets: catch midges, carry them to four chicks
 under the folded roof. Open wings are slow and turn sharply, folded wings are fast and turn wide and tire the bird; the
 fuller the beak one brings home, the bigger the bonus; concrete, stems and cars spill half of it. Every midge plays the
@@ -38,4 +38,4 @@ node tools/shot.mjs OUT tools/listen.mjs 640x360 q=phone                        
 | `src/stage.js` | builds the scene in steps, draws it, keeps the pace, the mirror in the puddle |
 | `src/main.js`, `index.html` | keys, mouse, fingers, words, pause, end; `window.SWALLOW` for the tests |
 | `src/sound.js` | everything heard |
-| the rest of `src/` | the bus stop itself: sky, light, concrete, mosaic, ground, plants. Copies of `../bus-stop/src/`, several of them changed for the flight (`diff -r` shows where): a fix to the place belongs in both |
+| the rest of `src/` | the bus stop itself: sky, light, concrete, mosaic, ground, plants. They came from a scene one could walk round, a lab page until 2027-01-02; its source is in git at `638b247:bus-stop/` |
