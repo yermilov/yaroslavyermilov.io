@@ -37,9 +37,9 @@ export class Air {
   send() { this.set({ hour: this.hour, sky: this.sky }); this.told = ''; }
   show(v = this.box.hidden) { this.box.hidden = !v; $('#now').setAttribute('aria-expanded', String(v)); }
   /** Every few frames: the chip and, if open, the panel. */
-  draw(clock, w, dark, live) {
-    const k = named(w), T0 = Math.round(w.temp), s = `${hhmm(clock.h)}|${k}|${T0}|${dark}|${this.hour === null}|${this.sky}|${live}`; if (s === this.told) return; this.told = s; put($('#now b'), hhmm(clock.h)); const i = `${k}${dark}`; if (this.i !== i) { this.i = i; $('#now i').innerHTML = icon(k, dark); } put($('#now span'), degrees(T0)); $('#now').setAttribute('aria-label', `${t('air')}: ${hhmm(clock.h)}, ${t('w_' + k)}, ${T0}°`); $('#now').title = t('air');
-    if (document.activeElement !== $('#hour')) $('#hour').value = clock.h; put($('#hm'), hhmm(clock.h)); const own = this.hour !== null || this.sky; put($('#src'), own ? t('own') : live ? t('live') : t('guess')); for (const b of $('#skies').children) b.setAttribute('aria-pressed', String(own ? this.sky === b.dataset.k : b.dataset.k === 'now'));
+  draw(clock, w, dark, live, later = 0) {
+    const k = named(w), T0 = Math.round(w.temp), s = `${hhmm(clock.h)}|${k}|${T0}|${dark}|${this.hour === null}|${this.sky}|${live}|${!!later}`; if (s === this.told) return; this.told = s; put($('#now b'), hhmm(clock.h)); const i = `${k}${dark}`; if (this.i !== i) { this.i = i; $('#now i').innerHTML = icon(k, dark); } put($('#now span'), degrees(T0)); $('#now').setAttribute('aria-label', `${t('air')}: ${hhmm(clock.h)}, ${t('w_' + k)}, ${T0}°`); $('#now').title = t('air');
+    if (document.activeElement !== $('#hour')) $('#hour').value = clock.h; put($('#hm'), hhmm(clock.h)); const own = this.hour !== null || this.sky || later; put($('#src'), own ? t('own') : live ? t('live') : t('guess')); for (const b of $('#skies').children) b.setAttribute('aria-pressed', String(own ? this.sky === b.dataset.k : b.dataset.k === 'now'));
   }
 }
 

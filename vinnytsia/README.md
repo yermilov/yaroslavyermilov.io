@@ -38,7 +38,8 @@ node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # int
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 PHOTOS=DIR node tools/photo.mjs cathedral OUT                               # the game from where photographs of a finished place were taken, beside them (PLACES.md)
 DAY=rain+snow ONLY=soborna,drive node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step          # pictures by weather and place
-TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH. PART=phone and PART=map do the same for the apps on the phone, ONLY=riding one screen of them, ONLY=keys the list of keys in the menu (with a mouse only)
+node tools/shot.mjs $G OUT tools/toys.mjs 1280x720                          # the toys with real keys: pigeons, the ball, a bench and the day that runs, snowballs, a sled; also TOUCH=1 390x700 lang=en and 350x556. PART=birds|ball|bench|snow|sled plays one
+TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH. PART=phone and PART=map do the same for the apps on the phone, PART=toys on a bench and on a sled, ONLY=riding one screen of them, ONLY=keys the list of keys in the menu (with a mouse only)
 LIMIT=500 TO=DIR node tools/shot.mjs $G OUT tools/pictures.mjs 960x600 'step&at=2026-07-11T12:00Z'   # the pictures of the phone (`pics/`), photographed in the game itself
 LIMIT=560 node tools/shot.mjs $G OUT tools/folk.mjs 1280x720                # the baker's morning: door, stop, tram, counter, «Як дорога?»; also TOUCH=1 LANG_=en
 node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame, street, cathedral, river, bridge, station and the four rooms; run it alone. ONLY=cafe, DAY='12,{like:"clear"}'
@@ -72,6 +73,7 @@ COLD=1 LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-1
 | `src/wagons.js` | what the trains look like and how they light the way |
 | `src/site.js`, `station.js` | the kit all landmarks are built from; the station: house, porch, stairs, platforms, roofs |
 | `src/toys.js`, `toybox.js` | swings (where they stand: `swingsOf` in `world.js`) and skipping stones: the rules; their picture. The rings on the water are in `post.js` |
+| `src/bench.js`, `snow.js`, `hill.js`, `hills.js`, `ball.js`, `pigeons.js`, `playbox.js` | sitting on a bench and the clock that runs there; snowballs and sleds; what a hill is and the list of them; the ball; the pigeons: the rules; the picture of them all |
 | `src/bag.js` | what the player carries and what can be done with it: the rules; their panel is in `panel.js`, the hand in `people.js` |
 | `src/taxi.js` | the taxi the player calls: where it may stop, how it comes, waits, drives and gets out of a jam |
 | `src/phone.js`, `uklon.js`, `maps.js`, `glyphs.js`, `dom.js` | the phone and its home screen; the taxi app; the map app with its search; their signs and colours; small tools for making a screen |
@@ -656,6 +658,21 @@ The panel is squares with pictures, all drawn in `src/icons.js`; words are only 
 New goods need a line in `GOODS`, a picture in `ART` of `src/icons.js`, one in `USES` (the verb, how many bites, what is seen in the hand instead of the paper bag: `PIECES` in
 `people.js`) and one in `TASTE`, or pages in `READ`, all in `src/goods.js`; `check.mjs "everything one buys"` uses up every one of them.
 The rules are `src/bag.js`; an umbrella has no effect on them but that it fills the hand.
+
+## Toys: a ball, pigeons, snow and a bench
+
+Things to do with no points and no end. `toys.js` holds them all: `gather` brings near what stands around the player, `near` offers a thing
+one stands at, `idle` what the button does when there is nothing at hand (a snowball, crumbs, a stone). They have dice of their own
+(`toys.rand`), so that a snowball does not change the traffic the checks replay.
+
+- **A ball** lies on each sports ground of the map that is level, free and at least 11 m wide (`pitchesOf` in `world.js`). The ground is real, the goals are ours.
+- **Pigeons** live on the paved squares by day (`flocksOf`) and sleep at night. Bread in the hand brings them, running drives them up.
+- **Snowballs** and **sleds** are there only while snow lies: `white` in `snow.js` is the same number the picture has. Nobody typed in the hills:
+  `node tools/hills.mjs` finds them, and it has to run again after the heights, houses or streets were baked anew.
+- **On a bench** the clock runs 720 times faster while the button is held. `game.later` keeps how far it ran; «now» in the panel of the hour
+  sets it back. The map knows where a bench stands and not where it looks: `outlook` turns it to the path, as a guess.
+
+`ONLY=ball,kick,goal,birds,crumbs,flock,bench` of `tools/look.mjs` shows them in summer, `DAY=winter ONLY=sled,sledplay,scoop,mark,laugh` in the snow.
 
 ## The voices
 

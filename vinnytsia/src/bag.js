@@ -5,6 +5,8 @@ import { READ, USES } from './goods.js';
 export const LIFT = 1.2, BITE = .5;
 const DT = 1 / 60;
 const ease = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** Both hands hold on: to a swing, to a sled. On a bench they are free, as at a table. */
+const tied = m => m.on && m.on.kind !== 'bench';
 export const UMBRELLA = { key: 'umbrella', name: ['Парасолька', 'Umbrella'], verb: 'open', left: 0, all: 0 };
 
 export class Bag {
@@ -21,15 +23,17 @@ export class Bag {
   stop() { this.act = null; const h = this.hand; if (h?.all && !h.left) this.hand = null; }
   /** Does with a thing what one does with it. Without a name: with the one in the hand. */
   use(it = this.hand) {
-    const { g } = this, m = g.me; if (!it || this.act || !this.list.includes(it)) return; if (g.ride || m.on || m.fall || m.swim) return g.say('busy');
+    const { g } = this, m = g.me; if (!it || this.act || !this.list.includes(it)) return; if (g.ride || tied(m) || m.fall || m.swim) return g.say('busy');
     if (it.verb === 'open') { if (this.open) return this.take(null); if (g.hall) return g.say('indoors'); this.take(it); this.open = true; return g.say('umbrella', this.here({ open: true })); }
     this.take(it); this.act = { it, t: 0, done: false }; if (it.verb === 'read') g.say('read', this.here({ it }));
   }
+  /** A piece of the bread in the hand for the pigeons. False when there is none. */
+  crumble() { const h = this.hand; if (!h || this.act || h.verb !== 'eat' || !h.left) return false; h.left--; if (!h.left) { this.list.splice(this.list.indexOf(h), 1); this.hand = null; } return true; }
   fold() { this.open = false; this.g.say('umbrella', this.here({ open: false })); }
   /** How high the hand is on its way to the face, 0 to 1. */
   get lift() { const a = this.act; return !a || a.it.verb === 'read' ? 0 : ease(0, .4, a.t) - ease(.8, LIFT, a.t); }
   tick() {
-    const { g } = this, m = g.me; if (g.ride || m.on || m.fall || m.swim) { this.stop(); if (this.open || g.ride || m.swim) this.take(null); } if (this.open && g.hall) this.take(null); // both hands are needed there, and nobody walks into a shop under an open umbrella
+    const { g } = this, m = g.me; if (g.ride || tied(m) || m.fall || m.swim) { this.stop(); if (this.open || g.ride || m.swim) this.take(null); } if (this.open && g.hall) this.take(null); // both hands are needed there, and nobody walks into a shop under an open umbrella
     const a = this.act, [at, end] = a?.it.verb === 'read' ? [.12, .25] : [BITE, LIFT]; /* a page is turned faster than a bite is taken */ if (a) { a.t += DT; if (!a.done && a.t >= at) { a.done = true; this.bite(a.it); } if (a.t >= end) this.stop(); }
     m.hold = this.hand && !this.open ? this.hand.carry : null;
   }

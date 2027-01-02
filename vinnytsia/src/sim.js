@@ -1,7 +1,7 @@
 // The rules: walking, driving, trams, boats, traffic, people and their errands. No picture and no clock of its own:
 // game.step(input) moves everything by 1/60 s. input = { go, turn, run, brake, use, back, look } (look: where the camera faces).
 import { B, HEAD, above, along, clamp, deck, finished, floor, gives, ht, inside, keep, knot, lamp, lane, parted, passes, project, push, rnd, roadAt, setsOut, squareAt, squares, state, touch, tramAt, walk, way, wrap, yule } from './world.js';
-import { SIZE, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
+import { SIZE, boxed, dent, fixed, height, meet, pair, slide, strike, weigh } from './body.js';
 import { course, crossed, cycleway, door, footway, side } from './nav.js';
 import { banned, blind, brink, dirOf, draw, first, headOf, known, lanes, lanesInto, lead, leftward, long, meets, mouth, nook, outlet, outs, reachable, right, streetOf, turn, turns } from './law.js';
 import { around, person, stand, stopNear, trip } from './life.js';
@@ -19,6 +19,7 @@ import { Bag } from './bag.js';
 import { DIDUKH, didukhPosts } from './yard.js';
 import { Taxi } from './taxi.js';
 export { bot, route, side, straightOn, stroll } from './nav.js';
+export { boxed } from './body.js';
 export const DT = 1 / 60;
 /** How deep the feet of a swimmer hang: the water is at 0 and carries whoever has no ground above that. */
 export const FLOAT = 1.35;
@@ -30,13 +31,6 @@ export const LINER = { tram: { L: 3.35, W: 1.12, m: 26000, pace: 11, top: 15.5 }
 export const liner = c => c?.line !== undefined;
 const PACE = { primary: 14, secondary: 12.5, tertiary: 11, unclassified: 9, residential: 8, living_street: 4.5, trunk: 15, motorway: 15, service: 4 };
 const QUIET = ['residential', 'unclassified', 'living_street', 'service'];
-/** Is a circle within a box-shaped body? The way out: { nx, nz, deep } or null. */
-export function boxed(b, x, z, r) {
-  const X = x - b.x, Z = z - b.z, s = sin(b.a), c = cos(b.a), f = X * s + Z * c, o = -X * c + Z * s, F = b.L - .15, W = b.W, df = Math.abs(f) - F, dw = Math.abs(o) - W; if (df > r || dw > r) return null;
-  let nf, no, deep; if (df > 0 && dw > 0) { const l = hyp(df, dw); if (l > r) return null; nf = df / l * Math.sign(f); no = dw / l * Math.sign(o); deep = r - l; } else if (df > dw) { nf = Math.sign(f) || 1; no = 0; deep = r - df; } else { nf = 0; no = Math.sign(o) || 1; deep = r - dw; }
-  return { nx: s * nf - c * no, nz: c * nf + s * no, deep };
-}
-
 /** What stays with a car when it parks, is taken or drives off: its look, its number plate, its dents. */
 const same = c => ({ type: c.type, paint: c.paint, dents: c.dents, look: c.look, tag: c.tag ?? c.id ?? c.x });
 const NONE = { a: 0, b: 0 };
@@ -47,7 +41,7 @@ export const HELD = 240, SCRAPE = 1.2;
 export class Game {
   constructor({ cars = 34, people = 70, seed = 1, now = Date.UTC(2026, 5, 17, 9), sky = SKIES.clear, trams = 2, buses = 1, folk = false, timed = false, at = null, patient = false } = {}) {
     this.patient = patient; /* the page: nobody asks for a way across the city before all of them are known (`study` in law.js), or one frame would do the work of ten */
-    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this); this.toys = new Toys(this); this.bag = new Bag(this); this.taxi = new Taxi(this);
+    this.t = 0; this.seed = seed; this.events = []; this.carried = 0; this.ride = null; this.still = 0; this.ids = 0; this.now = now; this.later = 0; this.rush = false; /* how far the player let the clock run on a bench, milliseconds, and is it running now? */ this.sky = sky; this.clock = clock(now); this.busy = busy(this.clock, sky); this.known = new Map(); this.talk = null; this.hall = null; this.inner = new Guests(this); this.toys = new Toys(this); this.bag = new Bag(this); this.taxi = new Taxi(this);
     const q = this.onRoad(-313, -282), s = at ? { ...at, y: floor(at.x, at.z, ht(at.x, at.z) + 2) } : q; // `at`: where the page lets one begin, { x, z, a }. Without it one begins beside one's car; with it the car waits on the street nearby
     this.me = { x: s.x, z: s.z, y: s.y, a: s.a, v: 0, vy: 0, step: 0, air: false };
     this.trains = []; this.beside_ = null; this.wagons = []; this.horned = new Map(); this.traffic = []; this.loose = []; this.trams = []; this.rolling = []; this.people = []; this.racked = new Set(); this.awake = new Set(); let p; for (let d = 0; d < 80; d += 2) { p = side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, q.e.w / 4 + (q.e.one ? q.e.w / 4 : 0) + 1); if (this.empty(p.x, p.z)) break; } this.loose.push(this.newCar({ type: 1, paint: 4, mine: true, x: p.x, z: p.z, a: q.a }));
@@ -72,7 +66,11 @@ export class Game {
     const m = this.at, far = c => hyp(c.x - m.x, c.z - m.z), old = this.loose.filter(c => c.kind === 'car' && !c.mine && !c.kept && c !== this.ride && far(c) > 60).sort((a, b) => far(b) - far(a)); let extra = this.loose.filter(c => c.kind === 'car').length - 24;
     const go = new Set(); for (const c of old) if (far(c) > 420 || extra > 0) { go.add(c); extra--; } if (go.size) { this.loose = this.loose.filter(c => !go.has(c)); for (const c of go) this.awake.delete(c); }
   }
-  count() { this.racks(); this.clock = clock(this.now + this.t * 1000); this.yule = yule.on = didukhStands(this.clock) && (this.yule || this.vacant()); this.service?.tick(); this.busy = busy(this.clock, this.sky); this.wantCars = this.maxCars && Math.round(this.maxCars * clamp(this.busy.cars, .2, 1)); this.wantPeople = this.maxPeople && Math.round(this.maxPeople * clamp(this.busy.people, .16, 1)); this.cyclists = (this.sky.temp > 6 ? .15 : this.sky.temp > -4 ? .06 : .02) * (1 - .8 * clamp(this.sky.rain || 0, 0, 1)) * (this.sky.snow > .3 ? .4 : 1) * (this.clock.h > 6 && this.clock.h < 22 ? 1 : .3); this.grip = this.sky.cover > .5 || this.sky.snow > .4 ? .42 : this.sky.wet > .3 ? .74 : 1; }
+  /** The clock alone, many times a second while it runs fast (bench.js): what follows the timetable waits until it goes at its own pace again. */
+  glance() { this.clock = clock(this.now + this.t * 1000); this.busy = busy(this.clock, this.sky); }
+  /** The clock was moved on: everybody and everything that lives by it is where the new hour has them. */
+  anew() { if (this.service) this.service.was = null; if (this.folk) this.folk.was = 0; this.count(); }
+  count() { if (this.rush) return this.glance(); this.racks(); this.clock = clock(this.now + this.t * 1000); this.yule = yule.on = didukhStands(this.clock) && (this.yule || this.vacant()); this.service?.tick(); this.busy = busy(this.clock, this.sky); this.wantCars = this.maxCars && Math.round(this.maxCars * clamp(this.busy.cars, .2, 1)); this.wantPeople = this.maxPeople && Math.round(this.maxPeople * clamp(this.busy.people, .16, 1)); this.cyclists = (this.sky.temp > 6 ? .15 : this.sky.temp > -4 ? .06 : .02) * (1 - .8 * clamp(this.sky.rain || 0, 0, 1)) * (this.sky.snow > .3 ? .4 : 1) * (this.clock.h > 6 && this.clock.h < 22 ? 1 : .3); this.grip = this.sky.cover > .5 || this.sky.snow > .4 ? .42 : this.sky.wet > .3 ? .74 : 1; }
 
   /** Is the place of the didukh free? It is put up only then: nobody is caught in the straw, and no car has to be moved out of it. Who stands there at midnight sees it once they step aside. */
   vacant() {
@@ -170,7 +168,7 @@ export class Game {
     for (const c of this.loose) if (level(c) || c.kind === 'boat' && !deck(m.x, m.z)) { /* down to a boat from a high bank, but not from a bridge */ const k = boxed(c, m.x, m.z, 9); take(c, k ? 9 - k.deep : 99, c.kind === 'boat' ? 6 : 1.7); }
     for (const c of this.bodies(m.x, m.z, 6)) if (c.kind === 'parked' && level(c)) { const k = boxed(c, m.x, m.z, 3); take(c, k ? 3 - k.deep : 99, 1.6); }
     for (const t of this.rolling) if (t.v < 3) for (const q of t.body) if (!level(q)) continue; else if (t.kind === 'tram') take(t, hyp(q.x - m.x, q.z - m.z) - 2.5, 3.4); else { const k = boxed(q, m.x, m.z, 3); take(t, k ? 3 - k.deep : 99, 1.9); }
-    const q = this.toys.near(); if (q) take(q.what, q.d, 1.5); if (!best && !m.sit && this.toys.shore()) best = { what: { kind: 'stone' }, d: 9 }; // a stone only when there is nothing else to do here
+    const q = this.toys.near(); if (q) take(q.what, q.d, 1.5); if (!best && !m.sit) { const k = this.toys.idle(); if (k) best = { what: k, d: 9 }; } // a stone, a snowball or crumbs only when there is nothing else to do here
     return best;
   }
   use() {
@@ -183,7 +181,7 @@ export class Game {
       Object.assign(m, out, { v: 0, vy: 0, air: false }); this.ride = null; this.leaveBe(c); return this.say('out', { what: c });
     }
     if (this.talk) return this.endTalk('bye'); if (m.on) return this.toys.off(); const n = this.near(); if (!n) return m.sit ? this.inner.up() : undefined; let c = n.what;
-    if (c.kind === 'person') return this.startTalk(c); if (c.kind === 'seat') return this.inner.down(c); if (c.kind === 'swing') return this.toys.sit(c); if (c.kind === 'stone') return this.toys.throw();
+    if (c.kind === 'person') return this.startTalk(c); if (c.kind === 'seat') return this.inner.down(c); if (c.kind === 'swing') return this.toys.sit(c); if (c.kind === 'stone') return this.toys.throw(); if (c.toy) return c.toy.use(c);
     if (c.kind === 'parked') c = this.unpark(c); c.owner = null;
     if (liner(c)) { c.mine = true; c.hold = 0; c.door = 0; c.idle = 9; } if (c.kind === 'bike') { c.mine = true; c.down = 0; c.v = 0; }
     this.ride = c; this.still = 0; c.drown = 0; m.swim = m.wet = false; this.say('in', { what: c }); if (c.cab) this.taxi.boarded();
@@ -204,7 +202,7 @@ export class Game {
   overboard(c) { for (const [t, o] of [[0, 1], [0, -1], [1.4, 1], [1.4, -1], [-1.4, 1], [-1.4, -1]]) { const w = (c.W + .55) * o, x = c.x + sin(c.a) * t - cos(c.a) * w, z = c.z + cos(c.a) * t + sin(c.a) * w; if (finished(x, z, 3) && !inside(x, z) && !this.solid(x, z, .32, 0, c)) return { x, z, y: .25, a: c.a }; } return null; }
   /** The one way out of every stuck place: back to the nearest street, or to the mooring. */
   rescue(why) {
-    const c = this.ride; if (liner(c)) return; if (c?.cab) { if (this.taxi.state === 'riding' && Math.abs(c.v) < 1 && !c.red && this.taxi.hop()) this.say('back', { why }); return; } this.still = 0; this.me.fall = this.me.on = this.me.leap = this.toys.toss = null;
+    const c = this.ride; if (liner(c)) return; if (c?.cab) { if (this.taxi.state === 'riding' && Math.abs(c.v) < 1 && !c.red && this.taxi.hop()) this.say('back', { why }); return; } this.still = 0; this.toys.clear(); this.me.fall = this.me.leap = null;
     if (c?.kind === 'boat') Object.assign(c, { x: c.home.x, z: c.home.z, a: c.home.a, vx: 0, vz: 0, w: 0 });
     else { const q = this.onRoad(this.at.x, this.at.z); q.lane = { x: q.x, z: q.z }; if (!q.e.one && Math.abs(wrap(q.a - this.at.a)) > 1.6) { const p = side(q, -q.e.w / 2); q.x = p.x; q.z = p.z; q.a += Math.PI; } const more = c ? [0, 7, -7, 14, -14, 21, -21].map(d => ({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d })).filter(p => this.empty(p.x, p.z, c) && roadAt(p.x, p.z).gap < 0) : [side(q, 3), side(q, -3)], p = [...more, q, q.lane].find(p => !inside(p.x, p.z) && this.dry(p.x, p.z, q.y)) || q.lane, y = floor(p.x, p.z, q.y + 1); Object.assign(c || this.me, { x: p.x, z: p.z, y, a: q.a, vy: 0 }, c ? { vx: 0, vz: 0, w: 0, steer: 0, g: y, drown: 0 } : { v: 0 }); }
     this.say(c?.kind === 'boat' ? 'moor' : 'back', { why });
@@ -815,7 +813,7 @@ export class Game {
   startTalk(p) { this.talk = { p, t: this.t }; p.talk = true; const k = this.known.get(p.id); this.known.set(p.id, { uid: p.uid, times: (k?.times || 0) + 1, name: k?.name || false }); this.say('talk', { p, again: !!k }); }
   endTalk(why) { const t = this.talk; if (!t) return; t.p.talk = false; t.p.late = 2; this.talk = null; this.say('talked', { p: t.p, why }); }
   movePeople() {
-    const m = this.at, car = this.ride && this.ride.kind !== 'boat' && !this.ride.cab ? this.ride : null, V = car ? hyp(car.vx ?? 0, car.vz ?? 0) || Math.abs(car.v || 0) : 0; if (this.people.length < this.wantPeople + this.inner.list().length + this.platform.count + (this.folk ? this.folk.out : 0) && this.rand() < .16) this.spawnPerson();
+    const m = this.at, car = this.ride && this.ride.kind !== 'boat' && !this.ride.cab ? this.ride : !this.ride && this.me.on?.kind === 'sled' ? this.me.on : null, V = car ? hyp(car.vx ?? 0, car.vz ?? 0) || Math.abs(car.v || 0) : 0; if (this.people.length < this.wantPeople + this.inner.list().length + this.platform.count + (this.folk ? this.folk.out : 0) && this.rand() < .16) this.spawnPerson();
     for (const p of this.people) {
       p.near = hyp(p.x - m.x, p.z - m.z); p.sx = (p.sx || 0) * .9; p.sz = (p.sz || 0) * .9; /* a push dies away in everybody, also in those who stand, sit or are indoors */ if (p.near > 260 && !p.talk) { p.dead = true; continue; } if (p.fall) { this.tumble(p); continue; } if (p.in) { this.inner.step(p); continue; }
       if (p.gate > 0) { p.gate -= DT / 1.5; p.v = .9; p.x += p.from.nx * .9 * DT; p.z += p.from.nz * .9 * DT; p.step += .9 * DT; p.y = floor(p.x, p.z, p.y + (p.from.down ? 2.2 : .5)) - (p.from.down ? Math.max(0, p.gate) * 1.7 : 0); if (p.gate <= 0) p.gate = 0; continue; }

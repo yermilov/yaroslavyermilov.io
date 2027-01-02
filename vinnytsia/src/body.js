@@ -56,3 +56,9 @@ export function slide(b, dt, grip = 1) {
   const fx = sin(b.a), fz = cos(b.a); let f = b.vx * fx + b.vz * fz, s = -b.vx * fz + b.vz * fx; if (!b.air) { const l = 5.5 * grip * dt, k = 8 * grip * dt; f -= clamp(f, -l, l); s -= clamp(s, -k, k); b.w -= clamp(b.w, -3.4 * grip * dt, 3.4 * grip * dt); b.w *= Math.exp(-dt * 1.2); }
   b.vx = fx * f - fz * s; b.vz = fz * f + fx * s; b.x += b.vx * dt; b.z += b.vz * dt; b.a = wrap(b.a + b.w * dt); b.v = f; b.roll = (b.roll || 0) + f * dt * .3; return Math.abs(f) + Math.abs(s) + Math.abs(b.w) < .02;
 }
+/** Is a circle within a box-shaped body? The way out: { nx, nz, deep } or null. */
+export function boxed(b, x, z, r) {
+  const X = x - b.x, Z = z - b.z, s = Math.sin(b.a), c = Math.cos(b.a), f = X * s + Z * c, o = -X * c + Z * s, F = b.L - .15, W = b.W, df = Math.abs(f) - F, dw = Math.abs(o) - W; if (df > r || dw > r) return null;
+  let nf, no, deep; if (df > 0 && dw > 0) { const l = Math.hypot(df, dw); if (l > r) return null; nf = df / l * Math.sign(f); no = dw / l * Math.sign(o); deep = r - l; } else if (df > dw) { nf = Math.sign(f) || 1; no = 0; deep = r - df; } else { nf = 0; no = Math.sign(o) || 1; deep = r - dw; }
+  return { nx: s * nf - c * no, nz: c * nf + s * no, deep };
+}

@@ -264,21 +264,22 @@ export function addSquare(key, v) {
   const [i, j] = key.split('_').map(Number), T = B.tile, n = T / FINE + 1, s = { key, i, j, x0: i * T, z0: j * T, n, sign: [], ...v, y: heights(v.y, n), cells: new Set(), lamps: [], parked: [], bins: [] };
   squares.set(key, s); slot(i, j, s); s.marks = Object.values(B.marks).filter(m => m.r[0] > s.x0 - 90 && m.r[0] < s.x0 + T + 90 && m.r[1] > s.z0 - 90 && m.r[1] < s.z0 + T + 90);
   s.b = s.b.map(b => { const d = lift(b[0], b[6], b[2], b[7]); return d ? [b[0], b[1], b[2] + d, ...b.slice(3)] : b; }); s.rooms = Array.from({ length: 100 }, () => []); for (const a of [...s.b.map(b => b[0]), ...s.marks.map(m => m.r)]) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 2) { x0 = Math.min(x0, a[i]); x1 = Math.max(x1, a[i]); z0 = Math.min(z0, a[i + 1]); z1 = Math.max(z1, a[i + 1]); } const c = (v, o) => clamp((v - o) / T * 10 | 0, 0, 9); for (let p = c(x0, s.x0); p <= c(x1, s.x0); p++) for (let q = c(z0, s.z0); q <= c(z1, s.z0); q++) s.rooms[p * 10 + q].push([x0, x1, z0, z1, a]); }
-  openRooms(s); for (const p of s.prop) if (p[0] === 'bus') for (const R of ROOMS) { const [u, v] = local(R, p[1], p[2]), o = u - R.door.u; if (v < 0 && v > -9 && Math.abs(o) < 3.8) [p[1], p[2]] = spot(R, R.door.u + (o < 0 ? -3.8 : 3.8), v); } archways(s); s.b.forEach((b, i) => { const a = b[0], n = a.length; for (let k = 0; k < n; k += 2) { const x = a[k], z = a[k + 1], X = a[(k + 2) % n] - x, Z = a[(k + 3) % n] - z, l = Math.hypot(X, Z) || 1; let u = 0; for (const [p, q] of [...holes(s, i, k / 2), [l, l]]) { if (p > u) wall(s, x + X * u / l, z + Z * u / l, x + X * p / l, z + Z * p / l, 1); u = Math.max(u, q); } } });
+  openRooms(s); for (const p of s.prop) if (p[0] === 'bus') for (const R of ROOMS) { const [u, v] = local(R, p[1], p[2]), o = u - R.door.u; if (v < 0 && v > -9 && Math.abs(o) < 3.8) [p[1], p[2]] = spot(R, R.door.u + (o < 0 ? -3.8 : 3.8), v); } archways(s); s.b.forEach((b, i) => { const a = b[0], n = a.length; for (let k = 0; k < n; k += 2) { const x = a[k], z = a[k + 1], X = a[(k + 2) % n] - x, Z = a[(k + 3) % n] - z, l = Math.hypot(X, Z) || 1; let u = 0; for (const [p, q] of [...holes(s, i, k / 2), [l, l]]) { if (p > u) wall(s, x + X * u / l, z + Z * u / l, x + X * p / l, z + Z * p / l, 1, b[1] + b[2]); u = Math.max(u, q); } } });
   for (const m of s.marks) { const a = m.r, n = a.length; if (Math.floor(a[0] / T) === i && Math.floor(a[1] / T) === j) for (let k = 0; k < n; k += 2) wall(s, a[k], a[k + 1], a[(k + 2) % n], a[(k + 3) % n], 1); }
   for (const [[x, z], [X, Z]] of station(B)?.walls || []) if (Math.floor(x / T) === i && Math.floor(z / T) === j) wall(s, x, z, X, Z, 0);
   for (const p of [...YARD.map(l => l.p), ...SHUT]) for (let k = 0; k + 3 < p.length; k += 2) if (Math.floor(p[k] / T) === i && Math.floor(p[k + 1] / T) === j) wall(s, p[k], p[k + 1], p[k + 2], p[k + 3], 0);
-  for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0);
+  for (const f of s.fence) for (let k = 0; k + 3 < f[2].length; k += 2) wall(s, f[2][k], f[2][k + 1], f[2][k + 2], f[2][k + 3], 0, f[1]);
   for (const o of B.art) if (!o.mural && Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) for (const [x, z, r] of footprint(o)) post(s, x, z, r, 'monument');
   if (Math.floor(DIDUKH.x / T) === i && Math.floor(DIDUKH.z / T) === j) for (const [x, z, r] of didukhPosts()) post(s, x, z, r, 'didukh');
   for (const o of BOXES) if (Math.floor(o.x / T) === i && Math.floor(o.z / T) === j) { const c = outline(o); c.forEach(([x, z], k) => wall(s, x, z, ...c[(k + 1) % 4], 0)); }
   for (let k = 0; k < YOUNG.length; k += 3) if (Math.floor(YOUNG[k] / T) === i && Math.floor(YOUNG[k + 1] / T) === j) s.t = [...s.t, ...YOUNG.slice(k, k + 3)];
   for (let k = 0; k < s.t.length; k += 3) post(s, s.t[k], s.t[k + 1], trunk(s.t[k], s.t[k + 1], s.t[k + 2]), 'tree');
   for (const [x, z, r, kind] of B.stand.get(key) || []) post(s, x, z, r, kind);
-  streetThings(s); swingsOf(s); lindens(s);
+  streetThings(s); swingsOf(s); lindens(s); pitchesOf(s); benchesOf(s); flocksOf(s);
   return s;
 }
-const wall = (s, x0, z0, x1, z1, solid) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l > .05) spread(walls, x0, z0, x1, z1, 1.8, [x0, z0, x1, z1, -(z1 - z0) / l, (x1 - x0) / l, l, solid, s.key, solid === 1 ? doorIn(s.key, x0, z0, x1, z1) : null], s); };
+/** `top`: how high it is, for what is thrown at it. A house: above the sea; a fence: above its ground. */
+const wall = (s, x0, z0, x1, z1, solid, top = solid ? 1e3 : 1.8) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l > .05) spread(walls, x0, z0, x1, z1, 1.8, [x0, z0, x1, z1, -(z1 - z0) / l, (x1 - x0) / l, l, solid, s.key, solid === 1 ? doorIn(s.key, x0, z0, x1, z1) : null, top], s); };
 /** The ways under the houses of a square: { b: number of the house, top: height of the ceiling, a: outline, wall: the same exactly at the walls, for the picture, side: for each piece of it the wall of the house it opens, or -1, car: wide enough for one }. */
 function archways(s) {
   s.gates = (s.gate || []).map(([b, top, a0, side, car]) => { const a = [...a0], m = a.length; side.forEach((q, i) => { if (q < 0) return; const j = i * 2, k = (j + 2) % m, X = a0[k] - a0[j], Z = a0[k + 1] - a0[j + 1], l = Math.hypot(X, Z) || 1; for (const e of [j, k]) { a[e] -= Z / l * .08; a[e + 1] += X / l * .08; } }); /* a little out of the wall: no crack is left between the way and the street */ let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 2) { x0 = Math.min(x0, a[i]); x1 = Math.max(x1, a[i]); z0 = Math.min(z0, a[i + 1]); z1 = Math.max(z1, a[i + 1]); } return { b, top, a, wall: a0, side, car, key: s.key, box: [x0, x1, z0, z1] }; });
@@ -340,7 +341,7 @@ function streetThings(s) {
     }
   }
   for (const [x, z, a] of LANTERNS) if (mine(x, z) && !inside(x, z)) { const l = [x, z, a]; l.old = 2; l.post = post(s, x, z, .2, 'lamp', { lamp: l, sq: s }); s.lamps.push(l); }
-  for (const p of s.prop) if (p[0] === 'bin') s.bins.push([p[1], p[2], 0]); else if (p[0] === 'bench' && ht(p[1], p[2]) > .2) { s.bins.push([p[1] + 1.4, p[2], 0]); } else if (p[0] === 'light') { const { to, by, g } = faced(p[1], p[2], p[3]); p[3] = to[0]; p[5] = to; p[6] = g; p[7] = by; const q = kerbside(s, p[1], p[2], p[3], mine); if (!q) { p[0] = 'none'; continue; } [p[1], p[2]] = q; post(s, ...q, .1, 'sign'); }
+  for (const p of s.prop) if (p[0] === 'bin') s.bins.push([p[1], p[2], 0]); else if (p[0] === 'bench' && ht(p[1], p[2]) > .2) { p[3] = outlook(s, p[1], p[2]); s.bins.push([p[1] + Math.cos(p[3]) * 1.4, p[2] - Math.sin(p[3]) * 1.4, 0]); } else if (p[0] === 'light') { const { to, by, g } = faced(p[1], p[2], p[3]); p[3] = to[0]; p[5] = to; p[6] = g; p[7] = by; const q = kerbside(s, p[1], p[2], p[3], mine); if (!q) { p[0] = 'none'; continue; } [p[1], p[2]] = q; post(s, ...q, .1, 'sign'); }
   s.bins = s.bins.filter(([x, z]) => mine(x, z) && !inside(x, z)).map(([x, z, a]) => ({ kind: 'bin', x, z, a, y: ht(x, z) }));
 }
 
@@ -364,6 +365,34 @@ function swingsOf(s) {
     let q = null; for (const [, x, z] of all) { for (const a of [turn + Math.PI / 2, turn]) if (fits(x, z, a)) { q = { x, z, a, y: ht(x, z), paint: rnd(x * .37 + z) * 4 | 0, seats: [-SWING.apart, SWING.apart].map(o => ({ o, th: 0, w: 0 })) }; break; } if (q) break; } if (!q) continue;
     s.swings.push(q); for (const o of [-SWING.wide, SWING.wide]) for (const f of [-SWING.foot, SWING.foot]) post(s, x_(q, o, f), z_(q, o, f), .05, 'swing');
   }
+}
+/** A goal: half its width, its height, how deep its net is. */
+export const GOAL = { half: 1.5, high: 2, deep: .9, post: .05 };
+/** Metres from a point to the edge of the nearest path of the map in this square. */
+const pathOff = s => { const ways = s.path.map(([, w, p]) => [w / 2, p]); return (x, z) => { let d = 99; for (const [w, p] of ways) for (let i = 0; i + 3 < p.length; i += 2) { const X = p[i + 2] - p[i], Z = p[i + 3] - p[i + 1], t = clamp(((x - p[i]) * X + (z - p[i + 1]) * Z) / (X * X + Z * Z || 1), 0, 1); d = Math.min(d, Math.hypot(x - p[i] - X * t, z - p[i + 1] - Z * t) - w); } return d; }; };
+/** Two goals and a ball on every sports ground of the map that is big and level enough and lies in one square. The ground is real, what stands on it is ours. Last of all, as the swings. */
+function pitchesOf(s) {
+  s.pitches = []; const T = B.tile, off = pathOff(s), within = (x, z, m) => x > s.x0 + m && x < s.x0 + T - m && z > s.z0 + m && z < s.z0 + T - m;
+  for (const [kind, p] of s.area) if (kind === 3) {
+    let l = 0, a = 0, full = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length, d = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]); full += p[i] * p[j + 1] - p[j] * p[i + 1]; if (d > l) { l = d; a = Math.atan2(p[j] - p[i], p[j + 1] - p[i + 1]); } } full = Math.abs(full / 2); if (full < 300) continue;
+    const S = Math.sin(a), C = Math.cos(a); let f0 = 1e9, f1 = -1e9, o0 = 1e9, o1 = -1e9; for (let i = 0; i < p.length; i += 2) { const f = p[i] * S + p[i + 1] * C, o = -p[i] * C + p[i + 1] * S; f0 = Math.min(f0, f); f1 = Math.max(f1, f); o0 = Math.min(o0, o); o1 = Math.max(o1, o); }
+    if (f1 - f0 < o1 - o0 || o1 - o0 < 11 || full / (f1 - f0) / (o1 - o0) < .7) continue; /* the longest side is not always the long one: such a shape is no pitch */ const fm = (f0 + f1) / 2, om = (o0 + o1) / 2, L = f1 - f0, W = o1 - o0, q = { x: fm * S - om * C, z: fm * C + om * S, a, L, W }, at = (o, f) => [q.x - C * o + S * f, q.z + S * o + C * f], clear = (x, z, r) => within(x, z, 3) && ht(x, z) > .4 && !inside(x, z) && !touch(x, z, r, ht(x, z)).length && roadAt(x, z).gap > .8 && off(x, z) > .3;
+    if (!within2(p, q.x, q.z) || !clear(q.x, q.z, .5)) continue; q.y = ht(q.x, q.z); const goals = []; for (const e of [1, -1]) for (let in_ = 1.6; in_ < Math.min(9, L * .2); in_ += .8) { const f = e * (L / 2 - in_), h = ht(...at(0, f)); if (Math.abs(h - q.y) > L * .035) break; if ([-1.5, -.75, 0, .75, 1.5].every(o => within2(p, ...at(o, f)) && [-.7, 0, .5, 1].every(k => { const [x, z] = at(o, f + k * e * GOAL.deep); return clear(x, z, .25) && Math.abs(ht(x, z) - h) < .22; }))) { const [x, z] = at(0, f); goals.push({ x, z, a: a + (e < 0 ? Math.PI : 0), y: h }); break; } } /* a: the way one shoots into it */
+    if (goals.length < 2) continue; q.goals = goals; s.pitches.push(q); for (const g of goals) for (const o of [-GOAL.half, GOAL.half]) post(s, x_(g, o, 0), z_(g, o, 0), GOAL.post, 'goal', { high: GOAL.high });
+  }
+}
+/** Which way a bench looks. The map knows where it stands and not how it is turned: to the path beside it, and not at a wall. From its own square alone, so that the order in which squares come changes nothing. */
+function outlook(s, x, z) {
+  let near = 7, to = null; for (const [, , p] of s.path) for (let i = 0; i + 3 < p.length; i += 2) { const X = p[i + 2] - p[i], Z = p[i + 3] - p[i + 1], t = clamp(((x - p[i]) * X + (z - p[i + 1]) * Z) / (X * X + Z * Z || 1), 0, 1), d = Math.hypot(x - p[i] - X * t, z - p[i + 1] - Z * t); if (d < near) { near = d; to = d > .6 ? Math.atan2(p[i] + X * t - x, p[i + 1] + Z * t - z) : Math.atan2(Z, -X); } }
+  const by = s.b.filter(([p]) => Math.abs(p[0] - x) < 60 && Math.abs(p[1] - z) < 60), free = a => { for (let d = 1; d < 15; d++) if (by.some(([p]) => within2(p, x + Math.sin(a) * d, z + Math.cos(a) * d))) return d; return 15; }; let best = 0, most = -99;
+  for (let k = 0; k < (to === null ? 8 : 4); k++) { const a = to === null ? k * Math.PI / 4 : to + k * Math.PI / 2, v = free(a) + Math.min(6, free(a + .6), free(a - .6)) + (to === null ? 0 : Math.cos(a - to) * 5) - k * .01; if (v > most) { most = v; best = a; } } return wrap(best);
+}
+/** The benches of the map one can sit down on: not those that a wall or a roadway runs over. */
+function benchesOf(s) { s.benches = s.prop.filter(p => p[0] === 'bench').map(([, x, z, a]) => ({ x, z, a, y: floor(x, z, 99) })).filter(b => [[0, 0], [-.6, 0], [.6, 0], [0, .7]].every(([o, f]) => { const x = x_(b, o, f), z = z_(b, o, f); return !inside(x, z) && roadAt(x, z).gap > .2 && ht(x, z) > .2 && !touch(x, z, .2, ht(x, z)).length && Math.abs(ht(x, z) - b.y) < .3; })); }
+/** Where pigeons live: the paved squares of the map, a free place near the middle of each. */
+function flocksOf(s) {
+  s.flocks = []; for (const [kind, p] of s.area) if (kind === 2) { let n = 0, x = 0, z = 0, full = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length, c = p[i] * p[j + 1] - p[j] * p[i + 1]; full += c; x += (p[i] + p[j]) * c; z += (p[i + 1] + p[j + 1]) * c; n++; } if (Math.abs(full / 2) < 250) continue; x /= 3 * full; z /= 3 * full;
+    for (let r = 0, q = null; r < 24 && !q; r += 3) for (let k = 0; k < (r ? 10 : 1) && !q; k++) { const X = x + Math.sin(k * .628) * r, Z = z + Math.cos(k * .628) * r; if (here(X, Z) === s && within2(p, X, Z) && roadAt(X, Z).gap > 5 && tramAt(X, Z) > 6 && ht(X, Z) > .3 && ![0, 1, 2, 3, 4, 5, 6, 7].some(i => inside(X + Math.sin(i * .785) * 3, Z + Math.cos(i * .785) * 3)) && !touch(X, Z, 2, ht(X, Z)).length) { q = { x: X, z: Z }; s.flocks.push(q); } } }
 }
 const x_ = (q, o, f) => q.x - Math.cos(q.a) * o + Math.sin(q.a) * f, z_ = (q, o, f) => q.z + Math.sin(q.a) * o + Math.cos(q.a) * f;
 
@@ -427,6 +456,15 @@ export function touch(x, z, r, y = 0, foot = false, was = null) {
 export function push(x, z, r, y = 0, was = null) {
   let hit = null; for (let turn = 0; turn < 3; turn++) { const l = touch(x, z, r, y, true, was); if (!l.length) break; let m = l[0]; for (const c of l) if (c.deep > m.deep) m = c; x += m.nx * m.deep; z += m.nz * m.deep; hit = [x, z, m.nx, m.nz]; } return hit;
 }
+/** The wall or fence that something thrown meets between two points at height y, or null: { x, z, nx, nz, house, fence }. It flies over what is lower. */
+export function met(x0, z0, x1, z1, y) {
+  let best = null, least = 2; for (const w of near(walls, x1, z1)) {
+    const a = (x0 - w[0]) * w[4] + (z0 - w[1]) * w[5], b = (x1 - w[0]) * w[4] + (z1 - w[1]) * w[5]; if (a * b > 0 || a === b || w[7] && a < 0) continue; const k = a / (a - b), x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, t = ((x - w[0]) * (w[2] - w[0]) + (z - w[1]) * (w[3] - w[1])) / w[6]; if (t < 0 || t > w[6] || k >= least || y > (w[7] ? w[10] : ht(x, z) + w[10])) continue;
+    const s = a < 0 || a === 0 && b > 0 ? -1 : 1; least = k; best = { x, z, nx: w[4] * s, nz: w[5] * s, house: !!w[7] };
+  } return best;
+}
+/** How high the roof over this point is above the sea, or -1e3 where there is no house. */
+export function roof(x, z) { const s = here(x, z); if (!s || !inside(x, z)) return -1e3; for (const b of s.b) if (within2(b[0], x, z)) return b[1] + b[2]; return ht(x, z) + 30; }
 /** Does a fence, a railing or the wall of a terrace stand between these two points? Nobody is put down on its other side. The walls of houses are the business of `inside`. */
 export function parted(x0, z0, x1, z1) {
   const cut = (a, b, c, d, x, z) => (c - a) * (z - b) - (d - b) * (x - a), n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0)));
