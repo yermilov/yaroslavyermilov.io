@@ -332,7 +332,8 @@ Soborna is closed to cars are not modelled.
 
 And inside the three, what bots still find. On 02.01.2027 each crossing was watched for three
 hours from 8 in the morning and for three from 16 (`FROM=16 HOURLY=1 ALL=1 node tools/cross.mjs 3 mahi`, and so on).
-Nobody ran a red light and no car vanished in any of the runs. They were played before the last rule (`lack`, below).
+Nobody ran a red light and no car vanished in any of the runs. The morning at Kalichanska Square was played once more after
+the last mending (the bicycle, below); the other five were played just before it.
 In the game of 31.12.2026 Kalichanska Square let 417, 196 and 88 cars through in its three hours from 8, and then almost
 none: cars with no errand drove into a service road one lane wide from both its ends and stood there nose to nose.
 
@@ -342,17 +343,37 @@ none: cars with no errand drove into a service road one lane wide from both its 
 | Mahistratska, from 16 | 1,097 | 504 | 126 | 101 s, 110 s | 2 | 1 | 0 |
 | Koriatovychiv, from 8 | 1,448 | 503 | 237 | 69 s, 42 s | 3 | 0 | 0 |
 | Koriatovychiv, from 16 | 1,551 | 503 | 274 | 71 s, 44 s | 3 | 0 | 1 |
-| Kalichanska, from 8 | 845 | 902 | 305 | 978 s, 544 s | 8 | 1 | 1 |
+| Kalichanska, from 8 | 1,026 | 917 | 311 | 329 s, 270 s | 12 | 1 | 0 |
 | Kalichanska, from 16 | 1,316 | 938 | 431 | 564 s, 771 s | 6 | 0 | 1 |
 
-At Kalichanska, after the first minute of each run, a tram, a bus or a trolleybus stood in the place of another six times, all
-within some fifty metres of (-1203,-180); the morning run also began with one such pair. In both runs there
-somebody waited very long before the lights from the west. That is what the rule `lack` is for: at the lights of the three squares
-the next place behind a crowded crossing is kept for whoever has stood at his line the longest for want of one, after a minute and
-a half. A car had stood there for 16 minutes, through fourteen greens, and a bus for 13: whatever came free in the street to the
-east went to those who turned from the south, in their own green. In two morning hours with two seeds the first form
-of this rule cut the longest wait from 978 s to 348 s; with one seed more cars came through than without it, with the other
-fewer (666 and 589 against 537 and 666). Since then the time is kept for each crossing by itself.
+At Kalichanska a tram stood in the place of a bus twice in the evening, at (-1203,-201), and four trolleybuses in the place of
+one another in an earlier form of the morning, within fifty metres of there; the morning run also begins with one such pair. Why
+is not known. And somebody waited very long before the lights from the west, for two different reasons.
+
+In the evening, as a replay of that hour showed, the street to the east itself stood for some ten minutes, with trolleybuses and
+buses in it and cars that pushed in from the service road: there was no place behind the crossing to drive to. That is a jam, and
+it went away.
+
+In the morning, before the rule `lack`, a replay showed places come free, and those who turned from the south take them, in their own green. A car
+stood at its line for 16 minutes, through fourteen greens. That is what the rule is for: at the lights of the three
+squares the next place behind a crowded crossing is kept for whoever has stood at his line the longest for want of one, after a
+minute and a half. In two morning hours with three seeds the first form of this rule cut the longest wait of a car from 978 s to
+470 s and that of a bus from 906 s to 486 s, and 1,829 cars came through instead of 1,659. With one of the three seeds fewer did
+(589 instead of 666), and the longest wait of a car grew from 229 s to 348 s. Since then the time is kept for each crossing by
+itself.
+
+**Two hours were not enough to see what comes in the third.** With that rule the same morning came to a halt at 10:30: 70 cars in
+the hour instead of 308, and nobody could say why from the log, because the one everybody waited for was no vehicle. A bicycle
+lay on the rails about 210 m east of the square. A tram that set off behind it had given it 1.2 m/s in many soft touches, none
+of them hard enough to wake it, so it had a speed and did not move, and the rule that carries a lying bicycle to the side after 25
+seconds took it for one that rolls. A trolleybus moved out to get round it and stood nose to nose with the next tram. Three things
+came of it: a soft touch leaves no speed (`wake`), nor does getting out of a car (`leaveBe`), and whether a bicycle lies there is
+told by its place.
+
+After that the same morning let 285, 333 and 408 cars through, hour by hour, and the longest wait at the crossing was 329 s. With three other
+seeds, counted every ten minutes without the watcher, 304, 327 and 415 cars came through in the third hour. Jams still come: in the
+worst ten minutes of all four mornings 8 cars came through, and the longest stand seen at the end of any ten minutes was 538 s. Each went away by
+itself but the last one, in which ten cars stood when its run ended, the longest for 244 s.
 
 What is known and not mended, each seen in these runs or in those of 29 and 31.12.2026:
 

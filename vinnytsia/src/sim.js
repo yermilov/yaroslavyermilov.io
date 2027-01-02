@@ -83,7 +83,7 @@ export class Game {
   /** Bicycles stand by shops, cafés and schools of the squares around us, always the same ones. */
   racks() {
     const far = this.loose.filter(c => c.kind === 'bike' && c !== this.ride && !c.mine && hyp(c.x - this.at.x, c.z - this.at.z) > 460); if (far.length) { this.loose = this.loose.filter(c => !far.includes(c)); for (const c of far) this.awake.delete(c); }
-    for (const c of this.loose) if (c.kind === 'bike' && !c.mine && c !== this.ride && !(Math.abs(c.vx || 0) + Math.abs(c.vz || 0) > .3) && (roadAt(c.x, c.z).gap < .3 || tramAt(c.x, c.z) < 1.8)) { if ((c.lain = (c.lain || this.t)) < this.t - 25 && hyp(c.x - this.at.x, c.z - this.at.z) > 25) { c.lain = 0; this.aside(c); } } else c.lain = 0; // a bicycle left lying on the roadway or the rails is carried to the side by somebody within half a minute: nobody drives round it for an hour
+    for (const c of this.loose) if (c.kind === 'bike' && !c.mine && c !== this.ride && (roadAt(c.x, c.z).gap < .3 || tramAt(c.x, c.z) < 1.8)) { if (!c.lain || hyp(c.x - c.lies[0], c.z - c.lies[1]) > 1) { c.lain = this.t; c.lies = [c.x, c.z]; } else if (c.lain < this.t - 25 && hyp(c.x - this.at.x, c.z - this.at.z) > 25) { c.lain = 0; this.aside(c); } } else c.lain = 0; /* whether it lies there is told by its place and not by its speed: one had a speed from soft touches (`wake`) and did not move, and was never carried away. A trolleybus that went round it stood nose to nose with the next tram for half an hour, with all of Kalichanska Square behind them */ // a bicycle left lying on the roadway or the rails is carried to the side by somebody within half a minute: nobody drives round it for an hour
     for (const k of this.racked) if (!squares.has(k)) this.racked.delete(k);
     for (const [key, s] of squares) { if (this.racked.has(key) || hyp(s.x0 + B.tile / 2 - this.at.x, s.z0 + B.tile / 2 - this.at.z) > 420) continue; this.racked.add(key);
       const seat = q => rnd(q.x * .731 + q.z * .317), good = q => seat(q) - (['sport', 'study', 'culture', 'cafe'].includes(q.kind) ? .5 : 0), here = around('poi', s.x0 + B.tile / 2, s.z0 + B.tile / 2, B.tile * .71, q => squareAt(q.x, q.z) === s).sort((a, b) => good(a) - good(b)); let n = 0;
@@ -180,7 +180,7 @@ export class Game {
       const c = this.ride, out = c.kind === 'boat' ? this.land(c) || this.overboard(c) : this.beside(c);
       if (c.kind !== 'boat' && Math.abs(liner(c) ? c.v : hyp(c.vx, c.vz)) > 4) { if (!liner(c) || !c.auto) return this.say('fast'); c.ask = !c.ask; return this.say(c.ask ? 'ask' : 'stay'); } if (liner(c)) c.ask = false;
       if (!out) return this.say('noland'); if (liner(c)) { c.hold = 5; c.mine = false; }
-      Object.assign(m, out, { v: 0, vy: 0, air: false }); this.ride = null; if (c.kind === 'boat') this.awake.add(c); /* it drifts on until the water stops it */ return this.say('out', { what: c });
+      Object.assign(m, out, { v: 0, vy: 0, air: false }); this.ride = null; this.leaveBe(c); return this.say('out', { what: c });
     }
     if (this.talk) return this.endTalk('bye'); if (m.on) return this.toys.off(); const n = this.near(); if (!n) return m.sit ? this.inner.up() : undefined; let c = n.what;
     if (c.kind === 'person') return this.startTalk(c); if (c.kind === 'seat') return this.inner.down(c); if (c.kind === 'swing') return this.toys.sit(c); if (c.kind === 'stone') return this.toys.throw();
@@ -219,7 +219,7 @@ export class Game {
       if (!post || post.kind !== 'raft') { dent(b, x, z, v); tell(v, x, z); } return ''; });
     for (const o of this.bodies(b.x, b.z, 8)) if (o !== b && !(b.part && o.part)) {
       if (o.kind === 'parked') { if (Math.abs(o.y - (b.y || 0)) > 2 || !meet(b, o)) continue; const v = hyp(b.vx, b.vz); if (v < .5) { const c = meet(b, o); b.x += c.nx * c.deep; b.z += c.nz * c.deep; continue; } const n = this.unpark(o); pair(b, n, tell); this.awake.add(n); continue; }
-      if (b.kind === 'boat' !== (o.kind === 'boat')) continue; const hard = pair(b, o, tell); if (hard > .5) this.wake(o, hard, b);
+      if (b.kind === 'boat' !== (o.kind === 'boat')) continue; this.wake(o, pair(b, o, tell), b);
     }
     if (b.kind !== 'boat') for (const s of squares.values()) if (b.x > s.x0 - 3 && b.x < s.x0 + B.tile + 3 && b.z > s.z0 - 3 && b.z < s.z0 + B.tile + 3) for (const o of s.bins) if (Math.abs(o.x - b.x) < 3.4 && Math.abs(o.z - b.z) < 3.4 && o !== b) { weigh(o); o.sq = s; if (pair(b, o, tell) > .3) { o.vy = 1.5 + this.rand() * 1.5; o.w = (this.rand() - .5) * 9; this.awake.add(o); } }
     if (b.m > 200) for (const p of this.people) if (p.near < 60 && !p.gate) this.run(b, p); if (b.m > 200 && !this.ride) this.run(b, this.me);
@@ -227,7 +227,10 @@ export class Game {
   }
   /** A vehicle and somebody on foot. */
   run(b, p, mine = b === this.ride) { if (Math.abs(p.x - b.x) > 5 || Math.abs(p.z - b.z) > 5 || Math.abs((p.y || 0) - (b.y || 0)) > 1.6) return; const k = boxed(b, p.x, p.z, .3); if (!k) return; const v = b.vx * k.nx + b.vz * k.nz; if (!p.fall) { p.x += k.nx * k.deep; p.z += k.nz * k.deep; } if (v > 2.4) { if (!p.fall && b.m < 9e3) { b.vx *= .94; b.vz *= .94; } this.knock(p, b.vx * .75 + k.nx * 1.5, b.vz * .75 + k.nz * 1.5, v, mine); } }
-  wake(o, hard, by) { if (o.kind === 'traffic') { o.hit = 0; o.hard = Math.max(o.hard || 0, hard); o.by = by === this.ride ? 'me' : 'other'; } else if (!o.part) this.awake.add(o); }
+  /** What the player got out of: a boat drifts on until the water stops it, a car or a bicycle stands where it is and has no speed from before. */
+  leaveBe(c) { if (c.kind === 'boat') this.awake.add(c); else if (this.loose.includes(c)) c.v = c.vx = c.vz = c.w = 0; }
+  /** What a touch does to the one that was touched. One too soft to set a standing thing going leaves it no speed either: a tram that set off behind a bicycle or a car somebody had left gave it a metre a second in many soft touches, and it kept that speed without moving. It was taken for one that drives: nobody went round it or carried it away. */
+  wake(o, hard, by) { if (!(hard > .5)) { if (hard > 0 && o.kind !== 'traffic' && !o.part && o !== this.ride && !this.awake.has(o)) o.vx = o.vz = o.w = 0; return; } if (o.kind === 'traffic') { o.hit = 0; o.hard = Math.max(o.hard || 0, hard); o.by = by === this.ride ? 'me' : 'other'; } else if (!o.part) this.awake.add(o); }
   moveLoose() {
     for (const b of this.awake) { if (b === this.ride || b.dead) { this.awake.delete(b); continue; }
       if (b.kind === 'boat') { b.vx *= .985; b.vz *= .985; b.w *= .97; const X = b.x, Z = b.z; b.x += b.vx * DT; b.z += b.vz * DT; b.a += b.w * DT; this.bank(b); this.bump(b); if (ht(b.x, b.z) > -.1 || !finished(b.x, b.z, 5)) { b.x = X; b.z = Z; b.vx *= -.2; b.vz *= -.2; } if (hyp(b.vx, b.vz) < .05) this.awake.delete(b); continue; }
@@ -374,7 +377,7 @@ export class Game {
     if (t.v > 1) for (const b of t.body) { for (const p of this.people) if (p.near < 80 && !p.gate) this.run(b, p, t === this.ride); if (!this.ride) this.run(b, this.me); }
   }
   /** Something heavy on rails pushes whatever stands in its way; `felt` is told how hard. */
-  shove(b, r, mine, felt) { for (const o of this.bodies(b.x, b.z, r)) if (!o.part) { if (o.kind === 'parked') { if (meet(b, o)) this.awake.add(this.unpark(o)); } else { const h = pair(b, o, (h, x, z) => h > .9 && this.say('bump', { hard: h, x, z, mine: mine || o === this.ride })); if (h > .5) { this.wake(o, h, mine ? this.ride : b); felt?.(h); } } } }
+  shove(b, r, mine, felt) { for (const o of this.bodies(b.x, b.z, r)) if (!o.part) { if (o.kind === 'parked') { if (meet(b, o)) this.awake.add(this.unpark(o)); } else { const h = pair(b, o, (h, x, z) => h > .9 && this.say('bump', { hard: h, x, z, mine: mine || o === this.ride })); this.wake(o, h, mine ? this.ride : b); if (h > .5) felt?.(h); } } }
   /** The places before the doors where people get in and out. */
   doors(t, o = .4) { if (t.kind === 'tram') return t.at; const q = t.at[0], K = LINER[t.kind]; return K.doors.map(d => ({ ...side({ x: q.x + sin(q.a) * d, z: q.z + cos(q.a) * d, a: q.a }, K.W + o), a: q.a })); }
   /** How far the nose is from somebody on the way. */

@@ -570,5 +570,12 @@
   {"file": "src/sim.js", "from": "if (t.lack && t.kind !== 'tram'", "to": "if (false && t.kind !== 'tram'", "check": "behind a crowded crossing the next place"},
   {"file": "src/sim.js", "from": "if (o.lack && o.hit === undefined && o.mv?.J === J", "to": "if (false && o.hit === undefined && o.mv?.J === J", "check": "behind a crowded crossing the next place"},
   {"file": "src/sim.js", "from": "least = t.id, n = 1, cars = 0;", "to": "least = t.id, n = 0, cars = 0;", "check": "a ring is seen as one however many"},
-  {"file": "src/sim.js", "from": "q && l.length <= RING;", "to": "q && l.length < RING;", "check": "a ring is seen as one however many"}
+  {"file": "src/sim.js", "from": "q && l.length <= RING;", "to": "q && l.length < RING;", "check": "a ring is seen as one however many"},
+  {"file": "src/sim.js", "from": "if (c.kind === 'bike' && !c.mine && c !== this.ride && (roadAt(c.x, c.z).gap < .3", "to": "if (c.kind === 'bike' && !c.mine && c !== this.ride && !(Math.abs(c.vx || 0) + Math.abs(c.vz || 0) > .3) && (roadAt(c.x, c.z).gap < .3", "check": "a bicycle that lies on the roadway is carried to the side, also one with a speed it got in soft touches"},
+  {"file": "src/sim.js", "from": "if (!c.lain || hyp(c.x - c.lies[0], c.z - c.lies[1]) > 1)", "to": "if (!c.lain)", "check": "a bicycle that lies on the roadway is carried to the side, also one with a speed it got in soft touches"},
+  {"file": "src/sim.js", "from": "else if (c.lain < this.t - 25 && hyp(c.x - this.at.x, c.z - this.at.z) > 25)", "to": "else if (c.lain < this.t - 25)", "check": "a bicycle that lies on the roadway is carried to the side, also one with a speed it got in soft touches"},
+  {"file": "src/sim.js", "from": "{ c.lain = 0; this.aside(c); }", "to": "{ c.lain = 0; }", "check": "a bicycle that lies on the roadway is carried to the side, also one with a speed it got in soft touches"},
+  {"file": "src/sim.js", "from": "if (hard > 0 && o.kind !== 'traffic' && !o.part && o !== this.ride && !this.awake.has(o)) o.vx = o.vz = o.w = 0; return; }", "to": "return; }", "check": "what is touched too softly to set off has no speed after it"},
+  {"file": "src/sim.js", "from": "&& o !== this.ride && !this.awake.has(o)) o.vx = o.vz = o.w = 0; return; }", "to": "&& o !== this.ride && o.kind === 'bike' && !this.awake.has(o)) o.vx = o.vz = o.w = 0; return; }", "check": "what is touched too softly to set off has no speed after it"},
+  {"file": "src/sim.js", "from": "else if (this.loose.includes(c)) c.v = c.vx = c.vz = c.w = 0; }", "to": "}", "check": "what is touched too softly to set off has no speed after it"}
 ]

@@ -175,7 +175,7 @@ const descend = (to = null) => { if (!above.on || landing) return; const m = to 
 /** No way down there, or its squares do not come: one stays above and may try again. */
 const aloft = why => { landing = null; above.want.d = 160; note(why); };
 const land = dt => {
-  const l = landing, m = game.me; if ((l.t += dt) < .8) return; if (!city.ready(l.x, l.z, 100)) return l.t > 20 ? aloft('nodata') : undefined; if (l.to) { const p = game.stood(l.to.x, l.to.z); if (!p) return aloft('noway'); if (game.ride) { game.ride.mine = false; game.ride = null; } Object.assign(m, p, { v: 0, vy: 0, air: false, leap: null }); view.up = 0; }
+  const l = landing, m = game.me; if ((l.t += dt) < .8) return; if (!city.ready(l.x, l.z, 100)) return l.t > 20 ? aloft('nodata') : undefined; if (l.to) { const p = game.stood(l.to.x, l.to.z); if (!p) return aloft('noway'); if (game.ride) { const c = game.ride; c.mine = false; game.ride = null; game.leaveBe(c); } Object.assign(m, p, { v: 0, vy: 0, air: false, leap: null }); view.up = 0; }
   landing = null; above.stop(); city.cover(above.painted); U.fog.value = haze; game.ghost = null; cam.near = .2; sky.reach(0); document.body.classList.remove('above'); drop(); view.a = m.a; view.turn = 0; view.place(1, game); seen = -1; told_(); hud = 0; asked = 1;
 };
 const steer = dt => { const s = dt * .55, k = landing ? {} : key; if (k.w || k.s || k.a || k.d) above.move(((k.d || 0) - (k.a || 0)) * s, ((k.w || 0) - (k.s || 0)) * s); if (k.q || k.e) above.turn(((k.q || 0) - (k.e || 0)) * dt * 1.3); above.place(dt); above.work(); city.cover(above.painted); U.fog.value = haze * above.thin; sky.reach(above.now.d); if (landing) land(dt); };
