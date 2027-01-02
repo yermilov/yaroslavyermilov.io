@@ -38,12 +38,14 @@ node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # int
 ONLY=0,5 node tools/shot.mjs $G OUT tools/fronts.mjs 960x640 step          # the houses described by hand, by their number in the list
 PHOTOS=DIR node tools/photo.mjs cathedral OUT                               # the game from where photographs of a finished place were taken, beside them (PLACES.md)
 DAY=rain+snow ONLY=soborna,drive node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step          # pictures by weather and place
-TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH. PART=phone and PART=map do the same for the apps on the phone, ONLY=riding one screen of them
+TOUCH=1 node tools/shot.mjs $G OUT tools/sizes.mjs 390x700 lang=ua          # every button at 186 window sizes; also without TOUCH. PART=phone and PART=map do the same for the apps on the phone, ONLY=riding one screen of them, ONLY=keys the list of keys in the menu (with a mouse only)
 LIMIT=500 TO=DIR node tools/shot.mjs $G OUT tools/pictures.mjs 960x600 'step&at=2026-07-11T12:00Z'   # the pictures of the phone (`pics/`), photographed in the game itself
 LIMIT=560 node tools/shot.mjs $G OUT tools/folk.mjs 1280x720                # the baker's morning: door, stop, tram, counter, «Як дорога?»; also TOUCH=1 LANG_=en
 node tools/shot.mjs $G OUT tools/speed.mjs 1920x1080 step                   # ms a frame, street, cathedral, river, bridge, station and the four rooms; run it alone. ONLY=cafe, DAY='12,{like:"clear"}'
 node tools/shot.mjs $G OUT tools/memory.mjs 640x360 step                   # three rounds of the city; memory must stay level
 LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-12-30T10:00Z   # the first time of a moment against the second: nightfall, sunrise, a street, a room; also at=…T20:00Z, begun by night. Run it alone
+LIMIT=120 node tools/shot.mjs $G OUT tools/river.mjs 1280x720 step           # the river by day: single dots in the far water, counted, and the boat from inside
+LIMIT=110 node tools/shot.mjs $G OUT tools/trees.mjs 1280x720 step           # does a tree change before one's eyes; also 'step&at=2026-07-11T12:00Z', and TOUCH=1 390x700 'step&touch'
 COLD=1 LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-12-30T10:00Z   # the same as on a first visit, when no cache knows our shaders; COLD=1 works with every script
 ```
 
@@ -592,6 +594,13 @@ Keep its `branchCards: 'crossed'`: a full crown of single leaves is 99 600 trian
 `node tools/shot.mjs $G OUT tools/look.mjs 1280x720 step` with `ONLY=chestnut,chestnut2` shows it; for summer the query is
 `"step&at=2026-07-11T12:00Z"`, since leaves or bare twigs are chosen when the page loads.
 
+Within 56 m of the eye (24 m on a phone) a tree is whole, beyond 72 m (40 m) it is a picture, and between them it is both: each takes the pixels
+the other leaves, and their shadows do the same. Where more than MAX of a kind stand that near, both distances shrink, no faster than one walks. Until 1.1.2027 a tree
+changed at once, several at a time every nine metres. `tools/trees.mjs` walks up to them a metre at a time with the eye still: the worst metre changed 1.3 % of the picture in
+winter and 2.1 % in July, now 0.1 % and 0.2 %; on a phone, where one tree fills up to a third of the picture, 5.4 % and 9 %, now 0.8 % and 1.6 %.
+It also fails when whole trees are lighter or darker than their pictures. Two things of the pictures follow the whole trees and not nature:
+a bare one throws the shadow of its branches only (whole twigs throw hardly any), and snow lies on the spruces.
+
 ## The boards on the walls
 
 Every board on a wall is the name of a place of the map: a shop, a cafe, a pharmacy, a bank, as OpenStreetMap has it, on the house and
@@ -603,6 +612,11 @@ any more. Only the board is ours: its colours come from a short list by the kind
 no board is anybody's logo or sign as it really looks. **The map is all we know here too**: a place may have closed or moved since
 somebody mapped it. The window under a board shows what such a place sells as far as the shader can (clothes, boxes or shelves; a bank
 or a hotel gets shelves, which is the least wrong of the three).
+
+**A house begins at its street** (`src/level.js`). The bake has every house on the lowest ground under its walls, and on a slope the pavement before
+its shop windows lies higher: until 2.1.2027 a third of the boards hung half a metre too low or more, some under the ground. Now a wall on a street counts its storeys from the
+pavement before it, in pieces where the street climbs more than 0.7 m along it; the base below is plain. A house described by hand goes up as a whole (`lift`), roof and
+room with it. The roof of any other house stays where the map has it, except over a low kiosk with a board, which stays as high above its pavement as it is (`stand`). The file of the distant city knows neither street walls nor boards, so `FAR` in `level.js` holds the 26 houses that would change their height as one comes near; after a new bake `FAR=1 node tools/check.mjs "from afar"` prints the lines. `check.mjs` measures every board, awning and street wall against the ground before it.
 
 The names of a square are written once into a sheet of its own, one byte a point, when its houses are built, and the sheet goes
 away with the square; no side of a sheet is longer than 2048 points, so the busiest square (127 boards) gets its names a little smaller and takes 3.4 MB, and what is
@@ -695,6 +709,9 @@ goes under a little and comes up. He swims at 1.5 m/s, with Shift at 2.4, treads
 on an embankment stops him from both sides. The hands are busy meanwhile: what he held goes into the bag, and only a boat is offered. Far from the bank one gets out
 of a boat over its side, and it drifts on without him. Nobody drowns or freezes; below ten degrees the page only says that the water is cold.
 There is no current and no diving, and passers-by and cars do not swim.
+
+The mirror on the water is made in `post.js`. A wave smaller than a pixel is not drawn but blurs the mirror, and the ray of a reflection is not scattered there: both made single dots
+of the far water. A ray that leaves the picture sideways goes on along its edge, or both edges show bare sky. A boat under way rises about its stern (`trim` in `sim.js`), so the river never stands over its boards.
 
 The pose is `crawl` in `people.js`, turned about the hips in `Crowd.draw`; coat, hat and rucksack are not drawn in the water. The rings are those of the skipping stones
 (`ripple` in `toys.js`). The robot of `tools/walk.mjs` does not go into the water (`shy`): a footpath that leads there is a fault of the map. `ONLY=swim` of `tools/look.mjs` shows it.

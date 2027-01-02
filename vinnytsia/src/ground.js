@@ -6,11 +6,16 @@ import { PAVED, TURN } from './yard.js';
 import { RIPPLE, canvas, share, texture } from './kit.js';
 import { TEX } from './tex.js';
 
+/** Cracks in old asphalt: the borders between the cells round scattered points, straight pieces that fork, and here and there a piece is missing. The line where a noise has one value, drawn before, closed into loops like the contours of a map. px: metres in a pixel. */
+const CRACK = `
+float crack(vec2 p,float px){vec2 i=floor(p),f=fract(p),o=vec2(0),r=vec2(0);float m=9.,e=9.,who=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),d=g+h22(i+g)-f;float l=dot(d,d);if(l<m){m=l;r=d;o=g;}}
+for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=o+vec2(float(x),float(y)),d=g+h22(i+g)-f,k=d-r;if(dot(k,k)<1e-4)continue;float l=dot(.5*(r+d),normalize(k));if(l<e){e=l;who=h12((i+o)+(i+g)+.5);}}
+float w=.010+.006*who;return smoothstep(w+.42*px,w*.3,e)*min(1.,w/(.25*px+1e-4))*step(.42,who);}`;
 const patch = (m, plan) => {
   m.defines.ROOMCUT = '';
   m.onBeforeCompile = s => {
     share(s); s.uniforms.tK = { value: plan };
-    s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nuniform sampler2D tK;vec2 gTilt=vec2(0.);float gRough=.9;${TEX}${RIPPLE}`).replace('#include <map_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nuniform sampler2D tK;vec2 gTilt=vec2(0.);float gRough=.9;${TEX}${RIPPLE}${CRACK}`).replace('#include <map_fragment>', `
 {vec3 k=texture2D(tK,vMapUv).rgb,tint=texture2D(map,vMapUv).rgb;vec2 p=vWp.xz;float D=length(cameraPosition-vWp),near=smoothstep(60.,14.,D),mid=smoothstep(260.,60.,D);
 float big=n2(p*.045),mdm=n2(p*.31),fw=.5*fwidth(k.r)+.5*fwidth(k.g)+.5*fwidth(k.b)+.04;
 float r=smoothstep(.5-fw,.5+fw,k.r),v=smoothstep(.5-fw,.5+fw,k.g),e=smoothstep(.5-fw*1.6,.5+fw*1.6,k.b+(n2(p*2.3)-.5)*.5*step(.03,k.b));
@@ -22,8 +27,8 @@ if(v>.003){vec3 q,w;float plaza=step(tint.b*1.02,tint.r*.78),laid=smoothstep(.35
 if(laid>.01){/* small blocks: brown ones in rows, grey ones two and two */vec2 g0=mat2(${[Math.cos(TURN), Math.sin(TURN), -Math.sin(TURN), Math.cos(TURN)].map(v => v.toFixed(4))})*p,u,i,f,px=vec2(length(fwidth(g0)));float grey=step(tint.r*.62,tint.b);vec2 size;if(grey>.5){vec2 b=floor(g0/.42);f=fract(g0/.42);if(mod(b.x+b.y,2.)>.5)f=f.yx;float half_=floor(f.y*2.);f.y=fract(f.y*2.);i=b*3.+vec2(half_,half_*2.);size=vec2(.42,.21);}else{size=vec2(.21,.14);u=g0/size;u.x+=.5*mod(floor(u.y),2.);i=floor(u);f=fract(u);}
 vec2 e2=min(f,1.-f)*size;float lod=smoothstep(.5,.12,px.x/size.y),h=h12(i),joint=1.-smoothstep(.006,.014+px.x*.7,min(e2.x,e2.y));vec3 s=tint*(1.02+mix(.42,.55,grey)*(h-.5)*lod)*(1.+.42*step(.93,h12(i+5.))*lod*(1.-.6*grey))*(.80+.34*big)*(.90+.2*mdm);s*=mix(.86,1.-.62*joint,lod);z=mix(z,s,laid);w=mix(w,vec3((f-.5)*-.35*lod*(1.-joint),.5),laid);}
 c=mix(c,z,v);n=mix(n,w,v);rough=mix(rough,.84,v);flatness=max(flatness,v*.35);}
-if(r>.003){vec3 q,w,q2,w2;lay(p*.33,0.,q,w);lay(p*.29,1.,q2,w2);float old=smoothstep(.42,.6,n2(p*.07+3.)*.7+n2(p*.5)*.3),cut=step(.90,h12(floor(p*vec2(.13,.21)+.4*mdm)));vec3 z=mix(q,q2,old)*tint*(.74+.42*big+.16*mdm)*(1.-.24*cut);w=mix(w,w2,old);
-vec2 cr=p*.55+vec2(n2(p*1.1),n2(p*1.1+9.))*1.6;float vein=abs(n2(cr)-.5);z*=1.-.55*near*old*smoothstep(.016,.004,vein);float sett=smoothstep(.4,.6,k.b);if(sett>.01){/* cobbles in rows across the street */vec2 u=mat2(.968,.25,-.25,.968)*p*vec2(4.6,6.6);u.x+=.5*mod(floor(u.y),2.)+.3*n2(p*1.7);u.y+=.25*n2(p*2.1+5.);vec2 i=floor(u),f=fract(u)-.5;float h=h12(i),lod=smoothstep(.55,.12,max(length(dFdx(u)),length(dFdy(u)))),d=max(abs(f.x)*1.02,abs(f.y)*1.06),joint=smoothstep(.36,.49,d);vec3 s=tint*(1.05+.55*(h-.5)*lod)*mix(vec3(1.),vec3(1.10,1.02,.92),h12(i+3.)*.6)*(.84+.3*big)*mix(.78,1.-.62*joint,lod);z=mix(z,s,sett);w=mix(w,vec3(-f*.6*lod*smoothstep(.1,.45,d),.5),sett);}c=mix(c,z,r);n=mix(n,w,r);rough=mix(rough,.80,r);flatness=max(flatness,r);}
+if(r>.003){vec3 q,w,q2,w2;lay(p*.33,0.,q,w);lay(p*.29,1.,q2,w2);float old=smoothstep(.42,.6,n2(p*.07+3.)*.7+n2(p*.5)*.3),cut=step(.90,h12(floor(p*vec2(.13,.21)+.03*mdm)));vec3 z=mix(q,q2,old)*tint*(.74+.42*big+.16*mdm)*(1.-.10*cut);w=mix(w,w2,old);
+float split=near*old*smoothstep(.50,.62,n2(p*.33+17.));if(split>.02)z*=1.-.45*split*crack(p*.42+(vec2(n2(p*3.1),n2(p*3.1+9.))-.5)*.22,fwidth(p.x)+fwidth(p.y));float sett=smoothstep(.4,.6,k.b);if(sett>.01){/* cobbles in rows across the street */vec2 u=mat2(.968,.25,-.25,.968)*p*vec2(4.6,6.6);u.x+=.5*mod(floor(u.y),2.)+.3*n2(p*1.7);u.y+=.25*n2(p*2.1+5.);vec2 i=floor(u),f=fract(u)-.5;float h=h12(i),lod=smoothstep(.55,.12,max(length(dFdx(u)),length(dFdy(u)))),d=max(abs(f.x)*1.02,abs(f.y)*1.06),joint=smoothstep(.36,.49,d);vec3 s=tint*(1.05+.55*(h-.5)*lod)*mix(vec3(1.),vec3(1.10,1.02,.92),h12(i+3.)*.6)*(.84+.3*big)*mix(.78,1.-.62*joint,lod);z=mix(z,s,sett);w=mix(w,vec3(-f*.6*lod*smoothstep(.1,.45,d),.5),sett);}c=mix(c,z,r);n=mix(n,w,r);rough=mix(rough,.80,r);flatness=max(flatness,r);}
 c*=1.-.16*mid*(1.-near)*0.;diffuseColor.rgb=c;gTilt=-n.xy*(.9+.3*near)*mix(1.,.7,flatness);gRough=rough;
 float low=smoothstep(.52,.72,n2(p*.13+31.)*.62+n2(p*.61)*.38+(.5-n.z)*.22)*flatness,pool=smoothstep(.34,.62,uWet*(.55+low*.75)-.16)*step(.2,uWet)*low*(1.-uSnow),film=uWet*flatness*(1.-uSnow*.8);
 diffuseColor.rgb*=mix(1.,.62,pool);gTilt*=(1.-pool)*(1.-.25*film);gRough=mix(gRough,.12,pool);gMirror=max(film*(.60+.10*n.z),pool);if(uSnow>.01&&r>.01){float tr=smoothstep(.94,.84,k.r)*r,sl=smoothstep(.35,.75,n2(p*vec2(.35,.35))*.6+n2(p*2.7)*.4);gDry=clamp(tr*(.55+.45*sl)+r*.42*sl,0.,1.);diffuseColor.rgb*=1.-.35*gDry;gRough=mix(gRough,.55,gDry);}

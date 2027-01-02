@@ -43,8 +43,10 @@ const glowM = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\nvarying vec3 vO,vD;varying float vCar;${inside()}`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{vec3 d=normalize(vD);d+=vec3(equal(d,vec3(0.)))*1e-4;totalEmissiveRadiance+=saloon(vO,d)*(vec3(1.,.90,.72)*uN*.42+uAmb*.05*(1.-uN));}'); };
 export const lightTrams = k => { glowM.color.setScalar(1 + k * 9); };
 
+/** The ribs of the boat: metres ahead, half its width, the height of its bottom; inside, the boards lie .1 over that, .2 at 0.8 of the width. */
+export const RIBS = [[-2.3, .82, .02], [-1.4, .94, -.06], [0, .98, -.1], [1.2, .84, -.06], [2.1, .46, .08], [2.7, .05, .34]];
 export function boat() {
-  const S = new Shape(), g = new T.Group(), sec = [[-2.3, .82, .02], [-1.4, .94, -.06], [0, .98, -.1], [1.2, .84, -.06], [2.1, .46, .08], [2.7, .05, .34]].map(([z, w, y]) => [z, [[0, y - .16], [w * .62, y - .1], [w, .42 + (z > 1 ? (z - 1) * .1 : 0)], [w + .07, .5 + (z > 1 ? (z - 1) * .1 : 0)], [w - .08, .5 + (z > 1 ? (z - 1) * .1 : 0)], [w * .8, .2 + y], [0, .1 + y]]]);
+  const S = new Shape(), g = new T.Group(), sec = RIBS.map(([z, w, y]) => [z, [[0, y - .16], [w * .62, y - .1], [w, .42 + (z > 1 ? (z - 1) * .1 : 0)], [w + .07, .5 + (z > 1 ? (z - 1) * .1 : 0)], [w - .08, .5 + (z > 1 ? (z - 1) * .1 : 0)], [w * .8, .2 + y], [0, .1 + y]]]);
   loft(S, sec, (i, j) => j < 2 ? (j ? '#e9e4d6' : '#9c2f26') : j < 4 ? '#b07a45' : '#c69a63'); const a = sec[0][1], z = -2.3; for (let j = 0; j < 3; j++) S.quad([a[j][0], a[j][1], z], [-a[j][0], a[j][1], z], [-a[j + 1][0], a[j + 1][1], z], [a[j + 1][0], a[j + 1][1], z], '#e9e4d6');
   for (const [Z, w] of [[-1.5, 1.6], [-.2, 1.7], [1.1, 1.5]]) S.box(w, .06, .34, 0, .36, Z, '#a8713f'); S.box(.34, .5, .4, 0, .74, -2.42, '#2c3238', { top: [.85, .8] }).box(.12, .9, .16, 0, .1, -2.46, '#1f2327').box(.04, .04, .6, .05, .8, -2, '#1f2327', { tilt: -.15 }); const T1 = new T.Mesh(new T.TorusGeometry(.3, .08, 8, 20), new T.MeshStandardMaterial({ color: '#e2672a', roughness: .6 })); T1.position.set(.0, .62, 1.12); T1.rotation.x = 1.25; g.add(new T.Mesh(soft(S, .6), plain({ roughness: .5, side: T.DoubleSide })), T1); g.children.forEach(c => { c.castShadow = c.receiveShadow = true; }); return g;
 }

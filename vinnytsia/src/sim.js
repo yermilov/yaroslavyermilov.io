@@ -279,7 +279,7 @@ export class Game {
   spill(c, hard, vx, vz) { const m = this.me; this.ride = null; Object.assign(m, { x: c.x, z: c.z, y: (c.y || 0) + .3, a: c.a, v: 0, vy: 0 }); const p = push(m.x, m.z, .34, m.y); if (p) [m.x, m.z] = p; this.lay(c); this.say('bump', { hard, x: c.x, z: c.z, mine: true }); this.knock(m, vx * .45, vz * .45, Math.min(9, hard)); this.say('out', { what: c }); }
   lay(c) { c.down = 1; c.lean = 0; c.steer = 0; c.w = (this.rand() - .5) * 3; c.v = 0; this.awake.add(c); }
 
-  // --- boat
+  // --- boat (how it lies on the water: `trim`, at the end of this file)
   /** The bank stops the hull of a boat, with somebody in it or without. */
   bank(c) { const gx = sin(c.a), gz = cos(c.a); for (const t of [2.2, -2, 0]) { const px = c.x + gx * t, pz = c.z + gz * t, d = ht(px, pz); if (d > -.45) { const nx = ht(px + 1.5, pz) - ht(px - 1.5, pz), nz = ht(px, pz + 1.5) - ht(px, pz - 1.5), l = hyp(nx, nz) || 1, k = Math.min(.25, (d + .45) * .5); c.x -= nx / l * k; c.z -= nz / l * k; const h = strike(c, null, px, pz, -nx / l, -nz / l, { bounce: .1, rub: .2 }); if (h > 1.4) this.say('bump', { hard: h, x: px, z: pz, mine: c === this.ride }); } } }
   sail(c, i) {
@@ -883,3 +883,7 @@ export class Game {
   }
 }
 export { SIZE, project };
+/** Where something in a boat is at second t that stands `h` over its middle and `z` before it: it goes up and down with the boat. */
+export function onBoard(b, t, z, h) { const f = trim(b, t), X = -h * Math.sin(f.side), Y = h * Math.cos(f.side), Z = z * Math.cos(f.up) - Y * Math.sin(f.up), s = Math.sin(b.a), k = Math.cos(b.a); return { x: b.x + X * k + Z * s, y: f.y + Y * Math.cos(f.up) + z * Math.sin(f.up), z: b.z - X * s + Z * k }; }
+/** How a boat lies on the water at second t: height, and how far the bow is up and the side down. It rises about its stern: about its middle the stern went 30 cm down and the river stood inside. */
+export function trim(b, t) { const up = Math.min(.13, Math.max(0, b.v || 0) * .012); return { y: Math.sin(t * 1.3 + b.home.x) * .05 + .1 + Math.sin(up) * 2.3, up: up - Math.sin(t * 1.1 + b.home.x) * .012, side: clamp((b.steer || 0) * (b.v || 0) * .02, -.16, .16) + Math.sin(t * .9 + b.home.z) * .02 }; }
