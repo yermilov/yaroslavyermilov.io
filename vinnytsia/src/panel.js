@@ -1,7 +1,6 @@
 // The panels: a talk with a passer-by, the hour and the weather, words that people shout in the street.
 import * as T from 'three';
 import { Talk, cry } from './talk.js';
-import { named } from './time.js';
 import { READ } from './goods.js';
 import { picture } from './icons.js';
 import { say, t } from './words.js';
@@ -28,17 +27,17 @@ export class Chat {
   close() { if (this.talk && !this.last) this.hush(this.talk.p); this.talk = null; this.over = 0; this.box.hidden = true; document.body.classList.remove('talking'); if (this.box.contains(document.activeElement)) document.activeElement.blur(); }
 }
 
-/** The hour and the weather: as in the real Vinnytsia now, or as one likes. `set({ hour, sky })`: null means «as now». */
+/** The settings, behind the gear. First the hour and the weather: as in the real Vinnytsia now, or as one likes. `set({ hour, sky })`: null means «as now». */
 export class Air {
   constructor(set) {
     this.set = set; this.hour = null; this.sky = null; this.box = $('#air'); const w = $('#skies'); for (const k of ['now', 'clear', 'cloudy', 'rain', 'snow', 'fog']) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.innerHTML = (k === 'now' ? '' : icon(k)) + '<span></span>'; b.lastChild.textContent = t('w_' + k); b.addEventListener('click', () => { if (k === 'now') this.hour = this.sky = null; else this.sky = k; this.send(); }); w.append(b); }
-    const r = $('#hour'); r.setAttribute('aria-label', t('hour')); r.addEventListener('input', () => { this.hour = +r.value % 24; this.send(); }); $('#now').addEventListener('click', e => { this.show(); if (e.detail) $('#now').blur(); }); $('#airx').addEventListener('click', () => this.show(false)); $('#airx').setAttribute('aria-label', t('close'));
+    const r = $('#hour'); r.setAttribute('aria-label', t('hour')); r.addEventListener('input', () => { this.hour = +r.value % 24; this.send(); }); $('#gear').addEventListener('click', e => { this.show(); if (e.detail) $('#gear').blur(); }); $('#airx').addEventListener('click', () => this.show(false)); $('#airx').setAttribute('aria-label', t('close'));
   }
   send() { this.set({ hour: this.hour, sky: this.sky }); this.told = ''; }
-  show(v = this.box.hidden) { this.box.hidden = !v; $('#now').setAttribute('aria-expanded', String(v)); }
-  /** Every few frames: the chip and, if open, the panel. */
-  draw(clock, w, dark, live, later = 0) {
-    const k = named(w), T0 = Math.round(w.temp), s = `${hhmm(clock.h)}|${k}|${T0}|${dark}|${this.hour === null}|${this.sky}|${live}|${!!later}`; if (s === this.told) return; this.told = s; put($('#now b'), hhmm(clock.h)); const i = `${k}${dark}`; if (this.i !== i) { this.i = i; $('#now i').innerHTML = icon(k, dark); } put($('#now span'), degrees(T0)); $('#now').setAttribute('aria-label', `${t('air')}: ${hhmm(clock.h)}, ${t('w_' + k)}, ${T0}°`); $('#now').title = t('air');
+  show(v = this.box.hidden) { const in_ = this.box.contains(document.activeElement); this.box.hidden = !v; if (v) this.box.scrollTop = 0; document.body.classList.toggle('setting', v); $('#gear').setAttribute('aria-expanded', String(v)); if (!v && in_) $('#gear').focus({ preventScroll: true }); }
+  /** Every few frames, if the panel is open. */
+  draw(clock, live, later = 0) {
+    if (this.box.hidden) return; const s = `${hhmm(clock.h)}|${this.hour === null}|${this.sky}|${live}|${!!later}`; if (s === this.told) return; this.told = s;
     if (document.activeElement !== $('#hour')) $('#hour').value = clock.h; put($('#hm'), hhmm(clock.h)); const own = this.hour !== null || this.sky || later; put($('#src'), own ? t('own') : live ? t('live') : t('guess')); for (const b of $('#skies').children) b.setAttribute('aria-pressed', String(own ? this.sky === b.dataset.k : b.dataset.k === 'now'));
   }
 }

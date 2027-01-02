@@ -113,11 +113,16 @@ export class Game {
   // --- on foot
   walk(i) {
     const m = this.me; if (m.fall) { m.air = false; m.vy = 0; m.leap = null; return this.tumble(m); } // a blow ends the jump: it does not go on when he is back on his feet
-    const l = Math.min(1, hyp(i.go, i.turn)), v = l * (m.swim ? i.run ? 2.4 : 1.5 : (i.run ? 6.4 : 3.2) * (1 - .6 * clamp(-m.y / FLOAT, 0, 1))) /* the deeper one wades, the slower */; if (l > .05) { const a = i.look + Math.atan2(-i.turn, i.go); m.a += wrap(a - m.a) * (m.swim ? .06 : .2); }
+    const l = Math.min(1, hyp(i.go, i.turn)), v = l * (m.swim ? i.run ? 2.4 : 1.5 : (i.run ? 6.4 : 3.2) * (1 - .6 * clamp(-m.y / FLOAT, 0, 1))) /* the deeper one wades, the slower */; if (l > .05) { const a = this.heads(i); m.a += wrap(a - m.a) * (m.swim ? .06 : .2); } else m.back = null;
     m.v += (v - m.v) * (m.swim ? .04 : this.grip < .5 ? .07 : .16); if (m.leap && !m.air) m.leap = null; /* off a swing one flies on as it threw one, whatever the hands do */ const x = m.x + (m.leap ? m.leap.x : sin(m.a) * m.v) * DT, z = m.z + (m.leap ? m.leap.z : cos(m.a) * m.v) * DT, [nx, nz] = this.solid(x, z, .32, m.y, m, m) || [x, z];
     if (this.shy ? this.dry(nx, nz, m.y) : finished(nx, nz, 3)) { m.x = nx; m.z = nz; } else m.v = 0; // `shy`: the robot of tools/walk.mjs keeps its feet dry, since a footpath that leads into the river is a fault of the map
     const g = floor(m.x, m.z, m.y + .5); if (this.afloat(g)) return; if (i.brake && !m.air && m.y > -.6) { m.vy = 4.2; m.air = true; }
     m.vy -= 9.8 * DT; const low = m.vy > 0 && above(m.x, m.z, m.y); m.y += m.vy * DT; if (low && m.y > low.y - HEAD) { m.y = Math.max(m.y - m.vy * DT, low.y - HEAD); m.vy = 0; } /* a jump under a bridge ends at the bridge */ if (m.y <= g || (!m.air && m.y - g < .5)) { if (m.air && m.vy < -3) this.say('land', { hard: -m.vy }); m.y = g; m.vy = 0; m.air = false; } m.step += m.v * DT;
+  }
+  /** Which way the hands send the walker. Forward and sideways are counted from the look. Back is counted from it only when one turns back: from then on the way is kept in the world (`me.back`), so the look may come round behind the walker without turning him with it. To the side the keys then bend that way towards the side they have on the screen, and a hand on the look (`i.hand`: how far it has turned the view) turns it too. */
+  heads(i) {
+    const m = this.me, now = i.look + Math.atan2(-i.turn, i.go), hand = i.hand || 0; if (m.back && (i.go > .15 || this.t - m.back.t > DT * 1.5)) m.back = null; if (!m.back) { if (i.go > -.15) return now; m.back = { a: now, hand, t: this.t }; return now; }
+    const b = m.back; b.a += wrap(hand - b.hand); b.hand = hand; b.t = this.t; if (Math.abs(i.turn) > .05) { const d = wrap(i.look - Math.sign(i.turn) * Math.PI / 2 - b.a); b.a += Math.sign(d) * Math.min(Math.abs(d), 1.1 * Math.abs(i.turn) * DT); } return b.a = wrap(b.a);
   }
   /** In the water: `g` is its bed or the ground. True when it is deep and carries the player: then it moves him up and down, and not his feet. */
   afloat(g) {

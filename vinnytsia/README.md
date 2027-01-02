@@ -31,7 +31,7 @@ node tools/shot.mjs $G OUT tools/play.mjs 1280x720                          # th
 TOUCH=1 DPR=2 node tools/shot.mjs $G OUT tools/play.mjs 390x700 "lang=en&touch"
 URL=http://localhost:4321/ua/lab/vinnytsia/ node tools/shot.mjs $G OUT tools/play.mjs 1280x800   # inside the site
 node tools/shot.mjs $G OUT tools/above.mjs 1280x800                        # the view from above and the coloured houses with real events, then their buttons at every window size; also TOUCH=1 390x640 touch, SWEEP=0
-node tools/shot.mjs $G OUT tools/phone.mjs 1440x810                        # the phone: both apps, a taxi ordered, boarded, stopped, slept through; also TOUCH=1 390x640. PART=apps or PART=ride plays one half
+node tools/shot.mjs $G OUT tools/phone.mjs 1440x810                        # the phone: the three apps, a taxi ordered, boarded, stopped, slept through; also TOUCH=1 390x640. PART=apps or PART=ride plays one half
 node tools/shot.mjs $G OUT tools/bag.mjs 1280x800                          # the bag with real keys: umbrella, bread to the last crumb, a book; also TOUCH=1 390x700 touch and 350x556, the frame of the site on a phone
 node tools/shot.mjs $G OUT tools/voice.mjs 1280x800                        # a talk and a shout as they are heard: words, babble, broken off, sound off; also lang=en
 node tools/shot.mjs $G OUT tools/shops.mjs 1440x810                        # into every shop with real keys: buy, sit, leave, the shut door at night; also TOUCH=1, ONLY=cafe
@@ -67,7 +67,7 @@ COLD=1 LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-1
 | `src/city.js` | brings squares in and out around the player, a few milliseconds a frame |
 | `src/kit.js`, `tex.js`, `sky.js`, `post.js` | materials that get wet, snowed on and lit by lamps; surfaces; sky and light; mirrors, corners, glow, tone |
 | `src/sights.js`, `monuments.js` | how much ground each monument takes; monuments, people of bronze and the pictures of the murals |
-| `src/railway.js` | ballast, sleepers and rails, masts and the wire over the main lines; where a street crosses the tracks |
+| `src/railway.js` (the tracks of the trams: `railsOf` in `things.js`, laid on the fine ground square by square, or the street covers them) | ballast, sleepers and rails, masts and the wire over the main lines; where a street crosses the tracks |
 | `src/service.js`, `timetable.js`, `runs.js` | which trams, trolleybuses and buses are out at this minute; the game's timetable and its numbers, made after the real one |
 | `src/trains.js`, `platform.js` | the invented timetable (where every train is, from the clock alone), carriages and doors; who waits, gets in and gets out |
 | `src/wagons.js` | what the trains look like and how they light the way |
@@ -76,7 +76,9 @@ COLD=1 LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-1
 | `src/bench.js`, `snow.js`, `hill.js`, `hills.js`, `ball.js`, `pigeons.js`, `playbox.js` | sitting on a bench and the clock that runs there; snowballs and sleds; what a hill is and the list of them; the ball; the pigeons: the rules; the picture of them all |
 | `src/bag.js` | what the player carries and what can be done with it: the rules; their panel is in `panel.js`, the hand in `people.js` |
 | `src/taxi.js` | the taxi the player calls: where it may stop, how it comes, waits, drives and gets out of a jam |
-| `src/phone.js`, `uklon.js`, `maps.js`, `glyphs.js`, `dom.js` | the phone and its home screen; the taxi app; the map app with its search; their signs and colours; small tools for making a screen |
+| `src/phone.js`, `uklon.js`, `maps.js`, `weather.js`, `glyphs.js`, `dom.js` | the phone and its home screen; the taxi app; the map app with its search; the weather app; their signs and colours; small tools for making a screen |
+| `src/forecast.js` | what the weather app says: the hours and days of the weather service, or a forecast made from the weather one has chosen |
+| `src/between.js` | where everything that moves is drawn between two steps of the rules |
 | `src/ground.js`, `build.js`, `trees.js`, `things.js`, `marks.js` | ground and paint, houses, trees by season, street furniture, landmarks and bridges |
 | `src/tower.js`, `LANTERNS` and `TURN` in `src/yard.js`, `laid` in `src/world.js` | the water tower and its square: brown and grey blocks, posts with three lanterns, trees in low boxes |
 | `src/didukh.js`, `DIDUKH` and `RING` in `src/yard.js`, `didukhStands` in `src/time.js` | the didukh before the tower, from 22 December to 6 January: `yule.on` in `world.js` tells the picture (`feast` in `city.js`), the collisions and the names whether it stands. It is put up once nobody and no car is on its place (`vacant` in `sim.js`). `?at=2026-12-30T10:00Z` shows it |
@@ -95,10 +97,10 @@ COLD=1 LIMIT=130 node tools/shot.mjs $G OUT tools/moments.mjs 1280x720 at=2026-1
 | `models/chestnut.mjs` | a tree of TreeGen → `src/chestnut.js`: places of its branches and leaves, and one picture; the page never loads TreeGen |
 | `src/truth.js`, `tools/truth.mjs` | what is known of a house and what was guessed: the marks, their colours and words; the tool that writes `tiles/truth.js` |
 | `src/above.js` | the view from above: camera, hand, the house under a finger, houses in the colours of what is known |
-| `src/chart.js` | the map itself: `Board` paints it for both apps, `Chart` keeps the mark, the way to it and the small round map |
-| `src/view.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, map, talk and weather panels, hands, sound, words |
+| `src/chart.js` | the map itself: `Board` paints it for both apps, `Chart` keeps the mark, the way to it |
+| `src/view.js`, `panel.js`, `main.js`, `sound.js`, `words.js`, `index.html` | the page: camera, talk, bag and settings panels, hands, sound, words |
 
-`world`, `nav`, `law`, `body`, `sim`, `time`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
+`world`, `nav`, `law`, `body`, `sim`, `time`, `forecast`, `between`, `life`, `talk`, `rooms`, `guests`, `goods`, `sights`,
 `trains`, `platform`, `bag`, `speech` and `yard` never import three.js, so the checks run them without a
 browser. The page's frame has no origin (`sandbox="allow-scripts"`), so tiles are classic scripts, not `fetch`.
 
@@ -131,10 +133,17 @@ So `main.js` makes the programs of both lights before they are needed:
 One begins on the square before the water tower, 61 m from it and facing it (`START` in `main.js`; the rules take it as `at` and
 otherwise begin beside the car, which the checks rely on). On foot the look comes round to where one walks, at up to 1.1 rad a
 second: `view.js` turns it to the side the keys or the stick walk to (the rules keep the last hands in `game.hands`). A mouse or a finger on
-the look stops it at once and for 0.7 s after, and it does not follow when one walks back, however little, because forward is counted
-from the look and the two would chase each other.
-A click beside the game lets go of the keys and stops nothing; only a hidden tab pauses. The button with four corners takes the whole
-screen. It is there only where the browser allows it and the page is at least 480 px wide: an iPhone has no such thing, and inside
+the look stops it at once and for 0.7 s after. Back turns it round too, so that one sees where one goes: the direction of the steps is
+kept from the moment the key goes down and is not counted from the look again until the hands change, or the two would chase each other.
+
+The rules go at 60 steps a second and a screen at its own pace, so a picture falls between two steps. `between.js` keeps where everybody was
+a step ago and draws them, and the camera, in between; who was put somewhere else meanwhile is drawn there at once. Before that
+a taxi shook at 120 Hz by as much as it drove in a step. `check.mjs "does not tremble"` measures it at 60, 90 and 120 Hz.
+
+Everything that is set stands behind the gear at the top right (N): the hour and the weather, sound, the view from above, the way
+back to the road, pause. The game goes on while it is open. What takes one off the street closes it. How fast one drives is shown only to who drives.
+A click beside the game lets go of the keys and stops nothing; only a hidden tab pauses. The button with four corners beside
+the gear takes the whole screen. It is there only where the browser allows it: an iPhone has no such thing, and inside
 the site the frame has to carry `allowfullscreen` (`GameFrame.astro`, asked for by `Vinnytsia.astro`). The robot of `tools/play.mjs`
 checks all four, but a headless browser refuses to go to the whole screen, so that step was only seen to be offered there.
 
@@ -525,6 +534,17 @@ one of them was gone before its block ended. The longest anybody stood was 6 min
 above (`waitsFor`, `backOut`, `landing`) 63 cars stood over five minutes at place 0 between 6 and 8 o'clock, and the jam
 was still there when the run ended. The outlines of two cars touched 1,562 times; that is not mended.
 
+## Where people cross a street
+
+`footway` in `nav.js` gives every step over a street a price in metres: 10 on a zebra, 90 at a corner, 220 in the middle of a quiet street and 700
+in the middle of a big one. So one goes some eighty metres round for a zebra, else to the corner, and never runs across Soborna between two. In 36 minutes of
+six places people crossed between corners 79 times instead of 481, and on a zebra 205 times instead of 16; the cars stood no longer than before.
+`check.mjs "people go over a street"` counts it.
+
+The map cuts a street into pieces where nothing crosses it, so a zebra past such a cut counts too (`onward`). Where streets part at a sharp angle the mouth of
+one lies inside the other: a step over it is taken only where both its ends are on one side of the street one walks along (`clear`), else people turn on their heel there.
+It still happens 131 times in 3,983 ways. And a pavement may cut the corner of a house, as it did before: 744 of 2,500 ways touch one.
+
 ## A robot on foot
 
 `tools/walk.mjs` holds the keys of a person and walks every footpath of the map (`path` in a tile), both pavements of the four bridges for cars there and
@@ -690,10 +710,14 @@ Speak such a line anew with `--again "part of it"`.
 
 ## The phone and the taxi
 
-T, or the round button above the map, takes out the phone. It has two apps, a taxi and a map (M and the small round map open the map at once), and the city
-lives on around it. Both are made to look and work like the ones people really use, so one points at things and does not read lists: a sight is
+The phone peeks out of the lower right corner with the hour and the weather on it; T or a touch takes it out. It has three apps, a taxi, a map
+(M opens it at once) and the weather, and the city lives on around it. They are made to look and work like the ones people really use, so one points at things and does not read lists: a sight is
 chosen by its picture, any other place by the pin one carries over the map, by a search, or by a touch on the map. The apps carry no logo and no picture
 of a real company; the word «Уклон» is all that was taken.
+
+The weather app begins with the weather of the game, always. What comes after it is the forecast of Open-Meteo, asked for together with the weather of
+now; when the hour or the sky was chosen by hand, or nothing was heard, `forecast.js` makes the hours and days from what the game has and from what the
+month is usually like, and the app says so. It only shows: one chooses in the settings. From above the phone has no taxi and no map.
 
 The taxi app shows how far it is and how long it takes, and orders. A car comes along real streets from out of sight, stops at the kerb and waits five
 minutes; E gets in. The passenger only asks: E or the phone stops the car where the driver can, sends it on, changes the address, or sleeps the

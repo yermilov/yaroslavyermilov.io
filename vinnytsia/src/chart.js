@@ -10,13 +10,11 @@ import { HUE, INKS, shape } from './glyphs.js';
 
 const flat = (p, a, st = 2) => { for (let i = 0; i < a.length; i += st) p[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); }, INK = '#23211d', PAPER = '#fffaf0', RED = '#d8512f', BLUE = '#1f63ae', DOTS = .25, LINE = { tram: BLUE, trolley: '#2f7d55', bus: '#c08a1e' }, TAU = Math.PI * 2;
 const pin = (g, x, y, r, f, s) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = f; g.fill(); g.lineWidth = r * .32; g.strokeStyle = s; g.stroke(); };
-const arrow = (g, a, k) => { g.save(); g.rotate(a); g.scale(k, k); g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4.5); g.lineTo(-8, 9); g.closePath(); g.fillStyle = INK; g.fill(); g.lineWidth = 2.2; g.strokeStyle = PAPER; g.stroke(); g.restore(); };
 /** A picture that lies beside the page; `at` is called when it has come. */
 const shots = new Map(); export const shot = (name, at) => { let i = shots.get(name); if (!i) { i = new Image(); i.src = `pics/${name}.webp`; shots.set(name, i); } if (i.complete && i.naturalWidth) return i; if (at) i.addEventListener('load', at, { once: true }); return null; };
 
-/** How the same city looks: in the corner of the game, in the map app, in the taxi app. Roads from the widest to the yards. */
+/** How the same city looks: in the map app, in the taxi app. Roads from the widest to the yards. */
 export const STYLE = {
-  mini: { land: '#e9e2d0', lawn: '#c3d2a0', wood: '#b2c791', works: '#e1dac8', water: '#8fb7c9', house: '#cfc3ac', mark: '#b4573a', train: '#9b9285', quay: '#d8cbb2', roads: ['#fff9ea', '#fff9ea', '#f6f0e0', '#f6f0e0'], tram: BLUE },
   map: { land: '#f5f3f3', lawn: '#d3f8e1', wood: '#c3f1d5', works: '#f8f1e2', water: '#90daee', house: '#e8e4e9', edge: '#d9d4dc', mark: '#dcd0ea', train: '#b7bdc8', quay: '#e6e2e8', roads: ['#a9bbd8', '#bccae0', '#d5dee7', '#e2e8ee'], tram: '#6aa9ff', street: '#5d6b7c', big: '#43536b', halo: 'rgba(255,255,255,.92)', part: '#3c4043', wet: '#2b7f99' },
   taxi: { land: '#f0f0f0', lawn: '#e9ede9', wood: '#e3eae3', works: '#eeeeee', water: '#d4e0e8', house: '#ededed', edge: '#cbcbcb', mark: '#e4dfcd', train: '#d6d6d6', quay: '#e6e6e6', roads: ['#d8d8d8', '#dddddd', '#e4e4e4', '#e8e8e8'], tram: '#d0d0d0', street: '#8d8d8d', big: '#777777', halo: 'rgba(255,255,255,.9)', part: '#7a7a7a', wet: '#8aa3b2' },
 };
@@ -37,7 +35,7 @@ class Plan {
   /** The same houses, one path for each line of the legend. */
   known(look, key) { const k = look + key; let l = this.homes.get(k); if (!l) { l = LOOKS[look].map(() => null); B.far[key].blocks.forEach((b, n) => { const p = l[rankOf(look, key, n)] ||= new Path2D(); flat(p, b.a); p.closePath(); }); this.homes.set(k, l); } return l; }
   /** The city itself, in metres: the caller has set the scale k (pixels in a metre) and shows x0..x1, z0..z1. */
-  city(g, k, x0, z0, x1, z1, S = STYLE.mini, look = null, d = 1) {
+  city(g, k, x0, z0, x1, z1, S, look = null, d = 1) {
     g.fillStyle = S.land; g.fillRect(x0, z0, x1 - x0, z1 - z0); g.lineCap = g.lineJoin = 'round'; for (const [i, c] of [[2, S.works], [0, S.lawn], [1, S.wood]]) { g.fillStyle = c; g.fill(this.land[i]); } g.fillStyle = S.water; g.fill(this.river, 'evenodd');
     if (k > .12 * d || look) { const edge = S.edge && k > .5 * d; g.lineWidth = d / k; g.strokeStyle = S.edge; g.fillStyle = S.house; for (const key in B.far) { const [i, j] = key.split('_').map(Number), T = B.tile; if (i * T < x1 && (i + 1) * T > x0 && j * T < z1 && (j + 1) * T > z0) { if (look) this.known(look, key).forEach((p, r) => { if (p) { g.fillStyle = LOOKS[look][r][0]; g.fill(p); } }); else { g.fill(this.houses(key)); if (edge) g.stroke(this.houses(key)); } } } g.fillStyle = look ? LOOKS[look][0][0] : S.mark; g.fill(this.marks); }
     g.lineWidth = Math.max(1.6, .9 * d / k); g.strokeStyle = S.train; g.stroke(this.train); g.fillStyle = S.quay; g.fill(this.quays); for (const r of this.roads) { if (r.c > 1 && k < .1 * d && r.w < 5 || r.c > 2 && k < .2 * d) continue; g.lineWidth = Math.max(r.w, [2.4, 1.6, .8, .7][r.c] * d / k); g.strokeStyle = S.roads[r.c]; g.stroke(r.p); } g.lineWidth = Math.max(1.4, d / k); g.strokeStyle = S.tram; g.stroke(this.rail);
@@ -133,7 +131,7 @@ export const fingers = (cv, board, { moved, tapped, still }) => {
 };
 
 export class Chart {
-  constructor() { this.goal = null; this.sel = null; this.house = null; this.line = []; this.near = null; this.board = new Board('map', true); this.board.again = () => { if (this.game && this.cv?.offsetWidth) this.draw(this.game); }; }
+  constructor() { this.goal = null; this.sel = null; this.house = null; this.line = []; this.board = new Board('map', true); this.board.again = () => { if (this.game && this.cv?.offsetWidth) this.draw(this.game); }; }
   get v() { return this.board.v; } set v(v) { this.board.v = v; } get cv() { return this.board.cv; } set cv(c) { this.board.cv = c; } get look() { return this.board.look; } set look(l) { this.board.look = l; }
   /** What moves and what is marked, on the small map. */
   things(g, X, Z, r, game) {
@@ -142,12 +140,6 @@ export class Chart {
     for (const b of game.loose) if (b.kind === 'boat') pin(g, X(b.x), Z(b.z), r * .72, '#2b6f94', PAPER); else if (b.kind === 'bike' ? !b.mine && b !== game.ride : false) pin(g, X(b.x), Z(b.z), r * .42, '#6c6252', PAPER); else if (b.mine && b !== game.ride) pin(g, X(b.x), Z(b.z), r * .72, INK, PAPER); for (const b of game.trams) if (b !== game.ride) pin(g, X(b.x), Z(b.z), r * (b.kind === 'tram' ? .72 : .6), LINE[b.kind], '#fff'); if (game.taxi.car) pin(g, X(game.taxi.car.x), Z(game.taxi.car.z), r * .85, '#ffc21a', INK); if (this.goal) pin(g, X(this.goal.x), Z(this.goal.z), r * 1.15, RED, PAPER);
   }
   trains(g, X, Z, w, game, c) { for (const t of game.trains) { const l = B.track[t.track], n = Math.ceil(t.len / 30); g.beginPath(); for (let i = 0; i <= n; i++) { const s = t.s - t.len * i / n; if (s < 0 || s > l.len) continue; const p = along(l, s); g.lineTo(X(p.x), Z(p.z)); } g.lineWidth = w; g.lineCap = 'butt'; g.lineJoin = 'round'; g.strokeStyle = c; g.stroke(); } }
-  mini(cv, game, heading) {
-    const g = cv.getContext('2d'), m = game.me, s = cv.width, z = 1.05 * s / 230, N = 900, S = N / z; // a square of the map around us is kept as a picture
-    if (!this.near || Math.hypot(m.x - this.near.x, m.z - this.near.z) > S / 2 - 165) { const [c, q] = this.near ? [this.near.c, this.near.g] : canvas(N); this.near = { c, g: q, x: m.x, z: m.z }; q.setTransform(z, 0, 0, z, N / 2 - m.x * z, N / 2 - m.z * z); thePlan().city(q, z, m.x - S / 2, m.z - S / 2, m.x + S / 2, m.z + S / 2); }
-    g.clearRect(0, 0, s, s); g.save(); g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#d9d2c2'; g.fillRect(0, 0, s, s); g.translate(s / 2, s * .62); g.scale(z, z); g.rotate(heading + Math.PI); g.drawImage(this.near.c, this.near.x - S / 2 - m.x, this.near.z - S / 2 - m.z, S, S); this.things(g, x => x - m.x, y => y - m.z, 6.4, game); arrow(g, -m.a - Math.PI, 1); g.restore();
-    const n = this.goal; if (n) { const d = Math.atan2(n.x - m.x, n.z - m.z), l = Math.hypot(n.x - m.x, n.z - m.z); if (l > 90) { g.save(); g.translate(s / 2, s / 2); g.rotate(heading - d); g.beginPath(); g.moveTo(0, -s / 2 + 3); g.lineTo(s * .05, -s / 2 + s * .09); g.lineTo(-s * .05, -s / 2 + s * .09); g.closePath(); g.fillStyle = RED; g.fill(); g.restore(); } }
-  }
   /** Finds the way to the mark again; says when we are there. */
   way(game) { const n = this.goal, m = game.me; if (!n) { this.line = []; return false; } const d = Math.hypot(n.x - m.x, n.z - m.z); if (d < 16) { this.goal = null; this.line = []; return true; } if (game.ride?.cab) { this.line = game.taxi.path(); return false; } this.line = game.ride?.kind === 'boat' || liner(game.ride) || !game.ride && d < 12 || game.ride && d < 45 ? [] : game.ride ? route(m, n, false) : this.foot(m, n); if (this.line.against) this.line = []; return false; }
   /** On foot: across squares and yards when the mark is near and the streets go round. What was found is kept and grows shorter as one walks; it is looked for again only by one who has left it. */

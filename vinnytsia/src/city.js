@@ -3,7 +3,7 @@ import * as T from 'three';
 import { B, addSquare, dropSquare, setBase, setFar, squares, unpack } from './world.js';
 import { blocksOf, housesOf } from './build.js';
 import { groundOf, water, wide } from './ground.js';
-import { fall, rails, sparks, thingsOf } from './things.js';
+import { fall, overhead, railsOf, sparks, thingsOf } from './things.js';
 import { marks } from './marks.js';
 import { didukh } from './didukh.js';
 import { railwayOf, wires } from './railway.js';
@@ -29,7 +29,7 @@ export class City {
   /** `fresh` makes the shader programs of a new thing, a step at a time. */
   constructor(sc, trees, phone, aniso, fresh) {
     Object.assign(this, { sc, trees, phone, aniso, fresh, IN: phone ? 250 : 400, FAR: phone ? 1500 : 2600, P: phone ? 768 : 1024 }); this.jobs = []; this.shown = new Map(); this.asked = new Set(); this.blocks = new Map(); this.falling = []; this.version = 0; this.lost = 0;
-    this.wide = wide(phone); sc.add(this.wide.m); this.river = water(); sc.add(this.river.m); this.town = marks(); sc.add(this.town, rails(), wires()); this.sparks = sparks(); sc.add(this.sparks.o); this.jets = this.town.getObjectByName('jets');
+    this.wide = wide(phone); sc.add(this.wide.m); this.river = water(); sc.add(this.river.m); this.town = marks(); sc.add(this.town, overhead(), wires()); this.sparks = sparks(); sc.add(this.sparks.o); this.jets = this.town.getObjectByName('jets');
   }
   away(key, x, z) { const [i, j] = key.split('_').map(Number), h = B.tile / 2; return Math.hypot(Math.max(0, Math.abs(i * B.tile + h - x) - h), Math.max(0, Math.abs(j * B.tile + h - z) - h)); }
   /** Asks for the squares around a point and lets go of those left behind. */
@@ -40,7 +40,7 @@ export class City {
   sort(x, z) { for (const j of this.jobs) if (j.key) j.d = this.away(j.key, x, z); this.jobs.sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.d - b.d); }
   async fetch(k) { this.asked.add(k); try { const v = await unpack(await grab(`${root}${k}.js`, k)); addSquare(k, v); this.jobs.push(Object.assign(this.build(k), { key: k, d: 0 })); this.jobs.sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.d - b.d); } catch (e) { this.asked.delete(k); this.lost++; this.again = performance.now() + 4000; console.info('later: ' + e.message); } }
   * build(k) {
-    const s = squares.get(k); if (!s) return; const g = new T.Group(); g.name = k; g.add(yield* groundOf(s, this.P, this.aniso)); yield; const h = yield* housesOf(s, this.phone ? 80 : 112); g.add(h); yield; const t = this.trees.far(s.t, k, true); if (t) g.add(t); yield; const w = yield* thingsOf(s); g.add(w); yield; g.add(yield* sightsOf(s, this.phone ? 512 : 1024)); yield; const r = railwayOf(k); if (r) g.add(r); yield* this.fresh(g); if (squares.get(k) !== s) { dispose(g); return; }
+    const s = squares.get(k); if (!s) return; const g = new T.Group(); g.name = k; g.add(yield* groundOf(s, this.P, this.aniso)); yield; const h = yield* housesOf(s, this.phone ? 80 : 112); g.add(h); yield; const t = this.trees.far(s.t, k, true); if (t) g.add(t); yield; const w = yield* thingsOf(s); g.add(w); yield; g.add(yield* sightsOf(s, this.phone ? 512 : 1024)); yield; for (const r of [railwayOf(k), railsOf(k)]) if (r) g.add(r); yield* this.fresh(g); if (squares.get(k) !== s) { dispose(g); return; }
     this.sc.add(g); this.shown.set(k, { s, g, h, w }); this.trees.add(k, s.t); this.wide.done(k, true); const m = this.blocks.get(k); if (m) m.visible = false; this.version++; const st = this.town.getObjectByName('station'); if (st?.userData.squares.has(k)) { yield; st.userData.settle(); }
   }
   * farther(k) { const f = B.far[k], g = new T.Group(), b = blocksOf(f.blocks); if (b) g.add(b); g.userData.b = b; yield; const t = f.trees.length ? this.trees.far(f.trees, k, false) : null; if (t) g.add(t); yield* this.fresh(g); g.visible = !this.shown.has(k); this.blocks.set(k, g); this.sc.add(g); }

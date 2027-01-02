@@ -1,5 +1,5 @@
 // The way from one place to another by street: for the line on the map, for drivers and for people on foot.
-import { B, along, clamp, deck, finished, inside,ht, project, roadAt, squareAt, touch, wrap } from './world.js';
+import { B, along, clamp, deck, finished, ht, inside, project, roadAt, squareAt, squares, touch, wrap } from './world.js';
 import { blind, reachable, trail, turns } from './law.js';
 const sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
 export const side = (q, o) => ({ x: q.x - cos(q.a) * o, z: q.z + sin(q.a) * o });       // o metres to the right of a heading
@@ -79,16 +79,52 @@ export function stroll(from, to, far = 460, limit = 9000) {
 const kerb = e => { if (e.cls === 'service' || e.dirt) return Math.max(.4, e.w / 2 - .7); if (e.bridge) { const q = along(e, e.len / 2), d = deck(q.x, q.z); if (d) return Math.max(e.w / 2 - .6, Math.min(e.w / 2 + 1.4, d.half - .9 - Math.abs(d.o))); } return e.w / 2 + 1.8; };
 /** A step on the pavement o metres from the middle of the street, or nearer to it where a house stands right at the kerb. */
 const beside = (q, o) => { const s = Math.sign(o); for (let k = Math.abs(o); k > 0; k -= .4) { const p = side(q, k * s), w = side(q, (k + .4) * s); if (!inside(p.x, p.z) && !inside(w.x, w.z)) return p; } return side(q, 0); };
-/** The way on foot along the pavements: [[x, z], ...] from door to door, or null. */
+const big = e => e.cls !== 'service' && !e.dirt, quiet = e => ['residential', 'living_street', 'unclassified'].includes(e.cls);
+/** The zebras of the map, each on its street: `e.stripes`, the metres along it. A square brings its own, and they are looked through once. */
+function stripes() { for (const s of squares.values()) if (!s.striped) { s.striped = true; for (const [k, x, z] of s.prop) if (k === 'zebra') { const { e, s: at, gap } = roadAt(x, z, big); if (e && gap < 0 && !(e.stripes ||= []).some(v => Math.abs(v - at) < 2)) e.stripes.push(at); } } }
+/** Does a straight line cross the roadway of a street? */
+const over = (p, q) => { const n = Math.ceil(hyp(q.x - p.x, q.z - p.z)), last = new Map(); for (let i = 0; i <= n; i++) { const x = p.x + (q.x - p.x) * i / n, z = p.z + (q.z - p.z) * i / n, { e, s } = roadAt(x, z, big); if (!e) continue; const c = along(e, s), o = -(x - c.x) * cos(c.a) + (z - c.z) * sin(c.a); if (Math.abs(o) < .3 || o * (last.get(e) ?? o) < 0) return true; last.set(e, o); } return false; };
+/** How far before a crossing a pavement ends: where the widest of the other streets lets it. */
+const mouth = (e, n) => { let w = 0; for (const [o] of B.all[n]) if (o !== e && o.cls !== 'service') w = Math.max(w, o.w); return w ? Math.min(e.len * .42, w / 2 + 1.6) : 0; };
+/** Do streets meet here? A drive into a yard makes no corner. */
+const corner = n => new Set(B.all[n].filter(([o]) => big(o)).map(([o]) => o)).size > 2;
+/** The zebras of the same street past its end `n`, where the map only begins a new piece of it and no other street comes in: { trail: the pieces up to it, [edge, the way one goes away in it, from, to], far: metres from that end }, not farther than `most`. */
+function onward(e, n, most) {
+  const out = [], trail = []; for (let far = 0, k = 0; far < most && k < 6 && !corner(n); k++) { const l = B.all[n].filter(([o]) => o !== e && big(o)); if (l.length !== 1) break; const [o, d] = l[0]; for (const s of o.stripes || []) { const m = far + (d > 0 ? s : o.len - s); if (m < most) out.push({ trail: [...trail, [o, d, d > 0 ? 0 : o.len, s]], far: m }); } trail.push([o, d, d > 0 ? 0 : o.len, d > 0 ? o.len : 0]); far += o.len; e = o; n = d > 0 ? o.b : o.a; } return out;
+}
+/** What it costs to go over a street, in metres of way: on a zebra, at a corner, in the middle of a quiet street and of another. So for a zebra one goes up to 80 m more than for a corner. */
+const ZEBRA = 10, CORNER = 90, MIDDLE = 220, NEVER = 700;
+/** The way on foot along the pavements: [[x, z], ...] from door to door, or null. Streets are crossed on a zebra if it is not far, else at a corner, and between corners only where there is neither. `hand`: the side to begin on. */
 export function footway(from, to, hand = 0) {
-  const straight = hyp(from.x - to.x, from.z - to.z); if (straight < 26) return [[from.x, from.z], [to.x, to.z]]; const r = find(from, to, true, 2600); return r && edgeways(r, from, to, hand, kerb);
+  stripes(); const straight = hyp(from.x - to.x, from.z - to.z), line = [[from.x, from.z], [to.x, to.z]], near = straight < 26; if (near && !over(from, to)) return line; const r = find(from, to, true, 2600); return r && pavements(r, from, to, hand);
+}
+/** Which side of every street of the way one walks on, where one changes it, and round which corners: the cheapest of all. Sides: 1 to the right of the way one goes, -1 to the left. */
+function pavements(r, from, to, hand) {
+  const N = r.steps.length, off = (p, e, s) => { const q = along(e, s); return -(p.x - q.x) * cos(q.a) + (p.z - q.z) * sin(q.a); }, at = (e, s, o) => { const p = beside(along(e, s), kerb(e) * o); return [p.x, p.z]; };
+  const legs = r.steps.map((_, i) => { let [e, dir, a, b] = span(r, i); const A = dir > 0 ? e.a : e.b, Z = dir > 0 ? e.b : e.a; if (i) a += dir * mouth(e, A); if (i < N - 1) b -= dir * mouth(e, Z); const l = { e, dir, a, b, A, Z, none: (b - a) * dir <= 0 }; if (!big(e)) return { ...l, cost: 0, z: (a + b) / 2 };
+    // the best place to change sides in this street. Before its first metre and after its last one goes there and back
+    const beyond = s => 2 * Math.max(0, (a - s) * dir, (s - b) * dir), ends = [[e.a, mouth(e, e.a)], [e.b, e.len - mouth(e, e.b)]].filter(([n]) => corner(n)), all = [...(e.stripes || []).map(s => [s, ZEBRA]), ...ends.map(([, s]) => [s, CORNER]), [b, quiet(e) ? MIDDLE : NEVER]].filter(([s]) => (!i || (s - a) * dir >= 0) || l.none).filter(([s]) => i === N - 1 || (b - s) * dir >= 0 || l.none);
+    let cost = 1e9, z = b, via = null; for (const [s, c] of all) if (c + beyond(s) < cost) { cost = c + beyond(s); z = s; }
+    for (const [go, n, from] of [[!i && -1, A, Math.abs(a - (dir > 0 ? 0 : e.len))], [i === N - 1 && 1, Z, Math.abs(b - (dir > 0 ? e.len : 0))]]) if (go) for (const v of onward(e, n, 40 - from)) if (ZEBRA + 2 * (from + v.far) < cost) { cost = ZEBRA + 2 * (from + v.far); const s = go < 0 ? a : b; via = { go, trail: [[e, dir * go, s, dir * go > 0 ? e.len : 0], ...v.trail] }; }
+    return { ...l, cost, z, via }; });
+  // round the corner from one street into the next: the streets that lie between them on that side are crossed at their mouths, or on the zebra a little way in
+  const turn = (i, h) => { const p = legs[i], q = legs[i + 1], n = p.Z, bear = (e, away) => { const c = along(e, away ? Math.min(6, e.len / 2) : e.len - Math.min(6, e.len / 2)); return c.a + (away ? 0 : Math.PI); }, b0 = bear(p.e, p.dir < 0), round = v => ((v - b0) * h % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), end = round(bear(q.e, q.dir > 0)), pts = []; let cost = 0;
+    for (const [o, d] of B.all[n].filter(([o]) => o !== p.e && o !== q.e && big(o)).map(v => [...v, round(bear(v[0], v[1] > 0))]).filter(v => v[2] < end).sort((a, b) => a[2] - b[2])) { const m = mouth(o, n), far = s => d > 0 ? s : o.len - s, side_ = h * d, clear = s => { const l = [1, -1].map(k => at(o, far(s), k)); return [p.e, q.e].every(e => { const [u, v] = l.map(([x, z]) => { const r = project(e, x, z); return r.d > e.w / 2 && off({ x, z }, e, r.s); }); return u * v > 0; }); }, z = (o.stripes || []).map(far).filter(s => s < m + 40 && clear(s)).sort((a, b) => a - b)[0]; let on = z ?? m; while (z === undefined && on < m + 12 && on < o.len - 1 && !clear(on)) on += 3; /* a street that parts at a sharp angle lies in the other one at first: one crosses it where it has come out */ const s = far(on); cost += z === undefined ? corner(n) ? quiet(o) ? 20 : CORNER : quiet(o) ? MIDDLE : NEVER : ZEBRA + 2 * Math.max(0, z - m); if (z !== undefined || clear(on)) pts.push(at(o, s, side_), at(o, s, -side_)); } return { cost, pts }; };
+  const first = legs[0], last = legs[N - 1], sideAt = (p, l, s) => { const o = off(p, l.e, s) * l.dir; return !big(l.e) || Math.abs(o) < .5 ? 0 : Math.sign(o); }, s0 = hand || sideAt(from, first, r.s0), s1 = sideAt(to, last, r.s1); let best = [1, -1].map(h => ({ h, cost: s0 && s0 !== h ? 1e9 : 0, was: null }));
+  legs.forEach((l, i) => { const into = best, out = [1, -1].map(h => { const stay = into.find(b => b.h === h), other = into.find(b => b.h !== h), c = other.cost + l.cost; return c < stay.cost ? { h, cost: c, was: other, change: true } : { h, cost: stay.cost, was: stay, change: false }; }); if (i < N - 1) { const t = out.map(o => turn(i, o.h)); best = out.map((o, k) => ({ h: o.h, cost: o.cost + t[k].cost, was: o, pts: t[k].pts })); } else best = out; });
+  let o = best.filter(b => !s1 || b.h === s1).sort((a, b) => a.cost - b.cost)[0]; const plan = []; for (let i = N - 1; i >= 0; i--) { const pts = i < N - 1 ? o.pts : []; if (i < N - 1) o = o.was; plan.unshift({ h: o.h, change: o.change, pts }); o = o.was; }
+  const out = [[from.x, from.z]], walk = (l, a, b, h) => { const n = Math.max(1, Math.ceil(Math.abs(b - a) / 7)); for (let k = 0; k <= n; k++) out.push(at(l.e, a + (b - a) * k / n, h * l.dir)); };
+  // where two streets part at a sharp angle a zebra lies further on than the next pavement begins, or before this one ends: that much of it one does not walk there and back
+  legs.forEach((l, i) => { if (l.none) return; const { change, pts } = plan[i], came = plan[i - 1]?.pts.at(-1), on = (p, s) => { const q = clamp(project(l.e, ...p).s * l.dir, l.a * l.dir, l.b * l.dir) * l.dir; return change ? s(q * l.dir, l.z * l.dir) * l.dir : q; }; if (came) l.a = on(came, Math.min); if (pts[0]) l.b = on(pts[0], Math.max); if ((l.b - l.a) * l.dir < 0) l.b = l.a; });
+  legs.forEach((l, i) => { const { h, change, pts } = plan[i]; if (change && l.via) { const { trail, go } = l.via, over = () => { for (const [e, d, s, t] of trail) walk({ e, dir: d * go }, s, t, -h); for (const [e, d, s, t] of [...trail].reverse()) walk({ e, dir: d * go }, t, s, h); }; if (go < 0) { over(); if (!l.none) walk(l, l.a, l.b, h); } else { if (!l.none) walk(l, l.a, l.b, -h); over(); } } else if (change) { if (l.none) out.push(at(l.e, l.z, -h * l.dir), at(l.e, l.z, h * l.dir)); else { walk(l, l.a, l.z, -h); walk(l, l.z, l.b, h); } } else if (!l.none) walk(l, l.a, l.b, h); out.push(...pts); });
+  out.push([to.x, to.z]); return out.filter((p, i) => !i || i === out.length - 1 || hyp(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > .05);
 }
 /** The way by bicycle: on the right edge of the street, by its one-way signs. */
 export function cycleway(from, to) { const r = find(from, to, false, 2600); return r && edgeways(r, from, to, 1, e => Math.max(.3, e.w / 2 - 1)); }
 function edgeways(r, from, to, hand, kerb) {
   const [e0, d0] = r.steps[0], q0 = along(e0, r.s0), h = hand || (((from.x - q0.x) * -cos(q0.a) + (from.z - q0.z) * sin(q0.a)) * d0 > 0 ? 1 : -1), out = [[from.x, from.z]];
-  r.steps.forEach((_, i) => { let [e, dir, a, b] = span(r, i); const cut = n => { let w = 0; for (const [o] of B.all[n]) if (o !== e && o.cls !== 'service') w = Math.max(w, o.w); return w ? Math.min(e.len * .42, w / 2 + 1.6) : 0; }, o = kerb(e) * h * dir;
-    if (i) a += dir * cut(dir > 0 ? e.a : e.b); if (i < r.steps.length - 1) b -= dir * cut(dir > 0 ? e.b : e.a); if ((b - a) * dir <= 0) return; const n = Math.max(1, Math.ceil(Math.abs(b - a) / 7)); for (let k = 0; k <= n; k++) { const p = beside(along(e, a + (b - a) * k / n), o); out.push([p.x, p.z]); } });
+  r.steps.forEach((_, i) => { let [e, dir, a, b] = span(r, i); const o = kerb(e) * h * dir;
+    if (i) a += dir * mouth(e, dir > 0 ? e.a : e.b); if (i < r.steps.length - 1) b -= dir * mouth(e, dir > 0 ? e.b : e.a); if ((b - a) * dir <= 0) return; const n = Math.max(1, Math.ceil(Math.abs(b - a) / 7)); for (let k = 0; k <= n; k++) { const p = beside(along(e, a + (b - a) * k / n), o); out.push([p.x, p.z]); } });
   out.push([to.x, to.z]); return out;
 }
 /** Where a house or a shop is entered: a point before the wall that looks to the street, and the way out of it. */

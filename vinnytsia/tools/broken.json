@@ -221,7 +221,7 @@
   {"file": "src/folk.js", "from": "if (S.f.learns(r, w)) return", "to": "if (r.job === 'pupil' || r.job === 'student') return", "check": "the student who sells books on Saturday"},
   {"file": "src/folk.js", "from": "learns(r, w) { return this.study(w.at) && r.job !== 'teacher'; }", "to": "learns(r, w) { return this.study(w.at); }", "check": "the student who sells books on Saturday"},
   {"file": "src/view.js", "from": "this.a = wrap(this.a + this.spin * dt); }", "to": "}", "check": "on foot the look comes round to where one walks"},
-  {"file": "src/view.js", "from": "&& i.go >= 0 && Math.hypot", "to": "&& Math.hypot", "check": "on foot the look comes round to where one walks"},
+  {"file": "src/view.js", "from": "d = !led ? 0 : m.back ? wrap(", "to": "d = !led ? 0 : false ? wrap(", "check": "on foot the look comes round to where one walks"},
   {"file": "src/view.js", "from": "this.spin = snap || this.idle <= .7 ? 0 :", "to": "this.spin = snap ? 0 :", "check": "on foot the look comes round to where one walks"},
   {"file": "src/sim.js", "from": "this.hands = i; ", "to": "", "check": "on foot the look comes round to where one walks"},
   {"file": "src/sim.js", "from": "    if (!at) for (const o of [2.4, 3, 3.6, -2.4, 0])", "to": "    for (const o of [2.4, 3, 3.6, -2.4, 0])", "check": "on foot the look comes round to where one walks"},
@@ -618,5 +618,14 @@
   {"file": "src/ball.js", "from": "&& !(g.t - b.shot < .4) /*", "to": "/*", "check": "a ball is kicked as far from right at the feet"},
   {"file": "src/pigeons.js", "from": "m.v < 1.5 && this.free(...this.before())", "to": "m.v < 1.5", "check": "no bread is crumbled into a wall"},
   {"file": "src/snow.js", "from": "if (!lies(g.sky)) { o.v = 0; this.off();", "to": "if (false) { o.v = 0; this.off();", "check": "a sled stops when the snow is gone"},
-  {"file": "src/snow.js", "from": "if (this.have && (g.ride || g.talk", "to": "if (this.have && (g.ride", "check": "nothing of this goes on after"}
+  {"file": "src/snow.js", "from": "if (this.have && (g.ride || g.talk", "to": "if (this.have && (g.ride", "check": "nothing of this goes on after"},
+  {"file": "src/nav.js", "from": "return u * v > 0; }); },", "to": "return true; }); },", "check": "people go over a street on a zebra"},
+  {"file": "src/nav.js", "from": "const ZEBRA = 10, CORNER = 90,", "to": "const ZEBRA = 90, CORNER = 10,", "check": "people go over a street on a zebra"},
+  {"file": "src/between.js", "from": "o[KEYS[i]] = now[i] - d * (1 - k);", "to": "o[KEYS[i]] = now[i];", "check": "a car does not tremble before the camera"},
+  {"file": "src/between.js", "from": "LEAP = 1.5,", "to": "LEAP = 1e9,", "check": "whoever is put somewhere else is drawn there"},
+  {"file": "src/sim.js", "from": "if (i.go > -.15) return now;", "to": "if (i.go > -2) return now;", "check": "who walks back goes on that way"},
+  {"file": "src/between.js", "from": "for (let i = 0; i < 3; i++) if (Math.abs(now[i] - v[i]) > LEAP)", "to": "for (let i = 0; i < 4; i++) if (Math.abs(now[i] - v[i]) > LEAP)", "check": "a taxi goes evenly with its passenger"},
+  {"file": "src/nav.js", "from": "if (near && !over(from, to)) return line;", "to": "if (near) return line;", "check": "however near the other side is"},
+  {"file": "src/forecast.js", "from": "end = atHour(noon(ms, i + 1), 0)", "to": "end = o + DAY", "check": "a day of the forecast has all its hours"},
+  {"file": "src/nav.js", "from": "k < 6 && !corner(n); k++", "to": "k < 0; k++", "check": "a zebra counts also where the map has cut"}
 ]

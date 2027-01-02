@@ -8,7 +8,7 @@ import { TURN } from './yard.js';
 import { BOXES } from './boxes.js';
 import { clothesBox } from './clothes.js';
 
-let M; const mats = () => M ||= { steel: plain({ roughness: .55, metalness: .35 }), stone: stone(), glow: new T.MeshBasicMaterial({ color: '#8d8a84', toneMapped: false }), wire: new T.LineBasicMaterial({ color: '#0c0d0e' }), rail: new T.MeshStandardMaterial({ color: '#77736d', roughness: .28, metalness: .9, side: T.DoubleSide }) };
+let M; const mats = () => M ||= { steel: plain({ roughness: .55, metalness: .35 }), stone: stone(), glow: new T.MeshBasicMaterial({ color: '#8d8a84', toneMapped: false }), wire: new T.LineBasicMaterial({ color: '#0c0d0e' }), rail: new T.MeshStandardMaterial({ color: '#77736d', roughness: .28, metalness: .9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) };
 const stone = () => { const m = plain({ roughness: .92, side: T.DoubleSide }); m.onBeforeCompile = s => { share(s); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{float a=n2(vWp.xz*2.3+vWp.y*3.),b=n2(vWp.xz*19.+vWp.y*23.);diffuseColor.rgb*=.62+.42*a+.22*b;}'); }; m.customProgramCacheKey = () => 'stone'; return m; };
 export const lightStreets = k => { mats().glow.color.setRGB(.30 + 26 * k, .29 + 18.5 * k, .28 + 10.5 * k); };
 
@@ -62,14 +62,22 @@ function trolleys(w) {
   const near = (x, z, a, r) => { for (const i of [-3, 3]) for (const j of [-3, 3]) for (const q of WIRE.get('t' + cell(x + i, z + j)) || []) if (Math.hypot(q[0] - x, q[2] - z) < r && Math.cos(q[3] - a) > .9) return true; return false; }, mark = q => { const k = 't' + cell(q[0], q[2]); (WIRE.get(k) || WIRE.set(k, []).get(k)).push(q); };
   for (const l of B.transit) if (l.kind === 'trolley') { const n = Math.ceil(l.len / 9), at = s => { const q = lane(l, s); return [q.x, floor(q.x, q.z, q.y + 1) + 5.76, q.z, q.a]; }, fresh = []; let a = at(0); for (let i = 0; i < n; i++) { const b = at(l.len * (i + 1) / n), x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2; if (!near(x, z, Math.atan2(b[0] - a[0], b[2] - a[2]), 1.5)) { for (const o of [-.3, .3]) w.push(a[0] - Math.cos(a[3]) * o, a[1], a[2] + Math.sin(a[3]) * o, b[0] - Math.cos(b[3]) * o, b[1], b[2] + Math.sin(b[3]) * o); hang(...a); for (let k = 0; k <= 9; k++) fresh.push([a[0] + (b[0] - a[0]) * k / 9, a[1], a[2] + (b[2] - a[2]) * k / 9, Math.atan2(b[0] - a[0], b[2] - a[2])]); } a = b; } fresh.forEach(mark); }
 }
-export const rails = () => {
-  const g = new T.Group(), m = mats(), p = [], w = []; for (const l of B.rail) {
-    const n = Math.ceil(l.len / 2.5), at = (s, o, h) => { const q = along(l, s), x = q.x - Math.cos(q.a) * o, z = q.z + Math.sin(q.a) * o; return [x, floor(q.x, q.z, q.y + 1) + h, z]; };
-    for (let i = 0; i < n; i++) for (const o of [-.5, .5]) { const a = l.len * i / n, b = l.len * (i + 1) / n, A = at(a, o - .03, .035), C = at(a, o + .03, .035), D = at(b, o + .03, .035), E = at(b, o - .03, .035); p.push(...A, ...C, ...D, ...A, ...D, ...E); }
-    for (let i = 0; i < n; i += 4) { const A = at(l.len * i / n, 0, 5.75); w.push(...A, ...at(l.len * Math.min(n, i + 4) / n, 0, 5.75)); hang(...A, 0); }
-  } trolleys(w);
-  const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.computeVertexNormals(); const r = new T.Mesh(G, m.rail); r.receiveShadow = true; const L = new T.BufferGeometry(); L.setAttribute('position', new T.Float32BufferAttribute(w, 3)); g.add(r, new T.LineSegments(L, m.wire)); return g;
+/** The wires over the trams and the trolleybuses of the whole city. */
+export const overhead = () => {
+  const w = []; for (const l of B.rail) { const n = Math.ceil(l.len / 10), at = s => { const q = along(l, s); return [q.x, floor(q.x, q.z, q.y + 1) + 5.75, q.z]; }; for (let i = 0; i < n; i++) { const A = at(l.len * i / n); w.push(...A, ...at(l.len * (i + 1) / n)); hang(...A, 0); } } trolleys(w);
+  const L = new T.BufferGeometry(); L.setAttribute('position', new T.Float32BufferAttribute(w, 3)); return new T.LineSegments(L, mats().wire);
 };
+/** How far apart the cuts of a tram rail are, half the gauge, half the width of a rail, and how high it lies over the ground. */
+const CUT = 1, GAUGE = .5, WIDE = .03, OVER = .035; let cut_;
+/** The tram rails of one square, every track of the map, whether a line runs on it or not: [x, y, z, the way it runs] at every cut, or []. They are laid when the square is there and lie on its own ground: on the coarse one of the whole city a seventh of them was under the street. */
+export function railCuts(key) {
+  if (!cut_) { cut_ = new Map(); for (const l of B.lines) { const n = Math.ceil(l.len / CUT); for (let i = 0; i < n; i++) { const a = along(l, l.len * i / n), b = along(l, l.len * (i + 1) / n), k = `${Math.floor((a.x + b.x) / 2 / B.tile)}_${Math.floor((a.z + b.z) / 2 / B.tile)}`; (cut_.get(k) || cut_.set(k, []).get(k)).push([a, b]); } } }
+  return (cut_.get(key) || []).flatMap(([a, b]) => [-GAUGE, GAUGE].map(o => [a, b].flatMap(q => [-WIDE, WIDE].map(d => { const x = q.x - Math.cos(q.a) * (o + d), z = q.z + Math.sin(q.a) * (o + d); return [x, floor(x, z, q.y + 1) + OVER, z]; }))));
+}
+export function railsOf(key) {
+  const l = railCuts(key), p = []; if (!l.length) return null; for (const [A, C, E, D] of l) p.push(...A, ...C, ...D, ...A, ...D, ...E);
+  const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.computeVertexNormals(); const r = new T.Mesh(G, mats().rail); r.receiveShadow = true; return r;
+}
 /** A lamp that a car has knocked over: it falls the way it was hit. True while it still moves. */
 const F = new T.Object3D(), AX = new T.Vector3(); export function fall(s, g, post, t) {
   const own = g.userData.poles?.find(([l]) => l.some(v => v.post === post)); if (!own) return false; const [l, poles, heads] = own, i = l.findIndex(v => v.post === post), v = l[i]; const k = Math.max(0, t - post.down.t), a = Math.min(1.53, k * k * 1.5 + k * .1), q = post.down.a; F.position.set(v[0], ht(v[0], v[1]), v[1]); F.rotation.set(0, v[2], 0); F.updateMatrix(); const M = new T.Matrix4().makeRotationAxis(AX.set(Math.cos(q), 0, -Math.sin(q)), a), P = new T.Matrix4().makeTranslation(v[0], F.position.y, v[1]), N = new T.Matrix4().makeTranslation(-v[0], -F.position.y, -v[1]); F.matrix.premultiply(N).premultiply(M).premultiply(P);

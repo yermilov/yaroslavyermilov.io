@@ -42,13 +42,17 @@ const W = (o = {}) => ({ cloud: .3, rain: 0, snow: 0, cover: 0, fog: 0, wet: 0, 
 /** What this month is usually like: for a page with no network. */
 export function usual(c) { const t = [-3, -2, 3, 10, 16, 19, 21, 20, 15, 9, 3, -1][c.month], r = rnd(c.date), cold = t < 1; return W({ temp: t + (rnd(c.date + .3) - .5) * 5, cloud: clamp((c.month > 9 || c.month < 3 ? .75 : .4) + (r - .5) * .6, 0, 1), cover: cold ? rnd(c.date + .6) * .6 : 0, wet: cold ? .2 : 0, code: r > .6 ? 3 : 2 }); }
 export const SKIES = { clear: W({ cloud: .08, code: 0 }), cloudy: W({ cloud: .95, code: 3 }), rain: W({ cloud: 1, rain: .6, wet: 1, wind: 5, code: 63 }), snow: W({ cloud: 1, snow: .7, cover: .85, temp: -4, code: 73 }), fog: W({ cloud: .8, fog: .8, wet: .4, wind: 1, code: 45 }) };
-/** Open-Meteo's answer in the game's terms. */
-export function read(j) {
-  const c = j?.current; if (!c || !Number.isFinite(c.temperature_2m) || !Number.isFinite(c.weather_code)) return null; const k = c.weather_code, n = v => Number.isFinite(v) ? v : 0, past = (j.hourly?.precipitation || []).slice(-7).reduce((s, v, i, a) => s + n(v) * (i + 1) / a.length, 0);
+/** What falls from the sky or hangs over the ground, by the code of the weather service: { rain, snow, fog }. */
+export function kind(k) {
   const snowing = k >= 71 && k <= 77 || k === 85 || k === 86, raining = !snowing && (k >= 51 && k <= 67 || k >= 80 && k <= 82 || k >= 95), hard = { 51: .15, 53: .25, 55: .35, 56: .2, 57: .3, 61: .35, 63: .6, 65: 1, 66: .35, 67: .6, 80: .4, 81: .7, 82: 1, 95: .8, 96: .9, 99: 1, 71: .3, 73: .6, 75: 1, 77: .3, 85: .5, 86: 1 }[k] || 0;
-  return W({ known: true, code: k, temp: c.temperature_2m, cloud: clamp(n(c.cloud_cover) / 100, 0, 1), rain: raining ? hard : 0, snow: snowing ? hard : 0, cover: clamp(n(c.snow_depth) * 14, 0, 1), fog: k === 45 || k === 48 ? .85 : clamp(1 - n(c.visibility || 2e4) / 9e3, 0, .7), wet: clamp((raining ? .55 + hard : 0) + past * .5, 0, 1) * (c.temperature_2m < -3 ? .3 : 1), wind: n(c.wind_speed_10m) / 3.6 });
+  return { rain: raining ? hard : 0, snow: snowing ? hard : 0, fog: k === 45 || k === 48 ? .85 : 0 };
 }
-export const ASK = 'https://api.open-meteo.com/v1/forecast?latitude=49.23&longitude=28.47&current=temperature_2m,weather_code,cloud_cover,precipitation,snow_depth,wind_speed_10m,visibility&hourly=precipitation&past_hours=6&forecast_hours=1&timezone=UTC';
+/** Open-Meteo's answer in the game's terms. `raw`: the answer itself, for the days ahead (forecast.js). */
+export function read(j) {
+  const c = j?.current; if (!c || !Number.isFinite(c.temperature_2m) || !Number.isFinite(c.weather_code)) return null; const k = c.weather_code, n = v => Number.isFinite(v) ? v : 0, rainy = j.hourly?.precipitation || [], till = (j.hourly?.time || []).filter(v => v <= c.time).length || rainy.length, past = rainy.slice(Math.max(0, till - 7), till).reduce((s, v, i, a) => s + n(v) * (i + 1) / a.length, 0), { rain, snow, fog } = kind(k); // how wet the streets are comes from the hours that are over
+  return W({ known: true, code: k, temp: c.temperature_2m, cloud: clamp(n(c.cloud_cover) / 100, 0, 1), rain, snow, cover: clamp(n(c.snow_depth) * 14, 0, 1), fog: fog || clamp(1 - n(c.visibility || 2e4) / 9e3, 0, .7), wet: clamp((rain ? .55 + rain : 0) + past * .5, 0, 1) * (c.temperature_2m < -3 ? .3 : 1), wind: n(c.wind_speed_10m) / 3.6, raw: j });
+}
+export const ASK = 'https://api.open-meteo.com/v1/forecast?latitude=49.23&longitude=28.47&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,weather_code,cloud_cover,precipitation,snow_depth,wind_speed_10m,wind_direction_10m,visibility&hourly=precipitation,temperature_2m,weather_code,cloud_cover,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&past_hours=6&forecast_hours=72&forecast_days=10&timeformat=unixtime&timezone=Europe%2FKyiv';
 export async function ask(get = globalThis.fetch) { try { const r = await get(ASK, { signal: AbortSignal.timeout(7000), referrerPolicy: 'no-referrer', credentials: 'omit' }); return r.ok ? read(await r.json()) : null; } catch { return null; } }
 /** The key of the words for this weather. */
 export const named = w => w.fog > .5 && !w.snow && !w.rain ? 'fog' : w.snow ? 'snow' : w.rain ? (w.rain < .3 ? 'drizzle' : 'rain') : w.cloud > .8 ? 'cloudy' : w.cloud > .35 ? 'partly' : 'clear';
